@@ -1,0 +1,29 @@
+<resources>
+	
+	<!-- Sprites -->
+	<section name="sprites">
+    <!-- Body sprite -->
+    <sprite name="body">
+      <image file="body.png" />
+    </sprite>
+      
+    <!-- Wheel sprite -->
+    <sprite name="wheel">
+      <image file="wheel.png" />
+    </sprite>
+	</section>
+	
+	<!-- Informations -->
+	<section name="informations">
+    <integer name="center-x" value="32" />
+    <integer name="center-z" value="32" />
+	
+    <integer name="left-wheel-x" value="-17" />
+    <integer name="left-wheel-z" value="11" />
+    <integer name="right-wheel-x" value="16" />
+    <integer name="right-wheel-z" value="11" />	
+    
+    <integer name="diagonal" value="17" />
+	</section>	
+	
+</resources>
