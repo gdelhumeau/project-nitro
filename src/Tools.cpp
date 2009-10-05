@@ -12,6 +12,7 @@
 #include "Tools.h"
 #include <iostream>
 #include <assert.h>
+#include <stdlib.h>
 
 void my_assert_fun(const char* file, const unsigned long line, bool test, std::string message)
 {

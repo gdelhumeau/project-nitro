@@ -11,6 +11,7 @@
 
 #include "Car.h"
 #include "Tools.h"
+#include <cmath>
 
 /************************************************************************/
 /* Constants                                                            */
@@ -30,15 +31,22 @@ static const real BRAKE_FORCE = 5000.0f;
 
 static const int L = 17; // 27
 
+inline float abs(float a)
+{
+	return a >= 0 ? a : -a;
+}
+
 /************************************************************************/
 /* Constructor                                                          */
 /************************************************************************/
 Car::Car():
 _velocity(0),
-_brake(0),
-_gear(NONE),
-_polair(true)
+_brake(0)
+//_gear(NONE),
+//_polair(true)
 {
+	_gear = Car::NONE;
+	_polair = true;
 	_car_rotation.set_degrees(0);
 	_wheel_rotation.set_degrees(0);
 	_car_matrix.SetIdentity();
@@ -172,7 +180,10 @@ void Car::_TurnLowSpeed(Turning turning, float time_elapsed)
 	if(_polair)
 		_car_matrix.SetPos(newX, 0 , newZ, 0);
 	else
-		_car_matrix.SetPos(_car_matrix.GetPos() + _car_matrix * d);
+	{
+		Vector4f new_pos = _car_matrix.GetPos() + _car_matrix * d;
+		_car_matrix.SetPos(new_pos);
+	}
 
 	_v_velocity = _car_matrix.GetPos() - old_pos;
 	_v_velocity.Normalize();
@@ -189,7 +200,8 @@ void Car::_GoStraight(float time_elapsed)
 	Vector4f delta;
 	delta.Set(0, 0, delta_z, 0);
 	delta = _car_matrix * delta;
-	_car_matrix.SetPos(_car_matrix.GetPos() + delta);
+	Vector4f new_pos = _car_matrix.GetPos() + delta;
+	_car_matrix.SetPos(new_pos);
 }
 
 /************************************************************************/
@@ -255,7 +267,8 @@ void Car::update(Screen & screen)
 
 	_v_velocity = _grip * new_velocity + (1.0f - _grip) * _v_velocity.GetNormalized() * _velocity * time_elapsed;
 
-	_car_matrix.SetPos(old_pos + _v_velocity);
+	Vector4f new_pos = old_pos + _v_velocity;
+	_car_matrix.SetPos(new_pos);
 
 	// TORIC WORLD
 	_MakeToricWorld();	

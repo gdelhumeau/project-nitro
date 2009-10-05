@@ -12,7 +12,7 @@
 #ifndef _CAR_RESOURCES_H_
 #define _CAR_RESOURCES_H_
 
-#include <Clanlib/display.h>
+#include <ClanLib/display.h>
 #include "Screen.h"
 
 class CarResources{

@@ -13,7 +13,7 @@
 #define _SCREEN_H_
 
 #include <ClanLib/core.h>
-#include <Clanlib/display.h>
+#include <ClanLib/display.h>
 
 class GameEngine;
 

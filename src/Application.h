@@ -12,8 +12,8 @@
 #ifndef _APPLICATION_H_
 #define _APPLICATION_H_
 
-#include <Clanlib/core.h>
-#include <Clanlib/application.h>
+#include <ClanLib/core.h>
+#include <ClanLib/application.h>
 
 class Application{
 

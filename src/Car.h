@@ -12,7 +12,7 @@
 #ifndef _CAR_H_
 #define _CAR_H_
 
-#include <Clanlib/display.h>
+#include <ClanLib/display.h>
 #include "Screen.h"
 #include "CarResources.h"
 #include "Maths/Matrix.h"
