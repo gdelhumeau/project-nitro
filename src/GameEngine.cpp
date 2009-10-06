@@ -13,6 +13,7 @@
 #include "Preferences.h"
 #include "CarResources.h"
 #include "Car.h"
+#include "Level.h"
 
 /************************************************************************/
 /* Constructor                                                          */
@@ -63,12 +64,18 @@ void GameEngine::run()
 	Car car;
 	car.set_resources(car_resources);
 
-	CL_Colorf background((unsigned char)200,(unsigned char)200,(unsigned char)200);
+	// Load level
+	Level level;
+	level.load_level_file("resources/levels/kazu.lvl", _screen);
+
+	CL_Colorf background((unsigned char)0,(unsigned char)0,(unsigned char)0);
 
 	_running = true;
 	while (_running)
 	{		
 		_screen.clear(background);
+
+		level.draw(_screen);
 		car.events(_screen);
 		car.draw(_screen);
 		car.update(_screen);

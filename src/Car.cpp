@@ -1,4 +1,4 @@
-// **********************************************************************
+/// **********************************************************************
 //                            Project Nitro
 //                        ---------------------
 //
@@ -30,11 +30,6 @@ static const real ENGINE_FORCE = 200000;
 static const real BRAKE_FORCE = 5000.0f;
 
 static const int L = 17; // 27
-
-inline float abs(float a)
-{
-	return a >= 0 ? a : -a;
-}
 
 /************************************************************************/
 /* Constructor                                                          */
@@ -98,7 +93,7 @@ void Car::draw(Screen & screen)
 /************************************************************************/
 /* Calculate car speed                                                  */
 /************************************************************************/
-void Car::_ComputeVelocity(float time_elapsed)
+void Car::_compute_velocity(float time_elapsed)
 {
 	real mass = 1000.0f;
 
@@ -117,7 +112,7 @@ void Car::_ComputeVelocity(float time_elapsed)
 /************************************************************************/
 /* Turning at low speed                                                 */
 /************************************************************************/
-void Car::_TurnLowSpeed(Turning turning, float time_elapsed)
+void Car::_turn_low_speed(Turning turning, float time_elapsed)
 {
 	// I need the circle center
 	CL_Angle alpha(_wheel_rotation);
@@ -192,7 +187,7 @@ void Car::_TurnLowSpeed(Turning turning, float time_elapsed)
 /************************************************************************/
 /* Going straight                                                       */
 /************************************************************************/
-void Car::_GoStraight(float time_elapsed)
+void Car::_go_straight(float time_elapsed)
 {
 	real delta_z = _velocity * time_elapsed;
 	if(_gear == BACKWARD)
@@ -207,7 +202,7 @@ void Car::_GoStraight(float time_elapsed)
 /************************************************************************/
 /* Make toric world                                                     */
 /************************************************************************/
-void Car::_MakeToricWorld()
+void Car::_make_toric_world()
 {
 	real x = _car_matrix.GetX();
 	real z = _car_matrix.GetZ();
@@ -239,22 +234,22 @@ void Car::update(Screen & screen)
 
 	Vector4f old_pos = _car_matrix.GetPos();
 
-	_ComputeVelocity(time_elapsed);
+	_compute_velocity(time_elapsed);
 
 	// TURN LEFT
 	if(_wheel_rotation.to_degrees() > 0 && _velocity > 0.1)
 	{
-		_TurnLowSpeed(LEFT, time_elapsed);		
+		_turn_low_speed(LEFT, time_elapsed);		
 	}
 	// TURN RIGHT
 	else if(_wheel_rotation.to_degrees() < 0 && _velocity > 0.1)
 	{
-		_TurnLowSpeed(RIGHT, time_elapsed);
+		_turn_low_speed(RIGHT, time_elapsed);
 	}
 	// GO STRAIGTH
 	else
 	{
-		_GoStraight(time_elapsed);
+		_go_straight(time_elapsed);
 	}
 	Vector4f new_velocity = _car_matrix.GetPos() - old_pos;
 
@@ -271,7 +266,7 @@ void Car::update(Screen & screen)
 	_car_matrix.SetPos(new_pos);
 
 	// TORIC WORLD
-	_MakeToricWorld();	
+	_make_toric_world();	
 }
 
 /************************************************************************/
@@ -281,7 +276,6 @@ void Car::events(Screen & screen)
 {
 	const CL_InputDevice & keyboard = screen.get_ic().get_keyboard();
 	const CL_InputDevice & joystick = screen.get_ic().get_joystick();
-
 
 	if(keyboard.get_keycode(CL_KEY_RETURN))
 	{

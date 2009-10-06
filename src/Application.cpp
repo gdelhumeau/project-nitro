@@ -17,12 +17,14 @@
 #include "GameEngine.h"
 #include "Preferences.h"
 #include "Maths/unit_tests.h"
+#include "Memory.h"
 
 /************************************************************************/
 /* Main function                                                        */
 /************************************************************************/
 int Application::main(const std::vector<CL_String> &args)
 {	
+	init();
 	bool run_game = check_args(args);
 	if(run_game)
 	{
@@ -58,6 +60,7 @@ int Application::main(const std::vector<CL_String> &args)
 		}
 
 	}
+	term();
 	
 	return 0;
 }
@@ -70,7 +73,7 @@ void Application::init()
 #ifdef DEBUG
 	maths_unit_tests();
 #endif
-	// init_memory();
+	init_memory();
 // 	common_resources_init();
 // 	g_audio_manager.init();		
 // 	Preferences *pref = pref_get_instance();
@@ -84,7 +87,7 @@ void Application::term()
 // 	common_resources_term();		
 // 	g_audio_manager.term();
 // 	my_delete(pref_get_instance());
-// 	term_memory();
+ 	term_memory();
 }
 
 

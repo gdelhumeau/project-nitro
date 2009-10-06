@@ -20,15 +20,15 @@ class CarResources{
 public:
 	CarResources();
 
-	inline CL_Sprite & get_body(){ return _body; }
-	inline CL_Sprite & get_wheel(){ return _wheel; }
+	inline CL_Sprite & get_body() { return _body; }
+	inline CL_Sprite & get_wheel() { return _wheel; }
 
-	inline int get_center_x(){ return _center_x; }
-	inline int get_center_z(){ return _center_z; }
+	inline int get_center_x() const { return _center_x; }
+	inline int get_center_z() const { return _center_z; }
 
 	void load_resources(Screen & screen, std::string filename);	
 
-	bool is_loaded(){ return _loaded; }
+	bool is_loaded() const { return _loaded; }
 
 private:
 	CL_Sprite _body;

@@ -20,10 +20,10 @@ void my_assert_fun(const char* file, const unsigned long line, bool test, std::s
 	{
 #ifdef WIN32		
 		std::cout << "Assert in " << file << " (" << line << "): " << message << std::endl;	
-		assert(0);
 #else
 		std::cout << "Assert in " << file << " (" << line << "): " << message << std::endl;
 		exit(-1);
 #endif
 	}
 }
+

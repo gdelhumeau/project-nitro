@@ -62,10 +62,10 @@ private:
 	Gear _gear;
 
 
-	void _ComputeVelocity(float time_elapsed);
-	void _TurnLowSpeed(Turning turning, real time_elapsed);
-	void _GoStraight(real time_elapsed);
-	void _MakeToricWorld();
+	void _compute_velocity(float time_elapsed);
+	void _turn_low_speed(Turning turning, real time_elapsed);
+	void _go_straight(real time_elapsed);
+	void _make_toric_world();
 
 
 };

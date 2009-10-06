@@ -60,6 +60,7 @@
 			/>
 			<Tool
 				Name="VCLinkerTool"
+				RegisterOutput="true"
 				AdditionalDependencies="clanApp-static-mt-debug.lib clanCore-static-mt-debug.lib clanGDI-static-mt-debug.lib clanDisplay-static-mt-debug.lib clanSound-static-mt-debug.lib clanVorbis-static-mt-debug.lib"
 				OutputFile="$(OutDir)\$(ProjectName)-Debug.exe"
 				LinkIncremental="2"
@@ -92,8 +93,8 @@
 		</Configuration>
 		<Configuration
 			Name="Release|Win32"
-			OutputDirectory="Release"
-			IntermediateDirectory="Release"
+			OutputDirectory="..\NitroRacing"
+			IntermediateDirectory=".\Build\Release"
 			ConfigurationType="1"
 			>
 			<Tool
@@ -113,11 +114,12 @@
 			/>
 			<Tool
 				Name="VCCLCompilerTool"
+				AdditionalIncludeDirectories="L:\keph\documents\dev\ClanLib-0.2\SVN target includes"
 				PreprocessorDefinitions="WIN32;NDEBUG;_WINDOWS;"
-				RuntimeLibrary="2"
+				RuntimeLibrary="0"
 				UsePrecompiledHeader="0"
 				WarningLevel="3"
-				Detect64BitPortabilityProblems="true"
+				Detect64BitPortabilityProblems="false"
 				DebugInformationFormat="3"
 			/>
 			<Tool
@@ -131,7 +133,11 @@
 			/>
 			<Tool
 				Name="VCLinkerTool"
-				LinkIncremental="2"
+				AdditionalDependencies="clanApp-static-mt.lib clanCore-static-mt.lib clanGDI-static-mt.lib clanDisplay-static-mt.lib clanSound-static-mt.lib"
+				OutputFile="$(OutDir)\$(ProjectName)-Release.exe"
+				LinkIncremental="1"
+				AdditionalLibraryDirectories="&quot;L:\keph\documents\dev\ClanLib-0.2\SVN target libs&quot;;&quot;L:\keph\documents\dev\ClanLib-0.2\all-2.0-external-libs-msvc90\lib&quot;"
+				GenerateManifest="false"
 				GenerateDebugInformation="true"
 				SubSystem="2"
 				OptimizeReferences="2"
@@ -186,7 +192,23 @@
 				>
 			</File>
 			<File
+				RelativePath=".\src\Level.h"
+				>
+			</File>
+			<File
+				RelativePath=".\src\MapElement.h"
+				>
+			</File>
+			<File
+				RelativePath=".\src\MapTile.h"
+				>
+			</File>
+			<File
 				RelativePath=".\src\maths\Matrix.h"
+				>
+			</File>
+			<File
+				RelativePath=".\src\Memory.h"
 				>
 			</File>
 			<File
@@ -199,6 +221,10 @@
 			</File>
 			<File
 				RelativePath=".\src\Screen.h"
+				>
+			</File>
+			<File
+				RelativePath=".\src\Tile.h"
 				>
 			</File>
 			<File
@@ -242,7 +268,23 @@
 				>
 			</File>
 			<File
+				RelativePath=".\src\Level.cpp"
+				>
+			</File>
+			<File
 				RelativePath=".\src\main.cpp"
+				>
+			</File>
+			<File
+				RelativePath=".\src\MapElement.cpp"
+				>
+			</File>
+			<File
+				RelativePath=".\src\MapTile.cpp"
+				>
+			</File>
+			<File
+				RelativePath=".\src\Memory.cpp"
 				>
 			</File>
 			<File
@@ -251,6 +293,10 @@
 			</File>
 			<File
 				RelativePath=".\src\Screen.cpp"
+				>
+			</File>
+			<File
+				RelativePath=".\src\Tile.cpp"
 				>
 			</File>
 			<File
