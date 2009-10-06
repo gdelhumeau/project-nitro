@@ -32,18 +32,5 @@ inline float abs(float a)
 }
 #endif
 
-/************************************************************************/
-/* Strings functions                                                    */
-/************************************************************************/
-template<typename T>
-inline std::string to_string( const T & Value )
-{
-
-	std::ostringstream oss;
-
-	oss << Value;
-
-	return oss.str();
-}
 
 #endif

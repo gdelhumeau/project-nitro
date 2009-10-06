@@ -122,7 +122,7 @@ void my_delete_fun(void* ptr, const char* file, const unsigned long line)
 {
 	if(ptr == NULL)
 		return;
-
+		
 	MemAlloc* p_current = &mem_alloc_first;
 	MemAlloc* p_previous = p_current;	
 

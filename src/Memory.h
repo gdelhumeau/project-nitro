@@ -36,7 +36,7 @@ void* operator new[] (size_t size, const char* file, const unsigned long line);
 void my_delete_fun(void* ptr, const char* file, const unsigned long line);
 
 #define my_new new (__FILE__, __LINE__)
-#define my_delete(a) my_delete_fun(a, __FILE__, __LINE__); delete a
+#define my_delete(a) { my_delete_fun(a, __FILE__, __LINE__); delete a; }
 #define my_delete_tab(a) delete[] a
 
 #else

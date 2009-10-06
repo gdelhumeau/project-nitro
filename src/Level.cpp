@@ -22,7 +22,16 @@
 /************************************************************************/
 Level::Level()
 {
+	_nb_cols = 0;
+	_nb_rows = 0;
+}
 
+/************************************************************************/
+/* Destructor                                                           */
+/************************************************************************/
+Level::~Level()
+{
+	_unload();
 }
 
 /************************************************************************/
@@ -30,6 +39,9 @@ Level::Level()
 /************************************************************************/
 void Level::load_level_file(std::string filename, Screen & screen)
 {
+	// Unload level if it was already loaded
+	_unload();
+	
 	// Making virtual file systems
 	CL_VirtualFileSystem vfs(filename, true);
 	CL_VirtualDirectory vd(vfs, "./");	
@@ -69,7 +81,7 @@ void Level::_load_tiles(CL_DomElement root, Screen & screen, CL_VirtualDirectory
 			Tile * p_tile = my_new Tile();
 			_tiles.push_back(p_tile);
 			p_tile->load_from_xml_node(element, screen, vd);
-			my_assert(p_tile->get_id() == _tiles.size()-1, "Error with ID");
+			my_assert(p_tile->get_id() == (int)_tiles.size()-1, "Error with ID");
 		}
 		cur = cur.get_next_sibling();
 	}
@@ -140,4 +152,27 @@ void Level::draw(Screen & screen)
 			map_tile.draw_ground(screen, col*_tiles_width, row*_tiles_height);
 		}
 	}
+}
+
+/************************************************************************/
+/* Unload resources                                                     */
+/************************************************************************/
+void Level::_unload()
+{
+	int nb_elements = _nb_cols * _nb_rows;
+	for(int i=0; i<nb_elements; ++i)
+	{
+		my_delete(_map[i]);
+	}
+	_map.clear();
+	
+	_nb_cols = 0;
+	_nb_rows = 0;
+	std::vector<Tile*>::iterator it_tile = _tiles.begin();
+	while(it_tile != _tiles.end())
+	{
+		my_delete(*it_tile);
+		it_tile = _tiles.erase(it_tile);
+	}
+	_tiles.clear();
 }

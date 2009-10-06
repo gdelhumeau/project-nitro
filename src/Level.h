@@ -24,6 +24,7 @@ class Level{
 
 public:
 	Level();
+	~Level();
 
 	void load_level_file(std::string filename, Screen & screen);	
 
@@ -46,6 +47,8 @@ private:
 	void _load_tiles(CL_DomElement root, Screen & screen, CL_VirtualDirectory & vd);
 	void _load_map(CL_DomElement root);
 	Tile* _get_tile_from_id(CL_String id);
+
+	void _unload();
 
 };
 

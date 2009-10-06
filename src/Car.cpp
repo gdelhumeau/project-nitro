@@ -136,7 +136,6 @@ void Car::_turn_low_speed(Turning turning, float time_elapsed)
 	Vector4f circle_to_car = car_pos - circle_center;
 	float rho = circle_to_car.GetLength();
 	float x = circle_to_car.GetX();
-	float z = circle_to_car.GetZ();
 	CL_Angle theta(acosf(x / rho), cl_radians);
 	float ztest = circle_center.GetZ() + rho * sin(theta.to_radians());
 	if(abs(ztest - car_pos.GetZ()) > 1)
