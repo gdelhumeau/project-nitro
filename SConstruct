@@ -4,7 +4,7 @@
 import zipfile, os
 
 # CONFIGURATION
-FILES = "Build/Scons/Application.cpp Build/Scons/Car.cpp Build/Scons/CarResources.cpp Build/Scons/GameEngine.cpp Build/Scons/Level.cpp Build/Scons/main.cpp Build/Scons/MapElement.cpp Build/Scons/MapTile.cpp Build/Scons/Memory.cpp Build/Scons/Preferences.cpp Build/Scons/Screen.cpp Build/Scons/Tile.cpp Build/Scons/Tools.cpp Build/Maths/unit_tests.cpp"
+FILES = "Build/Scons/Application.cpp Build/Scons/Car.cpp Build/Scons/CarResources.cpp Build/Scons/GameEngine.cpp Build/Scons/Level.cpp Build/Scons/main.cpp Build/Scons/MapElement.cpp Build/Scons/MapTile.cpp Build/Scons/Memory.cpp Build/Scons/Preferences.cpp Build/Scons/Screen.cpp Build/Scons/Tile.cpp Build/Scons/Tools.cpp Build/Scons/WorldDisplay.cpp Build/Maths/unit_tests.cpp"
 CCFLAGS = "-Wall `pkg-config --cflags clanCore-2.0 clanDisplay-2.0 clanApp-2.0 clanGL1-2.0 clanGL-2.0 clanGDI-2.0 clanSDL-2.0` -g -D DEBUG"
 LIBS = "pkg-config --libs clanCore-2.0 clanDisplay-2.0 clanApp-2.0 clanGL1-2.0 clanGL-2.0 clanGDI-2.0 clanSDL-2.0 clanSound-2.0 clanVorbis-2.0"
 

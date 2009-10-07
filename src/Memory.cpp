@@ -91,14 +91,22 @@ inline void * my_alloc(int size, const char* file, const unsigned long line)
 	{
 		p_current -> free = false;
 		p_current -> line = line;
+#ifdef WIN32
 		strcpy_s(p_current -> file, file);		
+#else
+		strcpy(p_current -> file, file);		
+#endif
 		p_current -> size = size;
 	}
 	else
 	{	
 		MemAlloc* alloc = (MemAlloc*) malloc(sizeof(MemAlloc));
 		alloc -> ptr = ptr;
+#ifdef WIN32
 		strcpy_s(alloc -> file, file);
+#else
+		strcpy(alloc -> file, file);
+#endif
 		alloc -> line = line;
 		alloc -> p_next = NULL;
 		alloc -> free = false;
