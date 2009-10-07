@@ -30,7 +30,12 @@ public:
 
 	inline MapElement & get_map_tile(int col, int row){ return *_map[col+_nb_cols*row]; }
 
-	void draw(Screen & screen);
+	void draw(Screen & screen, float scroll_x, float scroll_y);
+
+	inline int get_nb_cols() const {return _nb_cols;}
+	inline int get_nb_rows() const {return _nb_rows;}
+	inline int get_tiles_width() const {return _tiles_width;}
+	inline int get_tiles_height() const {return _tiles_height;}
 
 private:
 

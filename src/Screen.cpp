@@ -57,6 +57,8 @@ void Screen::manage_window(GameEngine & game_engine)
 	}
 
 	_quit_event = _main_window.sig_window_close().connect(&game_engine, &GameEngine::stop);
+
+	display();
 }
 
 /************************************************************************/

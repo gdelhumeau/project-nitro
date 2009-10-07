@@ -239,6 +239,10 @@
 				RelativePath=".\src\maths\Vector.h"
 				>
 			</File>
+			<File
+				RelativePath=".\src\WorldDisplay.h"
+				>
+			</File>
 		</Filter>
 		<Filter
 			Name="Resource Files"
@@ -305,6 +309,10 @@
 			</File>
 			<File
 				RelativePath=".\src\maths\unit_tests.cpp"
+				>
+			</File>
+			<File
+				RelativePath=".\src\WorldDisplay.cpp"
 				>
 			</File>
 		</Filter>

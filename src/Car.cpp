@@ -23,6 +23,7 @@ static const CL_Angle WHEEL_MAX_ROTATION(35.0f, cl_degrees);
 static const real WHEEL_ROTATION_SPEED = 90.0f;
 static const real WHEEL_RETOR = 240.0f;
 static const real CAR_ROTATION_SPEED = 0.5f;
+static const real MINIMUM_VELOCITY = 35;
 
 static const real AIR_RESISTANCE = 0.42f;
 static const real WHEEL_RESISTANCE = 12.6f;
@@ -37,15 +38,13 @@ static const int L = 17; // 27
 Car::Car():
 _velocity(0),
 _brake(0)
-//_gear(NONE),
-//_polair(true)
 {
 	_gear = Car::NONE;
 	_polair = true;
 	_car_rotation.set_degrees(0);
 	_wheel_rotation.set_degrees(0);
 	_car_matrix.SetIdentity();
-	_car_matrix.SetPos(400, 0, 300, 1);
+	_car_matrix.SetPos(400, 0, -300, 1);
 	_v_velocity.Set(0, 0, 0, 0);
 }
 
@@ -61,7 +60,7 @@ void Car::set_resources(CarResources & resources)
 /************************************************************************/
 /* Draw                                                                 */
 /************************************************************************/
-void Car::draw(Screen & screen)
+void Car::draw(Screen & screen, float x, float y)
 {
 	my_assert(_p_car_resources != NULL, "Car Resources must be not null.");
 
@@ -72,21 +71,18 @@ void Car::draw(Screen & screen)
 	_p_car_resources->get_wheel().set_angle(wheel_angle);
 
 	// Draw
-	//_p_car_resources->draw_body(screen,  _car_matrix.GetX(), _car_matrix.GetZ());
-	screen.draw_inversed(_p_car_resources->get_body(), _car_matrix.GetX(), _car_matrix.GetZ());
+	screen.draw(_p_car_resources->get_body(), x, y);
 
 	// Draw wheels
 	Vector4f wheel_pos_left;
 	wheel_pos_left.Set(-17, 0, 11, 1);
-	wheel_pos_left = _car_matrix * wheel_pos_left;
-	screen.draw_inversed(_p_car_resources->get_wheel(), wheel_pos_left.GetX(), wheel_pos_left.GetZ());
-	/*_p_car_resources->draw_wheel(screen,  wheel_pos_left.GetX(), wheel_pos_left.GetZ());*/
+	wheel_pos_left = _car_matrix * wheel_pos_left -_car_matrix.GetPos();
+	screen.draw(_p_car_resources->get_wheel(), x + wheel_pos_left.GetX(), y - wheel_pos_left.GetZ());
 
 	Vector4f wheel_pos_right;
 	wheel_pos_right.Set(16, 0, 11, 1);
-	wheel_pos_right = _car_matrix * wheel_pos_right;	
-	/*_p_car_resources->draw_wheel(screen,  wheel_pos_right.GetX(), wheel_pos_right.GetZ());*/
-	screen.draw_inversed(_p_car_resources->get_wheel(), wheel_pos_right.GetX(), wheel_pos_right.GetZ());
+	wheel_pos_right = _car_matrix * wheel_pos_right -_car_matrix.GetPos();	
+	screen.draw(_p_car_resources->get_wheel(), x + wheel_pos_right.GetX(), y - wheel_pos_right.GetZ());
 		
 }
 
@@ -103,16 +99,19 @@ void Car::_compute_velocity(float time_elapsed)
 	real total_forces = _traction + air_resistance + wheel_resistance + brake;
 	real accel = total_forces / mass;
 	_velocity = _velocity + accel * time_elapsed;
-	if(_velocity <= 0.2)
+	if(_velocity <= MINIMUM_VELOCITY)
 	{
-		_velocity = 0;
+		if(accel <= 0)
+			_velocity = 0;
+		else
+			_velocity = MINIMUM_VELOCITY;
 	}
 }
 
 /************************************************************************/
 /* Turning at low speed                                                 */
 /************************************************************************/
-void Car::_turn_low_speed(Turning turning, float time_elapsed)
+void Car::_turn_low_speed(Turning turning, real time_elapsed)
 {
 	// I need the circle center
 	CL_Angle alpha(_wheel_rotation);
@@ -186,7 +185,7 @@ void Car::_turn_low_speed(Turning turning, float time_elapsed)
 /************************************************************************/
 /* Going straight                                                       */
 /************************************************************************/
-void Car::_go_straight(float time_elapsed)
+void Car::_go_straight(real time_elapsed)
 {
 	real delta_z = _velocity * time_elapsed;
 	if(_gear == BACKWARD)
@@ -196,25 +195,6 @@ void Car::_go_straight(float time_elapsed)
 	delta = _car_matrix * delta;
 	Vector4f new_pos = _car_matrix.GetPos() + delta;
 	_car_matrix.SetPos(new_pos);
-}
-
-/************************************************************************/
-/* Make toric world                                                     */
-/************************************************************************/
-void Car::_make_toric_world()
-{
-	real x = _car_matrix.GetX();
-	real z = _car_matrix.GetZ();
-	while(x < -32)
-		x = 800;
-	while(x > 832)
-		x = 0;
-	while(z < -32)
-		z = 600;
-	while(z > 632)
-		z = 0;
-	_car_matrix.SetX(x);
-	_car_matrix.SetZ(z);
 }
 
 /************************************************************************/
@@ -263,9 +243,6 @@ void Car::update(Screen & screen)
 
 	Vector4f new_pos = old_pos + _v_velocity;
 	_car_matrix.SetPos(new_pos);
-
-	// TORIC WORLD
-	_make_toric_world();	
 }
 
 /************************************************************************/
@@ -274,14 +251,17 @@ void Car::update(Screen & screen)
 void Car::events(Screen & screen)
 {
 	const CL_InputDevice & keyboard = screen.get_ic().get_keyboard();
-	const CL_InputDevice & joystick = screen.get_ic().get_joystick();
+	if(screen.get_ic().get_joystick_count()>0)
+	{
+		const CL_InputDevice & joystick = screen.get_ic().get_joystick();
+	}
 
 	if(keyboard.get_keycode(CL_KEY_RETURN))
 	{
 		_car_rotation.set_degrees(0);
 		_wheel_rotation.set_degrees(0);
 		_car_matrix.SetIdentity();
-		_car_matrix.SetPos(400, 0, 300.0f, 1);
+		_car_matrix.SetPos(400, 0, -300.0f, 1);
 		_traction = 0;
 		_velocity = 0;
 		_brake = 0;
@@ -298,7 +278,7 @@ void Car::events(Screen & screen)
 		_polair = false;
 	}
 
-	if(keyboard.get_keycode(CL_KEY_UP) || joystick.get_keycode(0))
+	if(keyboard.get_keycode(CL_KEY_UP))// || joystick.get_keycode(0))
 	{
 		switch(_gear)
 		{
@@ -332,7 +312,7 @@ void Car::events(Screen & screen)
 		}	
 	}
 
-	if(keyboard.get_keycode(CL_KEY_DOWN) || joystick.get_keycode(1))
+	if(keyboard.get_keycode(CL_KEY_DOWN))// || joystick.get_keycode(1))
 	{
 		switch(_gear)
 		{
@@ -368,7 +348,7 @@ void Car::events(Screen & screen)
 
 	const float SEUIL_SENSIBILITE_JOYSTICK = 0.5f;
 
-	if(keyboard.get_keycode(CL_KEY_LEFT) || joystick.get_axis(0)<-SEUIL_SENSIBILITE_JOYSTICK)
+	if(keyboard.get_keycode(CL_KEY_LEFT))// || joystick.get_axis(0)<-SEUIL_SENSIBILITE_JOYSTICK)
 	{
 		CL_Angle alpha(WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);		
 		_wheel_rotation += alpha;
@@ -383,7 +363,7 @@ void Car::events(Screen & screen)
 			_wheel_rotation.set_degrees(0);		
 	}
 
-	if(keyboard.get_keycode(CL_KEY_RIGHT) || joystick.get_axis(0)>SEUIL_SENSIBILITE_JOYSTICK)
+	if(keyboard.get_keycode(CL_KEY_RIGHT))// || joystick.get_axis(0)>SEUIL_SENSIBILITE_JOYSTICK)
 	{
 		CL_Angle alpha(-WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);
 		_wheel_rotation += alpha;

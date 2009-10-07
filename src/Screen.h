@@ -25,18 +25,27 @@ public:
 
 	void manage_window(GameEngine & game_engine);
 
+	inline void draw(CL_Sprite & sprite, float x, float y)
+	{
+		sprite.draw(get_gc(), x, y);
+	}
+	
 	inline void draw_inversed(CL_Sprite & sprite, float x, float y)
-		{ sprite.draw(get_gc(), x, (float)_height - y); }
+	{ 
+		sprite.draw(get_gc(), x, (float)get_gc().get_height() - y); 
+	}
+
 	inline CL_GraphicContext & get_gc(){ return _main_window.get_gc(); }
+
 	inline CL_InputContext & get_ic(){ return _main_window.get_ic(); }
+
 	inline float get_time_elapsed(){ return _time_elapsed; }
 
 	void display();
 
-	inline void clear(CL_Colorf & color)
-	{
-		get_gc().clear(color);
-	}
+	inline void clear(){get_gc().clear();}
+
+	inline void clear(CL_Colorf & color){get_gc().clear(color);}
 
 private:
 

@@ -19,7 +19,8 @@
 /* Constructor                                                          */
 /************************************************************************/
 GameEngine::GameEngine():
-_running(false)
+_running(false),
+_world_display(_screen)
 {
 	
 }
@@ -68,19 +69,15 @@ void GameEngine::run()
 	Level level;
 	level.load_level_file("resources/levels/kazu.lvl", _screen);
 
-	CL_Colorf background((unsigned char)0,(unsigned char)0,(unsigned char)0);
+	_world_display.set_level(&level);
+	_world_display.set_main_car(&car);
 
 	_running = true;
 	while (_running)
-	{		
-		_screen.clear(background);
-
-		level.draw(_screen);
-		car.events(_screen);
-		car.draw(_screen);
+	{	
+		_world_display.draw();
+		car.events(_screen);		
 		car.update(_screen);
-
-		_screen.display();
 	}
 }
 

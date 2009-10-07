@@ -19,6 +19,7 @@
 #include <ClanLib/sdl.h>
 
 #include "Screen.h"
+#include "WorldDisplay.h"
 
 class GameEngine{
 
@@ -64,6 +65,11 @@ private:
 	* Main loop controller
 	*/
 	bool _running;
+
+	/** 
+	* World display
+	*/
+	WorldDisplay _world_display;
 
 };
 

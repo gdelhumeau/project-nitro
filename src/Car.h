@@ -25,11 +25,13 @@ public:
 
 	void set_resources(CarResources & resources);
 
-	void draw(Screen & screen);
+	void draw(Screen & screen, float x, float y);
 
 	void update(Screen & screen);
 
 	void events(Screen & screen);
+
+	inline Matrix4f & get_matrix(){return _car_matrix;}
 
 private:
 
@@ -65,7 +67,6 @@ private:
 	void _compute_velocity(float time_elapsed);
 	void _turn_low_speed(Turning turning, real time_elapsed);
 	void _go_straight(real time_elapsed);
-	void _make_toric_world();
 
 
 };
