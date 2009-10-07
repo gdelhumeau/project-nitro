@@ -28,6 +28,7 @@ public:
 
 private:
 	std::list<MapTile> _ground;
+
 	std::list<MapTile> _bridge;
 
 };

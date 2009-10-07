@@ -21,9 +21,11 @@ public:
 	CarResources();
 
 	inline CL_Sprite & get_body() { return _body; }
+
 	inline CL_Sprite & get_wheel() { return _wheel; }
 
 	inline int get_center_x() const { return _center_x; }
+
 	inline int get_center_z() const { return _center_z; }
 
 	void load_resources(Screen & screen, std::string filename);	

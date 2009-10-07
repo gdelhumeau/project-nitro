@@ -40,7 +40,6 @@ _velocity(0),
 _brake(0)
 {
 	_gear = Car::NONE;
-	_polair = true;
 	_car_rotation.set_degrees(0);
 	_wheel_rotation.set_degrees(0);
 	_car_matrix.SetIdentity();
@@ -111,7 +110,7 @@ void Car::_compute_velocity(float time_elapsed)
 /************************************************************************/
 /* Turning at low speed                                                 */
 /************************************************************************/
-void Car::_turn_low_speed(Turning turning, real time_elapsed)
+void Car::_turn(Turning turning, real time_elapsed)
 {
 	// I need the circle center
 	CL_Angle alpha(_wheel_rotation);
@@ -130,7 +129,7 @@ void Car::_turn_low_speed(Turning turning, real time_elapsed)
 // 		600 - circle_center.GetZ(), 5, sf::Color(0, 128, 128)	);
 	//_render_target.Draw(circle);
 
-	// Coordonnees polaires
+	// polair coords
 	Vector4f car_pos = _car_matrix.GetPos();
 	Vector4f circle_to_car = car_pos - circle_center;
 	float rho = circle_to_car.GetLength();
@@ -142,10 +141,10 @@ void Car::_turn_low_speed(Turning turning, real time_elapsed)
 		theta.set_radians(-theta.to_radians());			
 	}
 
-	// Determinons la vitesse angulaire
+	// Angular speed
 	CL_Angle angular_speed(_velocity / (radius + 32), cl_radians);
 
-	// Nouvelles coords
+	// New coords
 	CL_Angle delta_theta(angular_speed.to_radians() * time_elapsed, cl_radians);
 
 	if( (turning == RIGHT && _gear == FORWARD)
@@ -170,13 +169,9 @@ void Car::_turn_low_speed(Turning turning, real time_elapsed)
 	mat_rot.SetRotationY( delta_theta.to_radians() );
 	_car_matrix = _car_matrix * mat_rot;
 
-	if(_polair)
-		_car_matrix.SetPos(newX, 0 , newZ, 0);
-	else
-	{
-		Vector4f new_pos = _car_matrix.GetPos() + _car_matrix * d;
-		_car_matrix.SetPos(new_pos);
-	}
+
+	_car_matrix.SetPos(newX, 0 , newZ, 0);
+
 
 	_v_velocity = _car_matrix.GetPos() - old_pos;
 	_v_velocity.Normalize();
@@ -202,9 +197,7 @@ void Car::_go_straight(real time_elapsed)
 /************************************************************************/
 void Car::update(Screen & screen)
 {
-	//CL_InputDevice &keyboard = screen.get_ic().get_keyboard();
-
-	real time_elapsed = screen.get_time_elapsed();
+	float time_elapsed = screen.get_time_elapsed();
 
 	if(time_elapsed > 1)
 		time_elapsed = 1;
@@ -218,12 +211,12 @@ void Car::update(Screen & screen)
 	// TURN LEFT
 	if(_wheel_rotation.to_degrees() > 0 && _velocity > 0.1)
 	{
-		_turn_low_speed(LEFT, time_elapsed);		
+		_turn(LEFT, time_elapsed);		
 	}
 	// TURN RIGHT
 	else if(_wheel_rotation.to_degrees() < 0 && _velocity > 0.1)
 	{
-		_turn_low_speed(RIGHT, time_elapsed);
+		_turn(RIGHT, time_elapsed);
 	}
 	// GO STRAIGTH
 	else
@@ -267,15 +260,6 @@ void Car::events(Screen & screen)
 		_brake = 0;
 		_gear = NONE;
 		_v_velocity.Set(0, 0, 0, 0);
-	}
-
-	if(keyboard.get_keycode(CL_KEY_A))
-	{
-		_polair = true;
-	}
-	if(keyboard.get_keycode(CL_KEY_Z))
-	{
-		_polair = false;
 	}
 
 	if(keyboard.get_keycode(CL_KEY_UP))// || joystick.get_keycode(0))

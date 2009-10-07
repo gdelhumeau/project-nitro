@@ -13,61 +13,61 @@ class Matrix3f{
 
 	friend class Matrix4f;
 
-	private:
-		real _m[3][3];
-	
-	public:
-		Matrix3f()
-		{
-			_m[0][0] = 0.0f;
-			_m[0][1] = 0.0f;
-			_m[0][2] = 0.0f;
-			_m[1][0] = 0.0f;
-			_m[1][1] = 0.0f;
-			_m[1][2] = 0.0f;
-			_m[2][0] = 0.0f;
-			_m[2][1] = 0.0f;
-			_m[2][2] = 0.0f;
-		}		
-		
+private:
+	real _m[3][3];
+
+public:
+	Matrix3f()
+	{
+		_m[0][0] = 0.0f;
+		_m[0][1] = 0.0f;
+		_m[0][2] = 0.0f;
+		_m[1][0] = 0.0f;
+		_m[1][1] = 0.0f;
+		_m[1][2] = 0.0f;
+		_m[2][0] = 0.0f;
+		_m[2][1] = 0.0f;
+		_m[2][2] = 0.0f;
+	}		
+
 	inline void Set(int x, int y, real v)
 	{
 		_m[x][y] = v;
 	}
-	
+
 	inline real Get(int x, int y) const
 	{
 		return _m[x][y];
 	}	
-		
+
 	inline real GetDet() const
 	{
 		return _m[0][0] * (_m[1][1] * _m[2][2] - _m[1][2] * _m[2][1])
-				-	 _m[1][0] * (_m[0][1] * _m[2][2] - _m[0][2] * _m[2][1])
-				+	 _m[2][0] * (_m[0][1] * _m[1][2] - _m[0][2] * _m[1][1]);
+			-	 _m[1][0] * (_m[0][1] * _m[2][2] - _m[0][2] * _m[2][1])
+			+	 _m[2][0] * (_m[0][1] * _m[1][2] - _m[0][2] * _m[1][1]);
 	}
-	
+
 	inline Matrix3f GetInverted() const
 	{
 		Matrix3f r;
-		
+
 		real det = GetDet();
-		
+
 		r._m[0][0] =  (_m[1][1] * _m[2][2] - _m[2][1] * _m[1][2])  / det;
-    r._m[1][0] = -(_m[1][0] * _m[2][2] - _m[1][2] * _m[2][0])  / det;
-    r._m[2][0] =  (_m[1][0] * _m[2][1] - _m[1][1] * _m[2][0])  / det;
+		r._m[1][0] = -(_m[1][0] * _m[2][2] - _m[1][2] * _m[2][0])  / det;
+		r._m[2][0] =  (_m[1][0] * _m[2][1] - _m[1][1] * _m[2][0])  / det;
 
-    r._m[0][1] = -(_m[0][1] * _m[2][2] - _m[2][1] * _m[0][2])  / det;
-    r._m[1][1] =  (_m[0][0] * _m[2][2] - _m[0][2] * _m[2][0])  / det;
-    r._m[2][1] = -(_m[0][0] * _m[2][1] - _m[0][1] * _m[2][0])  / det;
+		r._m[0][1] = -(_m[0][1] * _m[2][2] - _m[2][1] * _m[0][2])  / det;
+		r._m[1][1] =  (_m[0][0] * _m[2][2] - _m[0][2] * _m[2][0])  / det;
+		r._m[2][1] = -(_m[0][0] * _m[2][1] - _m[0][1] * _m[2][0])  / det;
 
-    r._m[0][2] =  (_m[0][1] * _m[1][2] - _m[0][2] * _m[1][1])  / det;
-    r._m[1][2] = -(_m[0][0] * _m[1][2] - _m[0][2] * _m[1][0])  / det;
-    r._m[2][2] =  (_m[0][0] * _m[1][1] - _m[1][0] * _m[0][1])  / det;
-		
+		r._m[0][2] =  (_m[0][1] * _m[1][2] - _m[0][2] * _m[1][1])  / det;
+		r._m[1][2] = -(_m[0][0] * _m[1][2] - _m[0][2] * _m[1][0])  / det;
+		r._m[2][2] =  (_m[0][0] * _m[1][1] - _m[1][0] * _m[0][1])  / det;
+
 		return r;
 	}
-	
+
 	std::string ToString() const
 	{
 		std::string s = "[ ";
@@ -82,10 +82,10 @@ class Matrix3f{
 			else
 				s = s + " ]";
 		}
-		
+
 		return s;
 	}
-	
+
 };
 
 class Matrix4f{
@@ -104,58 +104,58 @@ public:
 		_m[0][1] = 0.0f;
 		_m[0][2] = 0.0f;
 		_m[0][3] = 0.0f;
-		
+
 		_m[1][0] = 0.0f;
 		_m[1][1] = 0.0f;
 		_m[1][2] = 0.0f;
 		_m[1][3] = 0.0f;
-		
+
 		_m[2][0] = 0.0f;
 		_m[2][1] = 0.0f;
 		_m[2][2] = 0.0f;
 		_m[2][3] = 0.0f;
-		
+
 		_m[3][0] = 0.0f;
 		_m[3][1] = 0.0f;
 		_m[3][2] = 0.0f;
 		_m[3][3] = 0.0f;
 	}
-	
+
 	inline void SetIdentity()
 	{
 		_m[0][0] = 1.0f;
 		_m[0][1] = 0.0f;
 		_m[0][2] = 0.0f;
 		_m[0][3] = 0.0f;
-		
+
 		_m[1][0] = 0.0f;
 		_m[1][1] = 1.0f;
 		_m[1][2] = 0.0f;
 		_m[1][3] = 0.0f;
-		
+
 		_m[2][0] = 0.0f;
 		_m[2][1] = 0.0f;
 		_m[2][2] = 1.0f;
 		_m[2][3] = 0.0f;
-		
+
 		_m[3][0] = 0.0f;
 		_m[3][1] = 0.0f;
 		_m[3][2] = 0.0f;
 		_m[3][3] = 1.0f;
 	}
-	
-	inline Vector4f GetPos()
+
+	inline Vector4f GetPos() const
 	{
 		Vector4f v(	_m[3][0], _m[3][1], _m[3][2], _m[3][3] );
 		return v;
 	}
-	
-	inline Vector4f GetCol(int i)
+
+	inline Vector4f GetCol(int i) const
 	{
 		Vector4f v(	_m[i][0], _m[i][1], _m[i][2], _m[i][3] );
 		return v;
 	}
-	
+
 	inline void SetPos( Vector4f & pos )
 	{
 		_m[3][0] = pos._x;
@@ -163,7 +163,7 @@ public:
 		_m[3][2] = pos._z;
 		_m[3][3] = pos._w;
 	}
-	
+
 	inline void SetPos( real x, real y, real z, real w)
 	{
 		_m[3][0] = x;
@@ -171,13 +171,13 @@ public:
 		_m[3][2] = z;
 		_m[3][3] = w;
 	}
-	
+
 	inline void Set(int col, int row, real value)
 	{
 		_m[col][row] = value;
 	}
-	
-	inline real Get(int col, int row)
+
+	inline real Get(int col, int row) const
 	{
 		return _m[col][row];
 	}
@@ -211,7 +211,7 @@ public:
 	{
 		_m[3][2] = z;
 	}
-	
+
 	inline Matrix4f Add(const Matrix4f & mat) const
 	{
 		Matrix4f r;
@@ -231,10 +231,10 @@ public:
 		r._m[3][1] = _m[3][1] + mat._m[3][1];
 		r._m[2][2] = _m[2][2] + mat._m[2][2];
 		r._m[3][3] = _m[3][3] + mat._m[3][3];
-		
+
 		return r;		
 	}
-	
+
 	inline Matrix4f Sub(const Matrix4f & mat) const
 	{
 		Matrix4f r;
@@ -254,10 +254,10 @@ public:
 		r._m[3][1] = _m[3][1] - mat._m[3][1];
 		r._m[2][2] = _m[2][2] - mat._m[2][2];
 		r._m[3][3] = _m[3][3] - mat._m[3][3];
-		
+
 		return r;		
 	}
-	
+
 	inline Matrix4f Mul(const Matrix4f & mat) const
 	{
 		Matrix4f r;
@@ -277,22 +277,22 @@ public:
 		r._m[3][1] = _m[0][1] * mat._m[3][0] + _m[1][1] * mat._m[3][1] + _m[2][1] * mat._m[3][2] + _m[3][1] * mat._m[3][3];
 		r._m[3][2] = _m[0][2] * mat._m[3][0] + _m[1][2] * mat._m[3][1] + _m[2][2] * mat._m[3][2] + _m[3][2] * mat._m[3][3];
 		r._m[3][3] = _m[0][3] * mat._m[3][0] + _m[1][3] * mat._m[3][1] + _m[2][3] * mat._m[3][2] + _m[3][3] * mat._m[3][3];
-		
+
 		return r;		
 	}
-	
+
 	inline Vector4f Mul(const Vector4f & v) const
 	{
 		Vector4f r;
-		
+
 		r._x = v._x * _m[0][0] + v._y * _m[1][0] + v._z * _m[2][0] + v._w * _m[3][0];
 		r._y = v._x * _m[0][1] + v._y * _m[1][1] + v._z * _m[2][1] + v._w * _m[3][1];
 		r._z = v._x * _m[0][2] + v._y * _m[1][2] + v._z * _m[2][2] + v._w * _m[3][2];
 		r._w = v._x * _m[0][3] + v._y * _m[1][3] + v._z * _m[2][3] + v._w * _m[3][3];	
-		
+
 		return r;		
 	}
-	
+
 	inline Matrix4f Mul(const real c) const
 	{
 		Matrix4f r;
@@ -312,14 +312,14 @@ public:
 		r._m[3][1] = _m[3][1] * c;
 		r._m[2][2] = _m[2][2] * c;
 		r._m[3][3] = _m[3][3] * c;
-		
+
 		return r;		
 	}
-	
+
 	inline Matrix3f GetSubMat(int col, int line) const
 	{
 		Matrix3f sub_mat;
-		
+
 		int rx = 0;
 		for(int x=0; x<4; ++x)
 		{
@@ -337,15 +337,15 @@ public:
 				rx++;
 			}
 		}		
-		
+
 		return sub_mat;	
 	}
-	
+
 	inline real GetDet() const
 	{
 		real det3;
 		real det4 = 0;
-		
+
 		real sign = 1;
 		for(int x = 0; x < 4; ++x)
 		{
@@ -354,16 +354,16 @@ public:
 			det4 += _m[x][0] * det3 * sign;
 			sign *= -1;			
 		}
-		
+
 		return det4;		
 	}
-	
+
 	inline Matrix4f GetInverted() const
 	{
 		Matrix4f r;
-		
+
 		real det4 = GetDet();
-		
+
 		for(int x = 0; x < 4; ++x)
 		{
 			for(int y = 0; y < 4; ++y)
@@ -374,10 +374,10 @@ public:
 				r._m[x][y] = det3 / det4 * (real) sign;
 			}
 		}
-		
+
 		return r;
 	}
-	
+
 	std::string ToString() const
 	{
 		std::string s = "[ ";
@@ -392,10 +392,10 @@ public:
 			else
 				s = s + " ]";
 		}
-		
+
 		return s;
 	}
-	
+
 	inline void SetRotationX(real alpha)
 	{
 		SetIdentity();
@@ -404,7 +404,7 @@ public:
 		Set(1,2,sin(alpha));
 		Set(2,2,cos(alpha));		
 	}
-	
+
 	inline void SetRotationY(real alpha)
 	{
 		SetIdentity();
@@ -413,7 +413,7 @@ public:
 		Set(0,2,sin(alpha));
 		Set(2,2,cos(alpha));		
 	}
-	
+
 	inline void SetRotationZ(real alpha)
 	{
 		SetIdentity();

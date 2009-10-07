@@ -140,8 +140,8 @@ Tile* Level::_get_tile_from_id(CL_String id)
 /************************************************************************/
 void Level::draw(Screen & screen, float scroll_x, float scroll_y)
 {
-	int begin_col = scroll_x / _tiles_width;
-	int begin_row = scroll_y / _tiles_height;
+	int begin_col = (int) (scroll_x / _tiles_width);
+	int begin_row = (int) (scroll_y / _tiles_height);
 	int pixel_x = (int)scroll_x % _tiles_width;
 	int pixel_y = (int)scroll_y % _tiles_height;
 	int end_col = screen.get_gc().get_width() / _tiles_width + begin_col + 2;
@@ -155,8 +155,9 @@ void Level::draw(Screen & screen, float scroll_x, float scroll_y)
 		for(int row=begin_row; row<end_row; ++row)
 		{
 			MapElement & map_tile = get_map_tile(col, row);
-			map_tile.draw_ground(screen, (col-begin_col)*_tiles_width - pixel_x,
-				(row-begin_row)*_tiles_height - pixel_y);
+			float x = (float)(col-begin_col)*_tiles_width - pixel_x;
+			float y = (float)(row-begin_row)*_tiles_height - pixel_y;
+			map_tile.draw_ground(screen, x, y);
 		}
 	}
 }

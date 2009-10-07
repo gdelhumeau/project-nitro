@@ -59,13 +59,12 @@ private:
 	CL_Angle _car_rotation;
 	CL_Angle _wheel_rotation;
 
-	bool _polair;	
-
 	Gear _gear;
 
-
 	void _compute_velocity(float time_elapsed);
-	void _turn_low_speed(Turning turning, real time_elapsed);
+
+	void _turn(Turning turning, real time_elapsed);
+
 	void _go_straight(real time_elapsed);
 
 

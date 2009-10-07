@@ -91,14 +91,14 @@ inline void * my_alloc(int size, const char* file, const unsigned long line)
 	{
 		p_current -> free = false;
 		p_current -> line = line;
-		strcpy(p_current -> file, file);		
+		strcpy_s(p_current -> file, file);		
 		p_current -> size = size;
 	}
 	else
 	{	
 		MemAlloc* alloc = (MemAlloc*) malloc(sizeof(MemAlloc));
 		alloc -> ptr = ptr;
-		strcpy(alloc -> file, file);
+		strcpy_s(alloc -> file, file);
 		alloc -> line = line;
 		alloc -> p_next = NULL;
 		alloc -> free = false;
@@ -150,13 +150,13 @@ void my_delete_fun(void* ptr, const char* file, const unsigned long line)
 }
 
 void* operator new (size_t size, const char* file, const unsigned long line)
-throw (std::bad_alloc)
+//throw (std::bad_alloc)
 {
 	return my_alloc(size, file, line);
 }
 
 void* operator new[] (size_t size, const char* file, const unsigned long line)
-throw (std::bad_alloc)
+//throw (std::bad_alloc)
 {
 	return my_alloc(size, file, line);
 }
@@ -172,3 +172,9 @@ void operator delete[] (void *ptr) throw ()
 my_delete(ptr);
 }
 */
+
+void operator delete(void* ptr, const char* file, const unsigned long line)
+{
+	my_delete_fun(ptr, file, line);
+	free(ptr);
+}

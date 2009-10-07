@@ -20,7 +20,7 @@ Preferences g_preferences;
 /* Constructor                                                          */
 /************************************************************************/
 Preferences::Preferences():
-render_target(OPENGL_1),
+render_target(OPENGL_2),
 fullscreen(false)
 {
 	

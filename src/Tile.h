@@ -24,7 +24,9 @@ public:
 	void load_from_xml_node(CL_DomElement & element, Screen & screen, CL_VirtualDirectory & vd);
 
 	inline int get_id() const { return _id; }
+
 	inline std::string get_id_string() const { return _string_id; }
+
 	inline CL_Sprite & get_sprite() { return _sprite; }
 
 private:

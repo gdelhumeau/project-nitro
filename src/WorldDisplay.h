@@ -47,15 +47,20 @@ private:
 	Car * _p_main_car;
 	Vector4f _main_car_pos;
 
-	float _scroll_x;
-	float _scroll_y;
+	real _scroll_x;
+	real _scroll_y;
 
 	int _screen_width;
 	int _screen_height;
 
 	void _compute_scrolling();
-	void _compute_scrolling_axis();
 
+	void _compute_scrollong_if_screen_resized();
+
+	void _compute_scrolling_axis(int screen_size,
+		real & scroll_axis,
+		real car_pos,
+		int map_size);
 
 };
 

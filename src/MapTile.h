@@ -28,9 +28,11 @@ public:
 	}
 
 	inline void set_tile(Tile * p_tile){_p_tile = p_tile; }
+
 	inline void set_angle_degrees(float value){ _angle.from_degrees(value); }
 
 	inline Tile * get_tile(){ return _p_tile; }
+
 	inline CL_Angle get_angle() const { return _angle; }
 
 	inline void draw(Screen & screen, float x, float y)

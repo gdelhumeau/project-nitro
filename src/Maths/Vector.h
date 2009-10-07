@@ -36,31 +36,6 @@ public:
 		_w = w;
 	}
 	
-	/*
-	Vector4f(Vector4f & v)
-	{
-		_x = v._x;
-		_y = v._y;
-		_z = v._z;
-		_w = v._w;
-	}
-	
-	Vector4f(Vector4f * v)
-	{
-		_x = v -> _x;
-		_y = v -> _y;
-		_z = v -> _z;
-		_w = v -> _w;
-	}
-	
-	Vector4f(Vector4 * v)
-	{
-		_x = v -> _x;
-		_y = v -> _y;
-		_z = v -> _z;
-		_w = v -> _w;
-	}*/
-	
 	~Vector4f()
 	{
 	}
@@ -113,10 +88,13 @@ public:
 		_w += w;
 	}
 	
-	inline real GetX(){ return _x; }
-	inline real GetY(){ return _y; }
-	inline real GetZ(){ return _z; }
-	inline real GetW(){ return _w; }	
+	inline real GetX() const { return _x; }
+
+	inline real GetY() const { return _y; }
+
+	inline real GetZ() const { return _z; }
+
+	inline real GetW() const { return _w; }	
 	
 	inline Vector4f Add(const Vector4f& v) const
 	{
