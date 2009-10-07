@@ -19,11 +19,10 @@ Preferences g_preferences;
 /************************************************************************/
 /* Constructor                                                          */
 /************************************************************************/
-Preferences::Preferences():
-render_target(OPENGL_2),
-fullscreen(false)
+Preferences::Preferences()
 {
-	
+	render_target = OPENGL_2;
+	fullscreen = false;
 }
 
 /************************************************************************/

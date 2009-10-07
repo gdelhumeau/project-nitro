@@ -1,0 +1,26 @@
+// **********************************************************************
+//                            Project Nitro
+//                        ---------------------
+//
+//  File        : TODO
+//  Description : What I have to do !
+//
+// **********************************************************************
+
+* Display :
+	* Car display : DONE
+	* Level display : DONE
+		* except bridge !
+	* Scrolling : DONE
+	* See bugs (OpenGL 1 & GDI) with clanlib team
+* Inputs :
+	* Keyboard/Joystick encapsuled - customisable inputs	
+* Physics :
+	* First iteration : DONE
+	* Add motor and gas
+	* Add collisions
+	* Add a thread ?
+	* Add bond 
+	* Add skids
+* IA :
+	* Make IA
