@@ -58,6 +58,8 @@ private:
 
 	CL_Angle _car_rotation;
 	CL_Angle _wheel_rotation;
+	Turning _last_turning;
+
 
 	Gear _gear;
 

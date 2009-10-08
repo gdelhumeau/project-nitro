@@ -29,7 +29,7 @@ void Screen::manage_window(GameEngine & game_engine)
 {
 	// Save the old main_window (if valid), so graphics are not lost when screen mode is changed.
 	// It is destroyed as "previous_window" does out of scope
-	CL_DisplayWindow previous_window = _main_window;	
+	CL_DisplayWindow previous_window = _main_window;
 
 	_width = 800;
 	_height = 600;
@@ -57,6 +57,9 @@ void Screen::manage_window(GameEngine & game_engine)
 	}
 
 	_quit_event = _main_window.sig_window_close().connect(&game_engine, &GameEngine::stop);
+
+	CL_PixelBuffer icon = CL_PixelBuffer("resources/icon.png");
+	_main_window.set_large_icon(icon);
 
 	display();
 }

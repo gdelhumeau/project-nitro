@@ -24,6 +24,7 @@ static const real WHEEL_ROTATION_SPEED = 90.0f;
 static const real WHEEL_RETOR = 240.0f;
 static const real CAR_ROTATION_SPEED = 0.5f;
 static const real MINIMUM_VELOCITY = 35;
+static const float SEUIL_SENSIBILITE_JOYSTICK = 0.5f;
 
 static const real AIR_RESISTANCE = 0.42f;
 static const real WHEEL_RESISTANCE = 12.6f;
@@ -36,7 +37,6 @@ static const int L = 17; // 27
 /* Constructor                                                          */
 /************************************************************************/
 Car::Car():
-_velocity(0),
 _brake(0)
 {
 	_gear = Car::NONE;
@@ -45,6 +45,7 @@ _brake(0)
 	_car_matrix.SetIdentity();
 	_car_matrix.SetPos(400, 0, -300, 1);
 	_v_velocity.Set(0, 0, 0, 0);
+	_velocity = 0;
 }
 
 /************************************************************************/
@@ -118,6 +119,8 @@ void Car::_turn(Turning turning, real time_elapsed)
 		alpha.set_degrees(-alpha.to_degrees());
 
 	float radius = (float)L / tan(alpha.to_radians()) +  _velocity * .25f;
+	if(radius > 1000)
+		radius = 1000;
 	Vector4f circle_center;
 	if(turning == LEFT)
 		circle_center.Set(- 18 - radius, 0, -16, 1);
@@ -169,8 +172,7 @@ void Car::_turn(Turning turning, real time_elapsed)
 	mat_rot.SetRotationY( delta_theta.to_radians() );
 	_car_matrix = _car_matrix * mat_rot;
 
-
-	_car_matrix.SetPos(newX, 0 , newZ, 0);
+	_car_matrix.SetPos(newX, 0 , newZ, 1);
 
 
 	_v_velocity = _car_matrix.GetPos() - old_pos;
@@ -190,6 +192,25 @@ void Car::_go_straight(real time_elapsed)
 	delta = _car_matrix * delta;
 	Vector4f new_pos = _car_matrix.GetPos() + delta;
 	_car_matrix.SetPos(new_pos);
+
+// 	int MODULO_ANGLE = 20;
+// 	int modulo = (int)_car_rotation.to_degrees()%MODULO_ANGLE;
+// 	if(modulo > 0)
+// 	{
+// 		CL_Angle delta_angle(-modulo, cl_degrees);
+// 		if(_last_turning == Turning::LEFT)
+// 		{
+// 			_car_rotation.set_degrees(_car_rotation.to_degrees()-modulo);
+// 		}
+// 		else
+// 		{
+// 			_car_rotation.set_degrees(_car_rotation.to_degrees()+MODULO_ANGLE-modulo);
+// 			delta_angle.from_degrees(MODULO_ANGLE-modulo);
+// 		}
+// 		Matrix4f mat_rot;
+// 		mat_rot.SetRotationY( delta_angle.to_radians() );
+// 		_car_matrix = _car_matrix * mat_rot;
+// 	}
 }
 
 /************************************************************************/
@@ -207,6 +228,7 @@ void Car::update(Screen & screen)
 	Vector4f old_pos = _car_matrix.GetPos();
 
 	_compute_velocity(time_elapsed);
+	_car_rotation.normalize();
 
 	// TURN LEFT
 	if(_wheel_rotation.to_degrees() > 0 && _velocity > 0.1)
@@ -244,9 +266,20 @@ void Car::update(Screen & screen)
 void Car::events(Screen & screen)
 {
 	const CL_InputDevice & keyboard = screen.get_ic().get_keyboard();
+
+	bool key_left = keyboard.get_keycode(CL_KEY_LEFT);
+	bool key_right = keyboard.get_keycode(CL_KEY_RIGHT);
+	bool key_up = keyboard.get_keycode(CL_KEY_UP);
+	bool key_down = keyboard.get_keycode(CL_KEY_DOWN);
+	
 	if(screen.get_ic().get_joystick_count()>0)
 	{
 		const CL_InputDevice & joystick = screen.get_ic().get_joystick();
+
+		key_left = key_left || joystick.get_axis(0)<-SEUIL_SENSIBILITE_JOYSTICK;
+		key_right = key_right || joystick.get_axis(0)>SEUIL_SENSIBILITE_JOYSTICK;
+		key_up = key_up || joystick.get_keycode(1);
+		key_down = key_down || joystick.get_keycode(0);
 	}
 
 	if(keyboard.get_keycode(CL_KEY_RETURN))
@@ -262,7 +295,7 @@ void Car::events(Screen & screen)
 		_v_velocity.Set(0, 0, 0, 0);
 	}
 
-	if(keyboard.get_keycode(CL_KEY_UP))// || joystick.get_keycode(0))
+	if(key_up)
 	{
 		switch(_gear)
 		{
@@ -296,7 +329,7 @@ void Car::events(Screen & screen)
 		}	
 	}
 
-	if(keyboard.get_keycode(CL_KEY_DOWN))// || joystick.get_keycode(1))
+	if(key_down)
 	{
 		switch(_gear)
 		{
@@ -330,14 +363,13 @@ void Car::events(Screen & screen)
 		}	
 	}
 
-	const float SEUIL_SENSIBILITE_JOYSTICK = 0.5f;
-
-	if(keyboard.get_keycode(CL_KEY_LEFT))// || joystick.get_axis(0)<-SEUIL_SENSIBILITE_JOYSTICK)
+	if(key_left)
 	{
 		CL_Angle alpha(WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);		
 		_wheel_rotation += alpha;
 		if(_wheel_rotation.to_degrees() > WHEEL_MAX_ROTATION.to_degrees())
 			_wheel_rotation = WHEEL_MAX_ROTATION;		
+		_last_turning = LEFT;
 	}
 	else if(_wheel_rotation.to_degrees() > 0)
 	{
@@ -347,12 +379,13 @@ void Car::events(Screen & screen)
 			_wheel_rotation.set_degrees(0);		
 	}
 
-	if(keyboard.get_keycode(CL_KEY_RIGHT))// || joystick.get_axis(0)>SEUIL_SENSIBILITE_JOYSTICK)
+	if(key_right)
 	{
 		CL_Angle alpha(-WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);
 		_wheel_rotation += alpha;
 		if(_wheel_rotation.to_degrees() < -WHEEL_MAX_ROTATION.to_degrees())
 			_wheel_rotation.set_degrees(-WHEEL_MAX_ROTATION.to_degrees());
+		_last_turning = RIGHT;
 	}
 	else if(_wheel_rotation.to_degrees() < 0)
 	{
