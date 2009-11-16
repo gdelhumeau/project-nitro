@@ -38,16 +38,6 @@ public:
 
 private:
 
-	enum Turning{
-		LEFT,
-		RIGHT
-	};
-
-	enum Gear{
-		FORWARD,
-		BACKWARD,
-		NONE
-	};
 
 	CarResources * _p_car_resources;
 	
@@ -61,29 +51,11 @@ private:
 	b2RevoluteJoint * _p_joint_left;
 	b2RevoluteJoint * _p_joint_right;
 	
+	float _traction;
+	float _brake;
+	float _grip;
 
-
-// 	Matrix4f _car_matrix;
-// 	
-// 	Vector4f _v_velocity;
-
-	double _velocity;
-	double _traction;
-	double _brake;
-	double _grip;
-
-	CL_Angle _car_rotation;
 	CL_Angle _wheel_rotation;
-	Turning _last_turning;
-
-
-	Gear _gear;
-
-	void _compute_velocity(float time_elapsed);
-
-	//void _turn(Turning turning, real time_elapsed);
-
-	//void _go_straight(real time_elapsed);
 
 
 };

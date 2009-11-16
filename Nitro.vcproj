@@ -197,6 +197,10 @@
 				>
 			</File>
 			<File
+				RelativePath=".\src\KeyboardKey.h"
+				>
+			</File>
+			<File
 				RelativePath=".\src\Level.h"
 				>
 			</File>

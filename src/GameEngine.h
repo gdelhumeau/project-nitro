@@ -69,12 +69,17 @@ private:
 	/** 
 	* Main loop controller
 	*/
-	bool _running;
+	bool _running;	
 
 	/** 
 	* World display
 	*/
 	WorldDisplay _world_display;
+
+	/** 
+	* Showing physics
+	*/
+	bool _show_physics;
 
 };
 

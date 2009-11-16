@@ -37,7 +37,7 @@ Level::~Level()
 /************************************************************************/
 /* Load level file                                                      */
 /************************************************************************/
-void Level::load_level_file(std::string filename, Screen & screen)
+void Level::load_level_file(std::string filename, Screen & screen, PhysicsEngine & physiscsEngine)
 {
 	// Unload level if it was already loaded
 	_unload();
@@ -58,6 +58,38 @@ void Level::load_level_file(std::string filename, Screen & screen)
 	// Map
 	CL_DomElement map_elem = root.named_item("map").to_element();
 	_load_map(map_elem);
+
+	// Physics limit
+	b2BodyDef limit_def;
+	b2Body * p_body_limit = NULL;
+	b2PolygonDef limit_shape_def;
+
+	// TOP
+	limit_def.position.Set(get_nb_cols() * get_tiles_width()/20.0, 0);
+	p_body_limit = physiscsEngine.get_world()->CreateBody(&limit_def);	
+	limit_shape_def.SetAsBox(get_nb_cols() * get_tiles_width()/10.0,
+		0.1);
+	p_body_limit->CreateShape(&limit_shape_def);
+
+	// DOWN
+	limit_def.position.Set(get_nb_cols() * get_tiles_width()/20.0,
+		-get_nb_rows() * get_tiles_height()/10.0);
+	p_body_limit = physiscsEngine.get_world()->CreateBody(&limit_def);	
+	p_body_limit->CreateShape(&limit_shape_def);
+
+
+	// LEFT
+	limit_def.position.Set(0, -get_nb_rows() * get_tiles_height()/20.0);
+	p_body_limit = physiscsEngine.get_world()->CreateBody(&limit_def);
+	limit_shape_def.SetAsBox(0.1,
+		get_nb_rows() * get_tiles_height()/10.0);
+	p_body_limit->CreateShape(&limit_shape_def);
+
+	// RIGHT
+	limit_def.position.Set(get_nb_cols() * get_tiles_width()/10.0,
+		-get_nb_rows() * get_tiles_height()/20.0);
+	p_body_limit = physiscsEngine.get_world()->CreateBody(&limit_def);
+	p_body_limit->CreateShape(&limit_shape_def);
 
 }
 

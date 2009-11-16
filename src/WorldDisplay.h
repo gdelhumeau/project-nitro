@@ -39,9 +39,9 @@ public:
 
 	void draw();
 
-	inline double get_scroll_x() const { return _scroll_x; }
+	inline float get_scroll_x() const { return _scroll_x; }
 
-	inline double get_scroll_y() const { return _scroll_y; }
+	inline float get_scroll_y() const { return _scroll_y; }
 
 private:
 	Screen & _screen;
@@ -50,8 +50,8 @@ private:
 	Car * _p_main_car;
 /*	Vector4f _main_car_pos;*/
 
-	double _scroll_x;
-	double _scroll_y;
+	float _scroll_x;
+	float _scroll_y;
 
 	int _screen_width;
 	int _screen_height;
@@ -61,8 +61,8 @@ private:
 	void _compute_scrolling_if_screen_resized();
 
 	void _compute_scrolling_axis(int screen_size,
-		double & scroll_axis,
-		double car_pos,
+		float & scroll_axis,
+		float car_pos,
 		int map_size);
 
 };

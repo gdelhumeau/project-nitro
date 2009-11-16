@@ -16,6 +16,7 @@
 #include <vector>
 #include <ClanLib/core.h>
 #include "Screen.h"
+#include "PhysicsEngine.h"
 
 class Tile;
 class MapElement;
@@ -26,7 +27,7 @@ public:
 	Level();
 	~Level();
 
-	void load_level_file(std::string filename, Screen & screen);	
+	void load_level_file(std::string filename, Screen & screen, PhysicsEngine & physiscsEngine);	
 
 	inline MapElement & get_map_tile(int col, int row){ return *_map[col+_nb_cols*row]; }
 

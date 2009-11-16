@@ -40,12 +40,12 @@ void WorldDisplay::draw()
 
 	const b2Vec2 car_position = _p_main_car->get_position();
 
-	double car_on_screen_x = car_position.x * 10 - _scroll_x;
-	double car_on_screen_y = -car_position.y * 10 - _scroll_y;
+	float car_on_screen_x = car_position.x * 10 - _scroll_x;
+	float car_on_screen_y = -car_position.y * 10 - _scroll_y;
 
 	_screen.clear();
-	_p_level->draw(_screen, _scroll_x, _scroll_y);
-	_p_main_car->draw(_screen, car_on_screen_x, car_on_screen_y);
+	_p_level->draw(_screen, (float)_scroll_x, (float)_scroll_y);
+	_p_main_car->draw(_screen, (float)car_on_screen_x, (float)car_on_screen_y);
 
 }
 
@@ -93,19 +93,19 @@ void WorldDisplay::_compute_scrolling_if_screen_resized()
 /* Compute scrolling on a the desired axis                              */
 /************************************************************************/
 void WorldDisplay::_compute_scrolling_axis(int screen_size,
-										   double & scroll_axis,
-										   double car_pos_on_screen,
+										   float & scroll_axis,
+										   float car_pos_on_screen,
 										   int map_size)
 {
 	
 	if(car_pos_on_screen < screen_size * SCROLLING_LIMIT)
 	{
-		double d = car_pos_on_screen - screen_size * SCROLLING_LIMIT;
+		float d = car_pos_on_screen - screen_size * SCROLLING_LIMIT;
 		scroll_axis += d;
 	}
 	else if(car_pos_on_screen > screen_size * (1.0f - SCROLLING_LIMIT))
 	{
-		double d = car_pos_on_screen - screen_size * (1.0f - SCROLLING_LIMIT);
+		float d = car_pos_on_screen - screen_size * (1.0f - SCROLLING_LIMIT);
 		scroll_axis += d;
 	}	
 
@@ -115,7 +115,7 @@ void WorldDisplay::_compute_scrolling_axis(int screen_size,
 	}
 	else if(scroll_axis + screen_size >=	map_size)
 	{
-		scroll_axis = (double)map_size - screen_size;
+		scroll_axis = (float)map_size - screen_size;
 	}
 	
 }

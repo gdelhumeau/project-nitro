@@ -14,6 +14,7 @@
 #include "CarResources.h"
 #include "Car.h"
 #include "Level.h"
+#include "KeyboardKey.h"
 
 /************************************************************************/
 /* Constructor                                                          */
@@ -22,7 +23,7 @@ GameEngine::GameEngine():
 _running(false),
 _world_display(_screen)
 {
-	
+	_show_physics = true;
 }
 
 /************************************************************************/
@@ -68,21 +69,31 @@ void GameEngine::run()
 
 	// Load level
 	Level level;
-	level.load_level_file("resources/levels/kazu.lvl", _screen);
+	level.load_level_file("resources/levels/kazu.lvl", _screen, _physics_engine);
 
 	_world_display.set_level(&level);
 	_world_display.set_main_car(&car);
 
+	KeyboardKey key_physics(CL_KEY_F7, false);
+
 	_running = true;
 	while (_running)
 	{	
+		// DRAW
 		_world_display.draw();
+		if(_show_physics)
 		_physics_engine.draw(_screen, _world_display.get_scroll_x(), _world_display.get_scroll_y());
-		car.events(_screen);		
-		car.update(_screen);
 		
+		// EVENTS
+		car.events(_screen);		
+		if(key_physics.get(_screen.get_ic()))
+			_show_physics = !_show_physics;
+
+		// UPDATE
+		car.update(_screen);		
 		_physics_engine.update(_screen);
 
+		// FLIP
 		_screen.display();
 	}
 
