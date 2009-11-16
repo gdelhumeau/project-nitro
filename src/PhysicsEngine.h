@@ -37,7 +37,7 @@ public:
 	inline b2World * get_world(){ return _p_world; }
 
 	/** Add a box */
-	inline void add_box(Box & b){ _boxes.push_back(b); }
+	inline void add_box(const Box b){ _boxes.push_back(b); }
 
 private:
 

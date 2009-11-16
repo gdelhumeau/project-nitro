@@ -4,9 +4,9 @@
 import zipfile, os
 
 # CONFIGURATION
-FILES = "Build/Scons/Application.cpp Build/Scons/Car.cpp Build/Scons/CarResources.cpp Build/Scons/GameEngine.cpp Build/Scons/Level.cpp Build/Scons/main.cpp Build/Scons/MapElement.cpp Build/Scons/MapTile.cpp Build/Scons/Memory.cpp Build/Scons/Preferences.cpp Build/Scons/Screen.cpp Build/Scons/Tile.cpp Build/Scons/Tools.cpp Build/Scons/WorldDisplay.cpp Build/Scons/Maths/unit_tests.cpp"
-CCFLAGS = "-Wall `pkg-config --cflags clanCore-2.0 clanDisplay-2.0 clanApp-2.0 clanGL1-2.0 clanGL-2.0 clanGDI-2.0 clanSDL-2.0` -g -D DEBUG"
-LIBS = "pkg-config --libs clanCore-2.0 clanDisplay-2.0 clanApp-2.0 clanGL1-2.0 clanGL-2.0 clanGDI-2.0 clanSDL-2.0 clanSound-2.0 clanVorbis-2.0"
+FILES = "Build/Scons/Application.cpp Build/Scons/Car.cpp Build/Scons/CarResources.cpp Build/Scons/GameEngine.cpp Build/Scons/Level.cpp Build/Scons/main.cpp Build/Scons/MapElement.cpp Build/Scons/MapTile.cpp Build/Scons/Memory.cpp Build/Scons/PhysicsEngine.cpp Build/Scons/Preferences.cpp Build/Scons/Screen.cpp Build/Scons/Tile.cpp Build/Scons/Tools.cpp Build/Scons/WorldDisplay.cpp "
+CCFLAGS = "-Wall `pkg-config --cflags clanCore-2.1 clanDisplay-2.1 clanApp-2.1 clanGL1-2.1 clanGL-2.1 clanGDI-2.1` -g -D DEBUG"
+LIB = "pkg-config --libs clanCore-2.1 clanDisplay-2.1 clanApp-2.1 clanGL1-2.1 clanGL-2.1 clanGDI-2.1 clanSound-2.1 clanVorbis-2.1 box2d"
 
 INCLUDES_TO_CHECK = "vector list ClanLib/core.h ClanLib/application.h ClanLib/gl.h ClanLib/display.h"
 LIBS_TO_CHECK = "clanCore clanDisplay clanSignals clanApp clanGL clanSDL"
@@ -14,7 +14,7 @@ LIBS_TO_CHECK = "clanCore clanDisplay clanSignals clanApp clanGL clanSDL"
 
 # CONFIGURING ENVIRONNEMENT
 env = Environment()
-env.ParseConfig(LIBS)
+env.ParseConfig(LIB)
 conf = Configure(env)
 
 env = conf.Finish()
