@@ -64,6 +64,7 @@ void GameEngine::run()
 	car_resources.load_resources(_screen, "resources/cars/YellowF1.cres");
 	Car car;
 	car.set_resources(car_resources);
+	car.init(_physics_engine);
 
 	// Load level
 	Level level;
@@ -76,9 +77,16 @@ void GameEngine::run()
 	while (_running)
 	{	
 		_world_display.draw();
+		_physics_engine.draw(_screen, _world_display.get_scroll_x(), _world_display.get_scroll_y());
 		car.events(_screen);		
 		car.update(_screen);
+		
+		_physics_engine.update(_screen);
+
+		_screen.display();
 	}
+
+	_screen.hide();
 }
 
 /************************************************************************/

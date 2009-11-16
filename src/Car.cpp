@@ -11,25 +11,27 @@
 
 #include "Car.h"
 #include "Tools.h"
+#include "PhysicsEngine/Box.h"
+#include "Memory.h"
 #include <cmath>
 
 /************************************************************************/
 /* Constants                                                            */
 /************************************************************************/
-static const real PI =         3.1415926535897932f;
-static const real DEG_TO_RAD = 0.01745329251994329576923f;
-static const real RAD_TO_DEG = 57.29577951308232087679815481f;
-static const CL_Angle WHEEL_MAX_ROTATION(35.0f, cl_degrees);
-static const real WHEEL_ROTATION_SPEED = 90.0f;
-static const real WHEEL_RETOR = 240.0f;
-static const real CAR_ROTATION_SPEED = 0.5f;
-static const real MINIMUM_VELOCITY = 35;
+static const double PI =         3.1415926535897932f;
+static const double DEG_TO_RAD = 0.01745329251994329576923f;
+static const double RAD_TO_DEG = 57.29577951308232087679815481f;
+static const CL_Angle WHEEL_MAX_ROTATION(25.0f, cl_degrees);
+static const double WHEEL_ROTATION_SPEED = 90.0f;
+static const double WHEEL_RETOR = 1000.0f;
+static const double CAR_ROTATION_SPEED = 0.5f;
+static const double MINIMUM_VELOCITY = 35;
 static const float SEUIL_SENSIBILITE_JOYSTICK = 0.5f;
 
-static const real AIR_RESISTANCE = 0.42f;
-static const real WHEEL_RESISTANCE = 12.6f;
-static const real ENGINE_FORCE = 200000;
-static const real BRAKE_FORCE = 5000.0f;
+static const double AIR_RESISTANCE = 0.42f;
+static const double WHEEL_RESISTANCE = 12.6f;
+static const double ENGINE_FORCE = 1000;
+static const double BRAKE_FORCE = 600.0f;
 
 static const int L = 17; // 27
 
@@ -42,10 +44,102 @@ _brake(0)
 	_gear = Car::NONE;
 	_car_rotation.set_degrees(0);
 	_wheel_rotation.set_degrees(0);
-	_car_matrix.SetIdentity();
-	_car_matrix.SetPos(400, 0, -300, 1);
-	_v_velocity.Set(0, 0, 0, 0);
+// 	_car_matrix.SetIdentity();
+// 	_car_matrix.SetPos(400, 0, -300, 1);
+// 	_v_velocity.Set(0, 0, 0, 0);
 	_velocity = 0;
+}
+
+/************************************************************************/
+/* Init                                                                 */
+/************************************************************************/
+void Car::init(PhysicsEngine & physics_engine)
+{
+	b2BodyDef body_def;
+	body_def.position.Set(30, -30);	
+	body_def.angle = -b2_pi / 2;
+	body_def.angularDamping = 1;
+	body_def.linearDamping = 1;
+	_p_body = physics_engine.get_world()->CreateBody(&body_def);
+	b2PolygonDef shape_def;
+	shape_def.SetAsBox(2, 3);
+	shape_def.density = 1;
+	shape_def.friction = 0.3;
+	_p_body->CreateShape(&shape_def);
+	_p_body->SetMassFromShapes();
+	physics_engine.add_box(Box(_p_body, 2, 3, CL_Colorf::red));
+
+	// LEFT FRONT WHEEL
+	b2BodyDef wheel_def;
+	wheel_def.position = _p_body->GetWorldPoint(b2Vec2(-17.0/10.0, 11.0/10.0));
+	wheel_def.angle = -b2_pi / 2;
+	_p_wheel_front_left = physics_engine.get_world()->CreateBody(&wheel_def);
+	b2PolygonDef wheel_shape_def;	
+	wheel_shape_def.SetAsBox(0.2, 0.5);
+	wheel_shape_def.density = 1;
+	_p_wheel_front_left->CreateShape(&wheel_shape_def);
+	_p_wheel_front_left->SetMassFromShapes();
+	physics_engine.add_box(Box(_p_wheel_front_left, 0.2, 0.5, CL_Colorf::red));
+
+	b2RevoluteJointDef wheel_joint_def;
+	wheel_joint_def.Initialize(_p_body, _p_wheel_front_left, _p_wheel_front_left->GetWorldCenter());	
+	wheel_joint_def.enableMotor = true;
+	wheel_joint_def.maxMotorTorque = 100;
+	wheel_joint_def.enableLimit = true;
+	wheel_joint_def.lowerAngle = -WHEEL_MAX_ROTATION.to_radians();
+	wheel_joint_def.upperAngle = WHEEL_MAX_ROTATION.to_radians();
+
+	_p_joint_left = (b2RevoluteJoint*)physics_engine.get_world()->
+		CreateJoint(&wheel_joint_def);
+
+	// RIGHT FRONT WHEEL
+	wheel_def.position = _p_body->GetWorldPoint(b2Vec2(16.0/10.0, 11.0/10.0));
+	_p_wheel_front_right = physics_engine.get_world()->CreateBody(&wheel_def);
+	wheel_shape_def.SetAsBox(0.2, 0.5);
+	wheel_shape_def.density = 1;
+	_p_wheel_front_right->CreateShape(&wheel_shape_def);
+	_p_wheel_front_right->SetMassFromShapes();
+	physics_engine.add_box(Box(_p_wheel_front_right, 0.2, 0.5, CL_Colorf::red));
+
+	wheel_joint_def.Initialize(_p_body, _p_wheel_front_right, _p_wheel_front_right->GetWorldCenter());	
+	wheel_joint_def.enableMotor = true;
+	wheel_joint_def.maxMotorTorque = 100;
+
+	_p_joint_right = (b2RevoluteJoint*)physics_engine.get_world()->
+		CreateJoint(&wheel_joint_def);
+
+	// LEFT REAR WHEEL
+	wheel_def.position = _p_body->GetWorldPoint(b2Vec2(-20.0/10, -16.0/10));
+	_p_wheel_rear_left = physics_engine.get_world()->CreateBody(&wheel_def);
+	wheel_shape_def.SetAsBox(0.3, 0.5);
+	wheel_shape_def.density = 1;
+	_p_wheel_rear_left->CreateShape(&wheel_shape_def);
+	_p_wheel_rear_left->SetMassFromShapes();
+	physics_engine.add_box(Box(_p_wheel_rear_left, 0.3, 0.5, CL_Colorf::red));	
+	
+	b2PrismaticJointDef rear_joint_def;
+	rear_joint_def.Initialize(_p_body, _p_wheel_rear_left, _p_wheel_rear_left->GetWorldCenter(),
+		b2Vec2(1,0));
+	rear_joint_def.enableLimit = true;
+	rear_joint_def.lowerTranslation = rear_joint_def.upperTranslation = 0;
+	physics_engine.get_world()->CreateJoint(&rear_joint_def);
+
+	// RIGHT REAR POSITION
+	wheel_def.position = _p_body->GetWorldPoint(b2Vec2(20.0/10, -16.0/10));
+	_p_wheel_rear_right = physics_engine.get_world()->CreateBody(&wheel_def);
+	wheel_shape_def.SetAsBox(0.3, 0.5);
+	wheel_shape_def.density = 1;
+	_p_wheel_rear_right->CreateShape(&wheel_shape_def);
+	_p_wheel_rear_right->SetMassFromShapes();
+	physics_engine.add_box(Box(_p_wheel_rear_right, 0.3, 0.5, CL_Colorf::red));	
+
+	rear_joint_def.Initialize(_p_body, _p_wheel_rear_right, _p_wheel_rear_right->GetWorldCenter(),
+		b2Vec2(1,0));
+	rear_joint_def.enableLimit = true;
+	rear_joint_def.lowerTranslation = rear_joint_def.upperTranslation = 0;
+	physics_engine.get_world()->CreateJoint(&rear_joint_def);
+
+	
 }
 
 /************************************************************************/
@@ -65,152 +159,27 @@ void Car::draw(Screen & screen, float x, float y)
 	my_assert(_p_car_resources != NULL, "Car Resources must be not null.");
 
 	// Set rotations
-	CL_Angle car_angle(-_car_rotation.to_degrees(), cl_degrees);
+	CL_Angle car_angle(-_p_body->GetAngle(), cl_radians);
 	_p_car_resources->get_body().set_angle(car_angle);
-	CL_Angle wheel_angle(-_car_rotation.to_degrees() - _wheel_rotation.to_degrees(), cl_degrees);
+	CL_Angle wheel_angle(-_p_body->GetAngle()- _wheel_rotation.to_radians(), cl_radians);
 	_p_car_resources->get_wheel().set_angle(wheel_angle);
 
 	// Draw
 	screen.draw(_p_car_resources->get_body(), x, y);
 
 	// Draw wheels
-	Vector4f wheel_pos_left;
-	wheel_pos_left.Set(-17, 0, 11, 1);
-	wheel_pos_left = _car_matrix * wheel_pos_left -_car_matrix.GetPos();
-	screen.draw(_p_car_resources->get_wheel(), x + wheel_pos_left.GetX(), y - wheel_pos_left.GetZ());
-
-	Vector4f wheel_pos_right;
-	wheel_pos_right.Set(16, 0, 11, 1);
-	wheel_pos_right = _car_matrix * wheel_pos_right -_car_matrix.GetPos();	
-	screen.draw(_p_car_resources->get_wheel(), x + wheel_pos_right.GetX(), y - wheel_pos_right.GetZ());
+	b2Vec2 wheel_pos_left = _p_body->GetWorldVector(b2Vec2(-17, 11));
+	screen.draw(_p_car_resources->get_wheel(), x + wheel_pos_left.x, y - wheel_pos_left.y);
+	b2Vec2 wheel_pos_right = _p_body->GetWorldVector(b2Vec2(16, 11));
+	screen.draw(_p_car_resources->get_wheel(), x + wheel_pos_right.x, y - wheel_pos_right.y);
 		
 }
 
-/************************************************************************/
-/* Calculate car speed                                                  */
-/************************************************************************/
-void Car::_compute_velocity(float time_elapsed)
+void killOrthogonalVelocity(b2Body * p_body, float delta_time)
 {
-	real mass = 1000.0f;
-
-	real air_resistance = - AIR_RESISTANCE * _velocity * _velocity;
-	real wheel_resistance = - WHEEL_RESISTANCE * _velocity;
-	real brake = - _brake * _velocity;
-	real total_forces = _traction + air_resistance + wheel_resistance + brake;
-	real accel = total_forces / mass;
-	_velocity = _velocity + accel * time_elapsed;
-	if(_velocity <= MINIMUM_VELOCITY)
-	{
-		if(accel <= 0)
-			_velocity = 0;
-		else
-			_velocity = MINIMUM_VELOCITY;
-	}
-}
-
-/************************************************************************/
-/* Turning at low speed                                                 */
-/************************************************************************/
-void Car::_turn(Turning turning, real time_elapsed)
-{
-	// I need the circle center
-	CL_Angle alpha(_wheel_rotation);
-	if(alpha.to_degrees() < 0)
-		alpha.set_degrees(-alpha.to_degrees());
-
-	float radius = (float)L / tan(alpha.to_radians()) +  _velocity * .25f;
-	if(radius > 1000)
-		radius = 1000;
-	Vector4f circle_center;
-	if(turning == LEFT)
-		circle_center.Set(- 18 - radius, 0, -16, 1);
-	else
-		circle_center.Set(18 + radius, 0, -16, 1);	
-	circle_center = _car_matrix * circle_center;
-
-// 	sf::Shape circle = sf::Shape::Circle(circle_center.GetX(), 
-// 		600 - circle_center.GetZ(), 5, sf::Color(0, 128, 128)	);
-	//_render_target.Draw(circle);
-
-	// polair coords
-	Vector4f car_pos = _car_matrix.GetPos();
-	Vector4f circle_to_car = car_pos - circle_center;
-	float rho = circle_to_car.GetLength();
-	float x = circle_to_car.GetX();
-	CL_Angle theta(acosf(x / rho), cl_radians);
-	float ztest = circle_center.GetZ() + rho * sin(theta.to_radians());
-	if(abs(ztest - car_pos.GetZ()) > 1)
-	{
-		theta.set_radians(-theta.to_radians());			
-	}
-
-	// Angular speed
-	CL_Angle angular_speed(_velocity / (radius + 32), cl_radians);
-
-	// New coords
-	CL_Angle delta_theta(angular_speed.to_radians() * time_elapsed, cl_radians);
-
-	if( (turning == RIGHT && _gear == FORWARD)
-		|| (turning == LEFT && _gear == BACKWARD))
-		delta_theta.set_degrees(-delta_theta.to_degrees());
-
-	CL_Angle new_theta(theta + delta_theta);
-	float newX = circle_center.GetX() + rho * cos(new_theta.to_radians());
-	float newZ = circle_center.GetZ() + rho * sin(new_theta.to_radians());
-
-
-	Vector4f d;
-	if(_gear == FORWARD)
-		d.Set(0, 0, _velocity * time_elapsed, 0);
-	else
-		d.Set(0, 0, - _velocity * time_elapsed, 0);
-
-	Vector4f old_pos = _car_matrix.GetPos();
-
-	_car_rotation += delta_theta;
-	Matrix4f mat_rot;
-	mat_rot.SetRotationY( delta_theta.to_radians() );
-	_car_matrix = _car_matrix * mat_rot;
-
-	_car_matrix.SetPos(newX, 0 , newZ, 1);
-
-
-	_v_velocity = _car_matrix.GetPos() - old_pos;
-	_v_velocity.Normalize();
-}
-
-/************************************************************************/
-/* Going straight                                                       */
-/************************************************************************/
-void Car::_go_straight(real time_elapsed)
-{
-	real delta_z = _velocity * time_elapsed;
-	if(_gear == BACKWARD)
-		delta_z = -delta_z;
-	Vector4f delta;
-	delta.Set(0, 0, delta_z, 0);
-	delta = _car_matrix * delta;
-	Vector4f new_pos = _car_matrix.GetPos() + delta;
-	_car_matrix.SetPos(new_pos);
-
-// 	int MODULO_ANGLE = 20;
-// 	int modulo = (int)_car_rotation.to_degrees()%MODULO_ANGLE;
-// 	if(modulo > 0)
-// 	{
-// 		CL_Angle delta_angle(-modulo, cl_degrees);
-// 		if(_last_turning == Turning::LEFT)
-// 		{
-// 			_car_rotation.set_degrees(_car_rotation.to_degrees()-modulo);
-// 		}
-// 		else
-// 		{
-// 			_car_rotation.set_degrees(_car_rotation.to_degrees()+MODULO_ANGLE-modulo);
-// 			delta_angle.from_degrees(MODULO_ANGLE-modulo);
-// 		}
-// 		Matrix4f mat_rot;
-// 		mat_rot.SetRotationY( delta_angle.to_radians() );
-// 		_car_matrix = _car_matrix * mat_rot;
-// 	}
+	b2Vec2 local_velocity = p_body->GetLocalVector(p_body->GetLinearVelocity());
+	local_velocity.x = 0 ;//*= (delta_time / 4.0);
+	p_body->SetLinearVelocity(p_body->GetWorldVector(local_velocity));
 }
 
 /************************************************************************/
@@ -225,39 +194,41 @@ void Car::update(Screen & screen)
 	if(time_elapsed < 0)
 		time_elapsed = 0;
 
-	Vector4f old_pos = _car_matrix.GetPos();
 
-	_compute_velocity(time_elapsed);
-	_car_rotation.normalize();
+	b2Vec2 velocity_frame = _p_body->GetLocalVector(_p_body->GetLinearVelocity());
+	
+	double direction = (_gear==FORWARD) ? 1 : -1;
+	
+	b2Vec2 ftraction;
+	ftraction.y = direction * _traction - _brake;
+	ftraction.x = 0;
 
-	// TURN LEFT
-	if(_wheel_rotation.to_degrees() > 0 && _velocity > 0.1)
-	{
-		_turn(LEFT, time_elapsed);		
-	}
-	// TURN RIGHT
-	else if(_wheel_rotation.to_degrees() < 0 && _velocity > 0.1)
-	{
-		_turn(RIGHT, time_elapsed);
-	}
-	// GO STRAIGTH
-	else
-	{
-		_go_straight(time_elapsed);
-	}
-	Vector4f new_velocity = _car_matrix.GetPos() - old_pos;
+	b2Vec2 resistance;
+	resistance.x = - WHEEL_RESISTANCE * velocity_frame.x - AIR_RESISTANCE * velocity_frame.x * velocity_frame.x;
+	resistance.y = - WHEEL_RESISTANCE * velocity_frame.y - AIR_RESISTANCE * velocity_frame.y * velocity_frame.y;
 
-	// Calc grip;
-	_grip = 1;// - _velocity / 100;
-	if(_grip > 1)
-		_grip = 1;
-	else if(_grip < 0.1)
-		_grip = 0.1f;
+	b2Vec2 force;
+	force.y = ftraction.y;// + resistance.y;
+	force.x = ftraction.x;// + resistance.x;
 
-	_v_velocity = _grip * new_velocity + (1.0f - _grip) * _v_velocity.GetNormalized() * _velocity * time_elapsed;
+	//force.y = 1000000;
 
-	Vector4f new_pos = old_pos + _v_velocity;
-	_car_matrix.SetPos(new_pos);
+	double torque = 0;
+
+	_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force), _p_wheel_front_left->GetWorldCenter());
+	_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force), _p_wheel_front_right->GetWorldCenter());
+
+	killOrthogonalVelocity(_p_wheel_front_left, time_elapsed);
+	killOrthogonalVelocity(_p_wheel_front_right, time_elapsed);
+	killOrthogonalVelocity(_p_wheel_rear_left, time_elapsed);
+	killOrthogonalVelocity(_p_wheel_rear_right, time_elapsed);
+
+	// STEERING
+	double speed;
+	speed = (double)_wheel_rotation.to_radians() - _p_joint_left->GetJointAngle();
+	_p_joint_left->SetMotorSpeed(speed * 10);
+	_p_joint_right->SetMotorSpeed(speed * 10);
+
 }
 
 /************************************************************************/
@@ -286,13 +257,11 @@ void Car::events(Screen & screen)
 	{
 		_car_rotation.set_degrees(0);
 		_wheel_rotation.set_degrees(0);
-		_car_matrix.SetIdentity();
-		_car_matrix.SetPos(400, 0, -300.0f, 1);
 		_traction = 0;
 		_velocity = 0;
 		_brake = 0;
-		_gear = NONE;
-		_v_velocity.Set(0, 0, 0, 0);
+		_gear = FORWARD;
+/*		_v_velocity.Set(0, 0, 0, 0);*/
 	}
 
 	if(key_up)
@@ -323,8 +292,8 @@ void Car::events(Screen & screen)
 			break;
 		case BACKWARD:
 			_brake = 0;
-			if(_velocity < 5)
-				_gear = NONE;
+// 			if(_p_body->GetLinearVelocity().Length() < 0.2)
+// 				_gear = NONE;
 			break;
 		}	
 	}
@@ -351,8 +320,8 @@ void Car::events(Screen & screen)
 		{
 		case FORWARD:
 			_brake = 0;
-			if(_velocity < 5)
-				_gear = NONE;
+//  			if(_p_body->GetLinearVelocity().Length() < 0.2)
+//  				_gear = NONE;
 			break;
 		case NONE:
 			_brake = 0;
@@ -363,12 +332,14 @@ void Car::events(Screen & screen)
 		}	
 	}
 
+	double truc = 35;
+
 	if(key_left)
 	{
 		CL_Angle alpha(WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);		
 		_wheel_rotation += alpha;
-		if(_wheel_rotation.to_degrees() > WHEEL_MAX_ROTATION.to_degrees())
-			_wheel_rotation = WHEEL_MAX_ROTATION;		
+		if(_wheel_rotation.to_degrees() > WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length() * truc)
+			_wheel_rotation.set_degrees(WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length() * truc);		
 		_last_turning = LEFT;
 	}
 	else if(_wheel_rotation.to_degrees() > 0)
@@ -383,8 +354,8 @@ void Car::events(Screen & screen)
 	{
 		CL_Angle alpha(-WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);
 		_wheel_rotation += alpha;
-		if(_wheel_rotation.to_degrees() < -WHEEL_MAX_ROTATION.to_degrees())
-			_wheel_rotation.set_degrees(-WHEEL_MAX_ROTATION.to_degrees());
+		if(_wheel_rotation.to_degrees() < -WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length() * truc)
+			_wheel_rotation.set_degrees(-WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length()* truc);
 		_last_turning = RIGHT;
 	}
 	else if(_wheel_rotation.to_degrees() < 0)

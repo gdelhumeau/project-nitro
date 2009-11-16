@@ -47,6 +47,8 @@ public:
 
 	inline void clear(CL_Colorf & color){get_gc().clear(color);}
 
+	inline void hide(){ _main_window.hide(); }
+
 private:
 
 	/**

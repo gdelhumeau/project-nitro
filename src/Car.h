@@ -13,15 +13,18 @@
 #define _CAR_H_
 
 #include <ClanLib/display.h>
+#include <Box2D.h>
 #include "Screen.h"
 #include "CarResources.h"
-#include "Maths/Matrix.h"
+#include "PhysicsEngine.h"
 
 class Car{
 
 public:
 
 	Car();
+
+	void init(PhysicsEngine & physics_engine);
 
 	void set_resources(CarResources & resources);
 
@@ -31,7 +34,7 @@ public:
 
 	void events(Screen & screen);
 
-	inline Matrix4f & get_matrix(){return _car_matrix;}
+	inline b2Vec2 get_position() const { return _p_body->GetPosition(); }
 
 private:
 
@@ -47,14 +50,27 @@ private:
 	};
 
 	CarResources * _p_car_resources;
-	Matrix4f _car_matrix;
 	
-	Vector4f _v_velocity;
+	b2Body * _p_body;
 
-	real _velocity;
-	real _traction;
-	real _brake;
-	real _grip;
+	b2Body * _p_wheel_front_left;
+	b2Body * _p_wheel_front_right;
+	b2Body * _p_wheel_rear_left;
+	b2Body * _p_wheel_rear_right;
+
+	b2RevoluteJoint * _p_joint_left;
+	b2RevoluteJoint * _p_joint_right;
+	
+
+
+// 	Matrix4f _car_matrix;
+// 	
+// 	Vector4f _v_velocity;
+
+	double _velocity;
+	double _traction;
+	double _brake;
+	double _grip;
 
 	CL_Angle _car_rotation;
 	CL_Angle _wheel_rotation;
@@ -65,9 +81,9 @@ private:
 
 	void _compute_velocity(float time_elapsed);
 
-	void _turn(Turning turning, real time_elapsed);
+	//void _turn(Turning turning, real time_elapsed);
 
-	void _go_straight(real time_elapsed);
+	//void _go_straight(real time_elapsed);
 
 
 };

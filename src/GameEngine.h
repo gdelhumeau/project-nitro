@@ -16,10 +16,10 @@
 #include <ClanLib/gl1.h>
 #include <ClanLib/gl.h>
 #include <ClanLib/gdi.h>
-#include <ClanLib/sdl.h>
 
 #include "Screen.h"
 #include "WorldDisplay.h"
+#include "PhysicsEngine.h"
 
 class GameEngine{
 
@@ -60,6 +60,11 @@ private:
 	* Setup GDI (software render)
 	*/
 	CL_SetupGDI target_GDI;
+
+	/** 
+	* Physics Engine
+	*/
+	PhysicsEngine _physics_engine;
 
 	/** 
 	* Main loop controller

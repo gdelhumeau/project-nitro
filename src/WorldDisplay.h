@@ -16,7 +16,6 @@
 /* Includes                                                             */
 /************************************************************************/
 #include <list>
-#include "Maths/Vector.h"
 
 /************************************************************************/
 /* Class used (not included since we just use them with pointers        */
@@ -40,26 +39,30 @@ public:
 
 	void draw();
 
+	inline double get_scroll_x() const { return _scroll_x; }
+
+	inline double get_scroll_y() const { return _scroll_y; }
+
 private:
 	Screen & _screen;
 	Level * _p_level;
 //	std::list<Car*>	_cars;
 	Car * _p_main_car;
-	Vector4f _main_car_pos;
+/*	Vector4f _main_car_pos;*/
 
-	real _scroll_x;
-	real _scroll_y;
+	double _scroll_x;
+	double _scroll_y;
 
 	int _screen_width;
 	int _screen_height;
 
 	void _compute_scrolling();
 
-	void _compute_scrollong_if_screen_resized();
+	void _compute_scrolling_if_screen_resized();
 
 	void _compute_scrolling_axis(int screen_size,
-		real & scroll_axis,
-		real car_pos,
+		double & scroll_axis,
+		double car_pos,
 		int map_size);
 
 };

@@ -16,7 +16,6 @@
 #include "Application.h"
 #include "GameEngine.h"
 #include "Preferences.h"
-#include "Maths/unit_tests.h"
 #include "Memory.h"
 
 /************************************************************************/
@@ -70,9 +69,6 @@ int Application::main(const std::vector<CL_String> &args)
 /************************************************************************/
 void Application::init()
 {
-#ifdef DEBUG
-	maths_unit_tests();
-#endif
 	init_memory();
 // 	common_resources_init();
 // 	g_audio_manager.init();		
