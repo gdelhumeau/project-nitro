@@ -91,6 +91,22 @@ void Level::load_level_file(std::string filename, Screen & screen, PhysicsEngine
 	p_body_limit = physiscsEngine.get_world()->CreateBody(&limit_def);
 	p_body_limit->CreateShape(&limit_shape_def);
 
+	// Init Map physics
+	for( int c = 0; c < get_nb_cols(); ++c)
+	{
+		for( int r = 0; r < get_nb_rows(); ++r)
+		{
+			if(c==9 && r==5)
+				int breakme=1;
+			MapElement & map_elem = get_map_tile(c, r);
+			map_elem.init_physics(physiscsEngine,
+				c*get_tiles_width()/10.0f,
+				-(float)(r*get_tiles_height())/10.0f,
+				get_tiles_width(),
+				get_tiles_height());
+		}
+	}
+
 }
 
 /************************************************************************/
@@ -113,7 +129,7 @@ void Level::_load_tiles(CL_DomElement root, Screen & screen, CL_VirtualDirectory
 			Tile * p_tile = my_new Tile();
 			_tiles.push_back(p_tile);
 			p_tile->load_from_xml_node(element, screen, vd);
-			my_assert(p_tile->get_id() == (int)_tiles.size()-1, "Error with ID");
+			my_assert(p_tile->get_id() == (int)_tiles.size()-1, "Error with ID");			
 		}
 		cur = cur.get_next_sibling();
 	}

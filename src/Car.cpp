@@ -21,7 +21,7 @@
 static const float PI =         3.1415926535897932f;
 static const float DEG_TO_RAD = 0.01745329251994329576923f;
 static const float RAD_TO_DEG = 57.29577951308232087679815481f;
-static const CL_Angle WHEEL_MAX_ROTATION(25.0f, cl_degrees);
+static const CL_Angle WHEEL_MAX_ROTATION(10.0f, cl_degrees);
 static const float WHEEL_ROTATION_SPEED = 90.0f;
 static const float WHEEL_RETOR = 1000.0f;
 static const float CAR_ROTATION_SPEED = 0.5f;
@@ -30,8 +30,8 @@ static const float SEUIL_SENSIBILITE_JOYSTICK = 0.5f;
 
 static const float AIR_RESISTANCE = 0.42f;
 static const float WHEEL_RESISTANCE = 12.6f;
-static const float ENGINE_FORCE = 1000;
-static const float BRAKE_FORCE = 600.0f;
+static const float ENGINE_FORCE = 500;
+static const float BRAKE_FORCE = 300.0f;
 
 static const int L = 17; // 27
 
@@ -200,8 +200,10 @@ void Car::update(Screen & screen)
 	ftraction.x = 0;
 
 	b2Vec2 resistance;
-	resistance.x = - WHEEL_RESISTANCE * velocity_frame.x - AIR_RESISTANCE * velocity_frame.x * velocity_frame.x;
-	resistance.y = - WHEEL_RESISTANCE * velocity_frame.y - AIR_RESISTANCE * velocity_frame.y * velocity_frame.y;
+	resistance.x = - WHEEL_RESISTANCE * velocity_frame.x -
+		AIR_RESISTANCE * velocity_frame.x * velocity_frame.x;
+	resistance.y = - WHEEL_RESISTANCE * velocity_frame.y -
+		AIR_RESISTANCE * velocity_frame.y * velocity_frame.y;
 
 	b2Vec2 force;
 	force.y = ftraction.y;// + resistance.y;
@@ -211,8 +213,34 @@ void Car::update(Screen & screen)
 
 	float torque = 0;
 
-	_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force), _p_wheel_front_left->GetWorldCenter());
-	_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force), _p_wheel_front_right->GetWorldCenter());
+	float angle = _p_joint_left->GetJointAngle();
+	if(angle < 0 && _is_turning)
+	{
+		_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force),
+			_p_wheel_front_left->GetWorldCenter());
+
+		force.y = (28/(cos(angle)*33)) * force.y;
+
+		_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force),
+			_p_wheel_front_right->GetWorldCenter());
+	}
+	else if(angle > 0 && _is_turning)
+	{
+		_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force),
+			_p_wheel_front_right->GetWorldCenter());
+
+		force.y = (28/(cos(angle)*33)) * force.y;
+
+		_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force),
+			_p_wheel_front_left->GetWorldCenter());
+	}
+	else
+	{
+		_p_wheel_front_right->ApplyForce(_p_body->GetWorldVector(force),
+			_p_wheel_front_right->GetWorldCenter());
+		_p_wheel_front_left->ApplyForce(_p_body->GetWorldVector(force),
+			_p_wheel_front_left->GetWorldCenter());
+	}
 
 	killOrthogonalVelocity(_p_wheel_front_left, time_elapsed);
 	killOrthogonalVelocity(_p_wheel_front_right, time_elapsed);
@@ -278,7 +306,8 @@ void Car::events(Screen & screen)
 		_brake = 0;		
 	}
 
-	float truc = 30;
+	_is_turning = false;
+	float truc = 60;
 
 	if(key_left)
 	{
@@ -286,6 +315,7 @@ void Car::events(Screen & screen)
 		_wheel_rotation += alpha;
 		if(_wheel_rotation.to_degrees() > WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length() * truc)
 			_wheel_rotation.set_degrees(WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length() * truc);		
+		_is_turning = true;
 
 	}
 	else if(_wheel_rotation.to_degrees() > 0)
@@ -293,7 +323,13 @@ void Car::events(Screen & screen)
 		CL_Angle alpha(-WHEEL_RETOR * screen.get_time_elapsed(), cl_degrees);		
 		_wheel_rotation += alpha;
 		if(_wheel_rotation.to_degrees() < 0)
+		{
 			_wheel_rotation.set_degrees(0);		
+		}
+		else
+		{
+			_is_turning = true;
+		}
 	}
 
 	if(key_right)
@@ -302,6 +338,7 @@ void Car::events(Screen & screen)
 		_wheel_rotation += alpha;
 		if(_wheel_rotation.to_degrees() < -WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length() * truc)
 			_wheel_rotation.set_degrees(-WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length()* truc);
+		_is_turning = true;
 
 	}
 	else if(_wheel_rotation.to_degrees() < 0)
@@ -310,5 +347,7 @@ void Car::events(Screen & screen)
 		_wheel_rotation += alpha;
 		if(_wheel_rotation.to_degrees() > 0)
 			_wheel_rotation.set_degrees(0);		
+		else
+			_is_turning = true;
 	}
 }

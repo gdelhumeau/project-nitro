@@ -23,7 +23,7 @@ GameEngine::GameEngine():
 _running(false),
 _world_display(_screen)
 {
-	_show_physics = true;
+	_show_physics = false;
 }
 
 /************************************************************************/
@@ -69,7 +69,7 @@ void GameEngine::run()
 
 	// Load level
 	Level level;
-	level.load_level_file("resources/levels/kazu.lvl", _screen, _physics_engine);
+	level.load_level_file("resources/levels/kazu-keph.lvl", _screen, _physics_engine);
 
 	_world_display.set_level(&level);
 	_world_display.set_main_car(&car);

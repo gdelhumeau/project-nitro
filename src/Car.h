@@ -57,6 +57,8 @@ private:
 
 	CL_Angle _wheel_rotation;
 
+	bool _is_turning;
+
 
 };
 

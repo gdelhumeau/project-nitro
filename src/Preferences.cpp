@@ -21,7 +21,7 @@ Preferences g_preferences;
 /************************************************************************/
 Preferences::Preferences()
 {
-	render_target = OPENGL_2;
+	render_target = OPENGL_1;
 	fullscreen = false;
 }
 

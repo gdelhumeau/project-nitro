@@ -16,11 +16,16 @@
 
 #include "Screen.h"
 #include "Tile.h"
+#include "PhysicsEngine.h"
 
 class MapTile{
 
 public:
-	MapTile(){}
+	MapTile()
+	{
+		_p_tile = NULL;
+	}
+
 	MapTile(Tile * p_tile, float angle):
 	_angle(angle, cl_degrees)
 	{
@@ -40,6 +45,9 @@ public:
 		_p_tile->get_sprite().set_angle(_angle);
 		_p_tile->get_sprite().draw(screen.get_gc(), x, y);
 	}
+
+	void init_physics(PhysicsEngine & physics_engine, float x, float y,
+		int tile_width, int tile_height);
 
 private:
 	Tile * _p_tile;

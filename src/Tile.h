@@ -14,7 +14,10 @@
 
 #include <ClanLib/core.h>
 #include <string>
+#include <vector>
 #include "Screen.h"
+#include "TileCollisionBox.h"
+#include "PhysicsEngine.h"
 
 class Tile{
 
@@ -29,12 +32,17 @@ public:
 
 	inline CL_Sprite & get_sprite() { return _sprite; }
 
+	void init_physics(PhysicsEngine & physics_engine, float x, float y,
+		int tile_width, int tile_height, CL_Angle angle);
+
 private:
 	CL_Sprite _sprite;
 
 	std::string _string_id;
 
 	int _id;
+
+	std::vector<TileCollisionBox> _collision_boxes;
 
 };
 

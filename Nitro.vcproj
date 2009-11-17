@@ -237,6 +237,10 @@
 				>
 			</File>
 			<File
+				RelativePath=".\src\TileCollisionBox.h"
+				>
+			</File>
+			<File
 				RelativePath=".\src\Tools.h"
 				>
 			</File>
