@@ -15,6 +15,7 @@
 #include <vector>
 #include <Box2D.h>
 #include "Screen.h"
+#include "Tools.h"
 
 /** 
 * A single tire track (just a point) 

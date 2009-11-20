@@ -69,7 +69,7 @@ void Screen::manage_window(GameEngine & game_engine)
 /************************************************************************/
 void Screen::display()
 {
-	_main_window.flip(0); 
+	_main_window.flip(); 
 	unsigned int now = CL_System::get_time();
 	unsigned int frame_time = now - _time_last_frame;
 	_time_elapsed = (float) frame_time / 1000.0f;

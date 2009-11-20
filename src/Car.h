@@ -25,6 +25,8 @@ class Car{
 public:
 
 	Car();
+	
+	~Car();
 
 	void init(Screen & screen);
 

@@ -17,7 +17,7 @@
 /************************************************************************/
 #include <list>
 #include <vector>
-#include <box2d.h>
+#include <Box2D.h>
 
 /************************************************************************/
 /* Class used (not included since we just use them with pointers        */

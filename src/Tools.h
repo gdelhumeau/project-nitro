@@ -30,6 +30,11 @@ inline float abs(float a)
 {
 	return a >= 0 ? a : -a;
 }
+
+inline float max(float a, float b)
+{
+	return a > b ? a : b;
+}
 #endif
 
 
