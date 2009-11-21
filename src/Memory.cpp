@@ -84,39 +84,20 @@ inline void * my_alloc(int size, const char* file, const unsigned long line)
 
 	void* ptr = malloc(size);
 
-	MemAlloc* p_current = &mem_alloc_first;
-	while(p_current && p_current -> ptr != ptr)
-	{
-		p_current = p_current -> p_next;
-	}
-	if(p_current && p_current -> ptr == ptr)
-	{
-		p_current -> free = false;
-		p_current -> line = line;
+	MemAlloc* alloc = (MemAlloc*) malloc(sizeof(MemAlloc));
+	alloc -> ptr = ptr;
 #ifdef WIN32
-		strcpy_s(p_current -> file, file);		
+	strcpy_s(alloc -> file, file);
 #else
-		strcpy(p_current -> file, file);		
+	strcpy(alloc -> file, file);
 #endif
-		p_current -> size = size;
-	}
-	else
-	{	
-		MemAlloc* alloc = (MemAlloc*) malloc(sizeof(MemAlloc));
-		alloc -> ptr = ptr;
-#ifdef WIN32
-		strcpy_s(alloc -> file, file);
-#else
-		strcpy(alloc -> file, file);
-#endif
-		alloc -> line = line;
-		alloc -> p_next = NULL;
-		alloc -> free = false;
-		alloc -> size = size;
+	alloc -> line = line;
+	alloc -> p_next = NULL;
+	alloc -> free = false;
+	alloc -> size = size;
 
-		mem_alloc_last -> p_next = alloc;
-		mem_alloc_last = alloc;
-	}
+	mem_alloc_last -> p_next = alloc;
+	mem_alloc_last = alloc;
 
 	comp++;
 	comp_size+=size;
@@ -152,9 +133,12 @@ void my_delete_fun(void* ptr, const char* file, const unsigned long line)
 		p_current -> free = true;
 		comp_size -= p_current -> size;
 		p_previous->p_next = p_current->p_next;
+
+		// If we delete the last element
 		if(p_current->p_next == p_current)
 		{
 			p_previous->p_next = p_previous;
+			mem_alloc_last = p_previous;
 		}
 	}
 	else
