@@ -23,6 +23,8 @@ class MapElement{
 public:
 	MapElement(int c, int r);
 
+	~MapElement();
+
 	void draw_ground(Screen & screen, float x, float y);
 
 	void add_ground(MapTile * p_tile);

@@ -151,6 +151,11 @@ void my_delete_fun(void* ptr, const char* file, const unsigned long line)
 		//std::cout << "Good : " << file << "(" << line << ")" << std::endl;
 		p_current -> free = true;
 		comp_size -= p_current -> size;
+		p_previous->p_next = p_current->p_next;
+		if(p_current->p_next == p_current)
+		{
+			p_previous->p_next = p_previous;
+		}
 	}
 	else
 	{

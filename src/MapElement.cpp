@@ -12,6 +12,7 @@
 #include "MapElement.h"
 #include "Screen.h"
 #include "MapTile.h"
+#include "Memory.h"
 
 /************************************************************************/
 /* Constructor                                                          */
@@ -21,6 +22,28 @@ MapElement::MapElement(int c, int r)
 	_c = c;
 	_r = r;
 	_is_physics_init = false;
+}
+
+/************************************************************************/
+/* Destructor                                                           */
+/************************************************************************/
+MapElement::~MapElement()
+{
+	std::list<MapTile*>::iterator it = _ground.begin();
+	while(it != _ground.end())
+	{
+		MapTile * p_map_tile = *it;
+		my_delete(p_map_tile);
+		it++;
+	}
+
+	it = _bridge.begin();
+	while(it != _bridge.end())
+	{
+		MapTile * p_map_tile = *it;
+		my_delete(p_map_tile);
+		it++;
+	}
 }
 
 /************************************************************************/
