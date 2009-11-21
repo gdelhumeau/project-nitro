@@ -9,8 +9,11 @@
 //
 // **********************************************************************
 
+#ifdef DEBUG
+
 // ! DO NOT INCLUDE memory.h !
 #include <iostream>
+#include <fstream>
 #include <stdlib.h>
 #include <string.h>
 
@@ -30,11 +33,12 @@ static MemAlloc * mem_alloc_last;
 static int comp;
 static int comp_size;
 static int max_size;
+static std::ofstream foutput;
 
 void init_memory()
 {
-#ifdef DEBUG
-	std::cout << "Memory Init" << std::endl;
+	foutput.open("memory.txt");
+	foutput << "Memory Init" << std::endl;
 	comp = 0;
 	comp_size = 0;
 	max_size = 0;
@@ -42,13 +46,11 @@ void init_memory()
 	mem_alloc_first.line = NULL;
 	mem_alloc_first.p_next = NULL;
 	mem_alloc_last = &mem_alloc_first;
-#endif	
 }
 
 void term_memory()
 {
-#ifdef DEBUG
-	std::cout << "Memory Term" << std::endl;
+	foutput << "Memory Term" << std::endl;
 	size_t s = 0;
 	if(mem_alloc_first.p_next)
 	{
@@ -57,7 +59,7 @@ void term_memory()
 		{
 			if(!p_current -> free)
 			{
-				std::cout << "Memory not free : " << p_current -> ptr 
+				foutput << "Memory not free : " << p_current -> ptr 
 					<< " of size : " << p_current -> size
 					<< " in "
 					<< p_current -> file << "("
@@ -69,10 +71,10 @@ void term_memory()
 			free(p_last);
 		}
 	}
-	std::cout << "Memory not free counter : " << comp 
+	foutput << "Memory not free counter : " << comp 
 		<< " of size : " << s << std::endl;
-	std::cout << "Max memory size : " << max_size << std::endl;
-#endif
+	foutput << "Max memory size : " << max_size << std::endl;
+	foutput.close();
 }
 
 inline void * my_alloc(int size, const char* file, const unsigned long line)
@@ -130,7 +132,7 @@ void my_delete_fun(void* ptr, const char* file, const unsigned long line)
 {
 	if(ptr == NULL)
 		return;
-		
+
 	MemAlloc* p_current = &mem_alloc_first;
 	MemAlloc* p_previous = p_current;	
 
@@ -143,7 +145,7 @@ void my_delete_fun(void* ptr, const char* file, const unsigned long line)
 	{
 		if(p_current -> free)
 		{
-			std::cout << "Already deleted : " << ptr << " in " << file << "(" << line << ")" << std::endl;	
+			foutput << "Already deleted : " << ptr << " in " << file << "(" << line << ")" << std::endl;	
 			comp++;
 		}
 		//std::cout << "Good : " << file << "(" << line << ")" << std::endl;
@@ -152,7 +154,7 @@ void my_delete_fun(void* ptr, const char* file, const unsigned long line)
 	}
 	else
 	{
-		std::cout << "Unknow memory : " << ptr << " in " << file << "(" << line << ")" << std::endl;
+		foutput << "Unknow memory : " << ptr << " in " << file << "(" << line << ")" << std::endl;
 	}
 	comp--;
 }
@@ -186,3 +188,5 @@ void operator delete(void* ptr, const char* file, const unsigned long line)
 	my_delete_fun(ptr, file, line);
 	free(ptr);
 }
+
+#endif

@@ -12,11 +12,11 @@
 #ifndef _MEMORY_H_
 #define _MEMORY_H_
 
+#ifdef DEBUG
+
 void init_memory();
 
 void term_memory();
-
-#ifdef DEBUG
 
 #include <new>
 
@@ -43,8 +43,11 @@ void operator delete(void* ptr, const char* file, const unsigned long line);
 #define my_delete_tab(a) delete[] a
 
 
-
 #else
+
+inline void init_memory(){};
+
+inline void term_memory(){};
 
 #define my_new new
 #define my_delete(a) delete a
