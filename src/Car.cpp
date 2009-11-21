@@ -94,8 +94,9 @@ void Car::init_physics(PhysicsEngine & physics_engine)
 	
 	b2PolygonDef shape_def;
 	shape_def.SetAsBox(1.7f, 2.5f);
-	shape_def.density = 1;
+	shape_def.density = 1.0f;
 	shape_def.friction = 1.0f;
+
 	_p_body->CreateShape(&shape_def);
 	_p_body->SetMassFromShapes();
 	physics_engine.add_box(Box(_p_body, 1.7f, 2.5f, CL_Colorf::red));
@@ -270,8 +271,12 @@ void Car::update_physics(float delta_time)
 		_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force),
 			_p_wheel_front_left->GetWorldCenter());
 	}
-	// FORWARD
 	else
+	{
+		_p_body->SetAngularVelocity(0);
+	}
+	// FORWARD
+	//else
 	{
 		_p_body->ApplyForce(2*_p_body->GetWorldVector(force),
 			_p_body->GetWorldCenter());

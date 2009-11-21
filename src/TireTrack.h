@@ -72,12 +72,18 @@ public:
 	/** Remove old traces */
 	void update(b2Vec2 car_pos, float delta_time);
 
+	/** Mutex */
+	inline CL_Mutex & get_mutex(){ return _mutex; }
+
 private:
 
 	/** TireTrack units */ 
 	std::vector<TireTrack> _tire_tracks;
 
 	CL_Sprite _trace;
+
+	/** Mutex */
+	CL_Mutex _mutex;
 
 };
 

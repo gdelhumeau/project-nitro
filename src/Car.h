@@ -68,6 +68,8 @@ private:
 
 	bool _is_turning;
 
+	unsigned int _beginning_turning_time;
+
 	bool _enable_differential;
 
 	KeyboardKey diff;

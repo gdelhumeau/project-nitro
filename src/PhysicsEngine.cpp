@@ -104,8 +104,8 @@ void PhysicsEngine::_update_streaming()
 
 	// Car position
 	b2Vec2 car_pos = _p_car->get_position();
-	int car_pos_c = car_pos.x * 10 / _p_level->get_tiles_width();
-	int car_pos_r = -car_pos.y * 10 / _p_level->get_tiles_height();
+	int car_pos_c = (int) (car_pos.x * 10.f / _p_level->get_tiles_width());
+	int car_pos_r = (int) (-car_pos.y * 10.f / _p_level->get_tiles_height());
 
 	// Determining streaming limits
 	int min_c = max(car_pos_c - STREAMING_LIMIT, 0);
