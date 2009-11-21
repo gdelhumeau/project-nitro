@@ -39,6 +39,8 @@ public:
 			_color);	
 	}
 
+	inline b2Body * get_body(){ return _p_body; }
+
 private:
 
 	float _width;

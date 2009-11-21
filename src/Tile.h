@@ -13,6 +13,7 @@
 #define _TILE_H_
 
 #include <ClanLib/core.h>
+#include <Box2D.h>
 #include <string>
 #include <vector>
 #include "Screen.h"
@@ -32,8 +33,8 @@ public:
 
 	inline CL_Sprite & get_sprite() { return _sprite; }
 
-	void init_physics(PhysicsEngine & physics_engine, float x, float y,
-		int tile_width, int tile_height, CL_Angle angle);
+	void create_physics(PhysicsEngine & physics_engine, std::vector<b2Body*> & physics_bodies,
+		float x, float y, int tile_width, int tile_height, CL_Angle angle);
 
 private:
 	CL_Sprite _sprite;

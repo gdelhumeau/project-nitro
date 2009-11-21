@@ -31,6 +31,8 @@ public:
 
 	inline MapElement & get_map_tile(int col, int row){ return *_map[col+_nb_cols*row]; }
 
+	inline MapElement * get_map_tile_ptr(int col, int row){ return _map[col+_nb_cols*row]; }
+
 	void draw(Screen & screen, float scroll_x, float scroll_y);
 
 	inline int get_nb_cols() const {return _nb_cols;}

@@ -13,7 +13,8 @@
 #define _MAP_TILE_H_
 
 #include <ClanLib/core.h>
-
+#include <Box2D.h>
+#include <vector>
 #include "Screen.h"
 #include "Tile.h"
 #include "PhysicsEngine.h"
@@ -49,9 +50,13 @@ public:
 	void init_physics(PhysicsEngine & physics_engine, float x, float y,
 		int tile_width, int tile_height);
 
+	void term_physics(PhysicsEngine & physics_engine);
+
 private:
 	Tile * _p_tile;
 	CL_Angle _angle;
+
+	std::vector<b2Body*> _physics_bodies;
 
 };
 

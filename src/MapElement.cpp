@@ -16,8 +16,11 @@
 /************************************************************************/
 /* Constructor                                                          */
 /************************************************************************/
-MapElement::MapElement()
+MapElement::MapElement(int c, int r)
 {
+	_c = c;
+	_r = r;
+	_is_physics_init = false;
 }
 
 /************************************************************************/
@@ -25,11 +28,11 @@ MapElement::MapElement()
 /************************************************************************/
 void MapElement::draw_ground(Screen & screen, float x, float y)
 {
-	std::list<MapTile>::iterator it = _ground.begin();
+	std::list<MapTile*>::iterator it = _ground.begin();
 	while(it != _ground.end())
 	{
-		MapTile tile = *it;
-		tile.draw(screen, x, y);
+		MapTile * p_tile = *it;
+		p_tile->draw(screen, x, y);
 		it++;
 	}
 }
@@ -37,19 +40,35 @@ void MapElement::draw_ground(Screen & screen, float x, float y)
 /************************************************************************/
 /* Add ground                                                           */
 /************************************************************************/
-void MapElement::add_ground(MapTile tile)
+void MapElement::add_ground(MapTile * p_tile)
 {
-	_ground.push_back(tile);
+	_ground.push_back(p_tile);
 }
 
 void MapElement::init_physics(PhysicsEngine & physics_engine, float x, float y,
 							  int tile_width, int tile_height)
 {
-	std::list<MapTile>::iterator it = _ground.begin();
+	std::list<MapTile*>::iterator it = _ground.begin();
 	while(it != _ground.end())
 	{
-		MapTile tile = *it;
-		tile.init_physics(physics_engine, x, y, tile_width, tile_height);
+		MapTile * p_tile = *it;
+		p_tile->init_physics(physics_engine, x, y, tile_width, tile_height);
 		it++;
 	}
+	_is_physics_init = true;
+}
+
+/************************************************************************/
+/* Term Physics                                                         */
+/************************************************************************/
+void MapElement::term_physics(PhysicsEngine & physics_engine)
+{
+	std::list<MapTile*>::iterator it = _ground.begin();
+	while(it != _ground.end())
+	{
+		MapTile * p_tile = *it;
+		p_tile->term_physics(physics_engine);
+		it++;
+	}
+	_is_physics_init = false;
 }

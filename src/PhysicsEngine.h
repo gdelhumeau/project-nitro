@@ -15,10 +15,13 @@
 #include <ClanLib/core.h>
 #include <Box2D.h>
 #include <vector>
+#include <list>
 #include "Screen.h"
 #include "PhysicsEngine/Box.h"
 
 class Car;
+class Level;
+class MapElement;
 
 class PhysicsEngine : public CL_Runnable{
 
@@ -36,16 +39,17 @@ public:
 	/** Draw the physics engine */
 	void draw(Screen & screen, float scroll_x, float scroll_y);
 
-	/** Update */
-	void update(Screen & screen, float delta_time);
-
 	/** Get world */
 	inline b2World * get_world(){ return _p_world; }
 
 	/** Add a box */
 	inline void add_box(const Box b){ _boxes.push_back(b); }
 
+	void destroy_body(b2Body * p_body);
+
 	inline void set_car(Car * p_car){ _p_car = p_car; }
+
+	inline void set_level(Level * p_level){ _p_level = p_level; }
 
 	inline void set_screen(Screen * p_screen){ _p_screen = p_screen; }
 
@@ -61,7 +65,16 @@ private:
 
 	std::vector<Box> _boxes;
 
+	std::list<MapElement*> _init_map_elements;
+
+	Level * _p_level;	
+
 	bool _is_thread_running;
+
+	/** Update */
+	void _update(Screen & screen, float delta_time);
+
+	void _update_streaming();
 
 };
 

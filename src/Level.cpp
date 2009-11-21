@@ -92,18 +92,18 @@ void Level::load_level_file(std::string filename, Screen & screen, PhysicsEngine
 	p_body_limit->CreateShape(&limit_shape_def);
 
 	// Init Map physics
-	for( int c = 0; c < get_nb_cols(); ++c)
-	{
-		for( int r = 0; r < get_nb_rows(); ++r)
-		{
-			MapElement & map_elem = get_map_tile(c, r);
-			map_elem.init_physics(physiscsEngine,
-				c*get_tiles_width()/10.0f,
-				-(float)(r*get_tiles_height())/10.0f,
-				get_tiles_width(),
-				get_tiles_height());
-		}
-	}
+// 	for( int c = 0; c < get_nb_cols(); ++c)
+// 	{
+// 		for( int r = 0; r < get_nb_rows(); ++r)
+// 		{
+// 			MapElement & map_elem = get_map_tile(c, r);
+// 			map_elem.init_physics(physiscsEngine,
+// 				c*get_tiles_width()/10.0f,
+// 				-(float)(r*get_tiles_height())/10.0f,
+// 				get_tiles_width(),
+// 				get_tiles_height());
+// 		}
+// 	}
 
 }
 
@@ -141,10 +141,12 @@ void Level::_load_map(CL_DomElement root)
 	_nb_cols = root.get_attribute_int("nbCols");
 	_nb_rows = root.get_attribute_int("nbRows");
 
-	int nb_tiles = _nb_cols * _nb_rows;
-	for(int i=0; i<nb_tiles; ++i)
+	for(int r=0; r<_nb_rows; ++r)
 	{
-		_map.push_back(my_new MapElement());
+		for(int c=0; c<_nb_cols; ++c)	
+		{
+			_map.push_back(my_new MapElement(c, r));
+		}
 	}
 		
 	CL_DomNode cur = root.get_first_child();
@@ -162,8 +164,8 @@ void Level::_load_map(CL_DomElement root)
 
 			int rotation = element.get_attribute_int("rotation", 0);
 			MapElement & map_element = get_map_tile(x, y);
-			MapTile map_tile(p_tile, (float)rotation);
-			map_element.add_ground(map_tile);
+			MapTile * p_map_tile = my_new MapTile(p_tile, (float)rotation);
+			map_element.add_ground(p_map_tile);
 		}
 		cur = cur.get_next_sibling();
 	}

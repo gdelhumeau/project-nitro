@@ -21,19 +21,33 @@ class MapTile;
 class MapElement{
 
 public:
-	MapElement();
+	MapElement(int c, int r);
 
 	void draw_ground(Screen & screen, float x, float y);
 
-	void add_ground(MapTile tile);
+	void add_ground(MapTile * p_tile);
 
 	void init_physics(PhysicsEngine & physics_engine, float x, float y,
 		int tile_width, int tile_height);
 
-private:
-	std::list<MapTile> _ground;
+	void term_physics(PhysicsEngine & physics_engine);
 
-	std::list<MapTile> _bridge;
+	inline bool is_physics_init() const { return _is_physics_init; }
+
+	inline int get_col() const { return _c; }
+
+	inline int get_row() const { return _r; }
+
+private:
+	std::list<MapTile*> _ground;
+
+	std::list<MapTile*> _bridge;
+
+	bool _is_physics_init;
+
+	int _c;
+
+	int _r;
 
 };
 

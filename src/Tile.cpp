@@ -27,7 +27,10 @@ _string_id()
 void Tile::load_from_xml_node(CL_DomElement & element, Screen & screen, CL_VirtualDirectory & vd)
 {
 	// SPRITE
+	unsigned int t1 = CL_System::get_time();
 	_sprite = CL_Sprite(screen.get_gc(), element.get_attribute("image"), vd);
+	unsigned int t2 = CL_System::get_time();
+	int ttttttttttt= t2 - t1;
 	
 	// ID
 	CL_String string_id = element.get_attribute("id");
@@ -61,9 +64,15 @@ void Tile::load_from_xml_node(CL_DomElement & element, Screen & screen, CL_Virtu
 	}
 }
 
-void Tile::init_physics(PhysicsEngine & physics_engine, float x, float y,
-						int tile_width, int tile_height, CL_Angle angle)
+/************************************************************************/
+/* Init physics                                                         */
+/************************************************************************/
+void Tile::create_physics(PhysicsEngine & physics_engine, 
+						  std::vector<b2Body*> & physics_bodies,
+						  float x, float y,
+						  int tile_width, int tile_height, CL_Angle angle)
 {
+	
 	for(unsigned int i=0; i<_collision_boxes.size(); ++i)
 	{
 		TileCollisionBox cb = _collision_boxes[i];
@@ -93,5 +102,6 @@ void Tile::init_physics(PhysicsEngine & physics_engine, float x, float y,
 		shapedef.SetAsBox(cb.width /20.0f, cb.height/20.0f);
 		p_body->CreateShape(&shapedef);
 		physics_engine.add_box(Box(p_body, cb.width / 20.f, cb.height / 20.f, CL_Colorf::blue));
+		physics_bodies.push_back(p_body);
 	}	
 }

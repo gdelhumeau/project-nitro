@@ -77,6 +77,7 @@ void GameEngine::run()
 
 	_physics_engine.set_car(&car);
 	_physics_engine.set_screen(&_screen);
+	_physics_engine.set_level(&level);
 	
 	CL_Thread physics_thread;
 	physics_thread.set_thread_name("PHYSICS_THREAD");
