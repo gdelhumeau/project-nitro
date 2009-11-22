@@ -1,4 +1,4 @@
-/// **********************************************************************
+// **********************************************************************
 //                            Project Nitro
 //                        ---------------------
 //
@@ -19,28 +19,15 @@
 /************************************************************************/
 /* Constants                                                            */
 /************************************************************************/
-static const float PI =         3.1415926535897932f;
-static const float DEG_TO_RAD = 0.01745329251994329576923f;
-static const float RAD_TO_DEG = 57.29577951308232087679815481f;
-static const CL_Angle WHEEL_MAX_ROTATION(30.0f, cl_degrees);
-static const float WHEEL_ROTATION_SPEED = 90.0f;
-static const float WHEEL_RETOR = 1000.0f;
-static const float CAR_ROTATION_SPEED = 0.5f;
-static const float MINIMUM_VELOCITY = 35;
+static const CL_Angle WHEEL_MAX_ROTATION(20.0f, cl_degrees);
 static const float SEUIL_SENSIBILITE_JOYSTICK = 0.5f;
-
-static const float AIR_RESISTANCE = 0.42f;
-static const float WHEEL_RESISTANCE = 12.6f;
-static const float ENGINE_FORCE = 500;
-static const float BRAKE_FORCE = 300.0f;
-
-static const int L = 17; // 27
+static const float ENGINE_FORCE = 700.0f;
+static const float BRAKE_FORCE = 500.0f;
 
 /************************************************************************/
 /* Constructor                                                          */
 /************************************************************************/
-Car::Car():
-diff(CL_KEY_SPACE)
+Car::Car()
 {
 	_wheel_rotation.set_degrees(0);
 	_p_body = NULL;
@@ -54,7 +41,7 @@ diff(CL_KEY_SPACE)
 	_p_font = NULL;
 	_brake = 0;
 	_traction = 0;
-	_enable_differential = false;
+	_is_turning = false;
 }
 
 /************************************************************************/
@@ -110,7 +97,7 @@ void Car::init_physics(PhysicsEngine & physics_engine)
 	wheel_shape_def.density = 1;
 	wheel_joint_def.enableMotor = true;
 	wheel_joint_def.maxMotorTorque = 100;
-	wheel_joint_def.enableLimit = true;
+	wheel_joint_def.enableLimit = false;
 	wheel_joint_def.lowerAngle = -WHEEL_MAX_ROTATION.to_radians();
 	wheel_joint_def.upperAngle = WHEEL_MAX_ROTATION.to_radians();
 
@@ -205,9 +192,6 @@ void Car::draw(Screen & screen, float x, float y)
 	
 	_p_font->draw_text(screen.get_gc(), 10, 60, CL_StringHelp::float_to_text(
 		_p_body->GetLinearVelocity().Length()), CL_Colorf::red);
-
-	if(_enable_differential)
-		_p_font->draw_text(screen.get_gc(), 100, 30, "DIFFERENTIAL", CL_Colorf::red);
 		
 }
 
@@ -253,9 +237,6 @@ void Car::update_physics(float delta_time)
 		_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force),
 			_p_wheel_front_left->GetWorldCenter());
 
-		if(_enable_differential)
-			force.y = (28/(cos(angle)*33)) * force.y;
-
 		_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force),
 			_p_wheel_front_right->GetWorldCenter());
 	}
@@ -265,18 +246,11 @@ void Car::update_physics(float delta_time)
 		_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force),
 			_p_wheel_front_right->GetWorldCenter());
 
-		if(_enable_differential)
-			force.y = (28/(cos(angle)*33)) * force.y;
-
 		_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force),
 			_p_wheel_front_left->GetWorldCenter());
 	}
-	else
-	{
-		_p_body->SetAngularVelocity(0);
-	}
 	// FORWARD
-	//else
+	else
 	{
 		_p_body->ApplyForce(2*_p_body->GetWorldVector(force),
 			_p_body->GetWorldCenter());
@@ -295,6 +269,7 @@ void Car::update_physics(float delta_time)
 	_tire_tracks_rr.update(pos, delta_time);
 	_tire_tracks_rl.update(pos, delta_time);
 
+
 	// STEERING
 	float speed;
 	speed = (float)_wheel_rotation.to_radians() - _p_joint_left->GetJointAngle();
@@ -312,8 +287,8 @@ void Car::_kill_orthogonal_velocity(b2Body * p_body, float delta_time,
 	b2Vec2 local_velocity = p_body->GetLocalVector(p_body->GetLinearVelocity());
 	if(local_velocity.Length()>30 && delta_time > 0)
 	{
-		local_velocity.x *= 55.0f * delta_time;
-		if(abs(local_velocity.x)>15)
+		local_velocity.x *= 35.0f * delta_time;
+		if(abs(local_velocity.x)>10)
 			man.add(TireTrack(p_body->GetPosition(), abs(local_velocity.x)/30.0f));
 	}	
 	else
@@ -367,52 +342,21 @@ void Car::events(Screen & screen)
 	}
 
 	// TURNING
-	_is_turning = false;	
-	static const float max_angle = WHEEL_MAX_ROTATION.to_degrees();
-
 	// LEFT
 	if(key_left)
 	{
-		CL_Angle alpha(WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);		
-		_wheel_rotation += alpha;
-		if(_wheel_rotation.to_degrees() > max_angle)
-			_wheel_rotation.set_degrees(max_angle);		
+		_wheel_rotation.set_degrees(WHEEL_MAX_ROTATION.to_degrees());
 		_is_turning = true;
-
 	}
-	else if(_wheel_rotation.to_degrees() > 0)
+	else if(key_right)
 	{
-		CL_Angle alpha(-WHEEL_RETOR * screen.get_time_elapsed(), cl_degrees);		
-		_wheel_rotation += alpha;
-		if(_wheel_rotation.to_degrees() < 0)
-			_wheel_rotation.set_degrees(0);		
-		else		
-			_is_turning = true;		
-	}
-
-	// RIGHT
-	if(key_right)
-	{
-		CL_Angle alpha(-WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);
-		_wheel_rotation += alpha;
-		if(_wheel_rotation.to_degrees() < -max_angle)
-			_wheel_rotation.set_degrees(-max_angle);
+		_wheel_rotation.set_degrees(-WHEEL_MAX_ROTATION.to_degrees());
 		_is_turning = true;
-
 	}
-	else if(_wheel_rotation.to_degrees() < 0)
+	else
 	{
-		CL_Angle alpha(WHEEL_RETOR * screen.get_time_elapsed(), cl_degrees);
-		_wheel_rotation += alpha;
-		if(_wheel_rotation.to_degrees() > 0)
-			_wheel_rotation.set_degrees(0);		
-		else
-			_is_turning = true;
-	}
-
-	if(diff.get(screen.get_ic()))
-	{
-		_enable_differential = !_enable_differential;
+		_wheel_rotation.set_degrees(0);
+		_is_turning = false;
 	}
 
 }

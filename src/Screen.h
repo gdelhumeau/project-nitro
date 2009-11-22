@@ -41,7 +41,7 @@ public:
 
 	inline float get_time_elapsed() const { return _time_elapsed; }
 
-	inline int get_framerate() const { return (int)(_time_elapsed > 0 ? 1.f / _time_elapsed : 0); }
+	inline int get_framerate() const { return _framerate; }
 
 	void display();
 
@@ -58,7 +58,6 @@ private:
 	*/
 	CL_DisplayWindow _main_window;
 
-
 	CL_Slot _quit_event;
 
 	int _width;
@@ -66,7 +65,13 @@ private:
 
 	unsigned int _time_last_frame;
 
+	int _framerate;
+
+	int _frame_counter;
+
 	float _time_elapsed;
+
+	unsigned int _next_second;
 
 };
 

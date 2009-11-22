@@ -20,6 +20,9 @@ Screen::Screen():
 _time_elapsed(0.0f)
 {
 	_time_last_frame = CL_System::get_time();
+	_framerate = 0;
+	_next_second = _time_last_frame + 1000;
+	_frame_counter = 0;
 }
 
 /************************************************************************/
@@ -69,21 +72,33 @@ void Screen::manage_window(GameEngine & game_engine)
 /************************************************************************/
 void Screen::display()
 {
-	_main_window.flip(); 
+	// TIME ELAPSED
 	unsigned int now = CL_System::get_time();
 	unsigned int frame_time = now - _time_last_frame;
 	_time_elapsed = (float) frame_time / 1000.0f;
 	_time_last_frame = now;
 
+	// FRAMERATE
+	_frame_counter++;
+	if(now > _next_second)
+	{
+		_framerate = _frame_counter;
+		_frame_counter = 0;
+		_next_second = now + 1000;
+	}
+
+	// FRAMERATE LIMITER
 	int normal_time = 1000 / g_preferences.max_framerate;
-	int d_time = normal_time - frame_time;
+	int d_time = normal_time - frame_time - frame_time;
 	if(d_time > frame_time * 0.05)
 	{
-		//CL_System::sleep(d_time); 
 		CL_KeepAlive::process(d_time); 
 	}
 	else
 	{
 		CL_KeepAlive::process(); 
 	}
+
+	// DISPLAY !
+	_main_window.flip(); 
 }

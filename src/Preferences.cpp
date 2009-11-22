@@ -23,7 +23,7 @@ Preferences::Preferences()
 {
 	render_target = OPENGL_1;
 	fullscreen = false;
-	max_framerate = 800;
+	max_framerate = 80;
 }
 
 /************************************************************************/

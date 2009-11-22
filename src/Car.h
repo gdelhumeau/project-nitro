@@ -68,12 +68,6 @@ private:
 
 	bool _is_turning;
 
-	unsigned int _beginning_turning_time;
-
-	bool _enable_differential;
-
-	KeyboardKey diff;
-
 	TireTrackManager _tire_tracks_fl;
 	TireTrackManager _tire_tracks_fr;
 	TireTrackManager _tire_tracks_rl;
