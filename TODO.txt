@@ -24,3 +24,5 @@
 	* Add skids
 * IA :
 	* Make IA
+	
+	Bufferiser les informations du moteur physique pour l'affichage et virer les vilains mutex

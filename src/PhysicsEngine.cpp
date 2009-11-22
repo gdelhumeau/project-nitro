@@ -9,6 +9,7 @@
 //
 // **********************************************************************
 
+#include <cmath>
 #include "PhysicsEngine.h"
 #include "PhysicsEngine/Box.h"
 #include "Memory.h"

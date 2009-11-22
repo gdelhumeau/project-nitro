@@ -27,10 +27,7 @@ _string_id()
 void Tile::load_from_xml_node(CL_DomElement & element, Screen & screen, CL_VirtualDirectory & vd)
 {
 	// SPRITE
-	unsigned int t1 = CL_System::get_time();
 	_sprite = CL_Sprite(screen.get_gc(), element.get_attribute("image"), vd);
-	unsigned int t2 = CL_System::get_time();
-	int ttttttttttt= t2 - t1;
 	
 	// ID
 	CL_String string_id = element.get_attribute("id");
