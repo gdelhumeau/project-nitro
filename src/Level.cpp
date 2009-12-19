@@ -65,29 +65,29 @@ void Level::load_level_file(std::string filename, Screen & screen, PhysicsEngine
 	b2PolygonDef limit_shape_def;
 
 	// TOP
-	limit_def.position.Set(get_nb_cols() * get_tiles_width()/20.0, 0);
+	limit_def.position.Set(get_nb_cols() * get_tiles_width()/20.0f, 0);
 	p_body_limit = physiscsEngine.get_world()->CreateBody(&limit_def);	
-	limit_shape_def.SetAsBox(get_nb_cols() * get_tiles_width()/10.0,
-		0.1);
+	limit_shape_def.SetAsBox(get_nb_cols() * get_tiles_width()/10.0f,
+		0.1f);
 	p_body_limit->CreateShape(&limit_shape_def);
 
 	// DOWN
-	limit_def.position.Set(get_nb_cols() * get_tiles_width()/20.0,
-		-get_nb_rows() * get_tiles_height()/10.0);
+	limit_def.position.Set(get_nb_cols() * get_tiles_width()/20.0f,
+		-get_nb_rows() * get_tiles_height()/10.0f);
 	p_body_limit = physiscsEngine.get_world()->CreateBody(&limit_def);	
 	p_body_limit->CreateShape(&limit_shape_def);
 
 
 	// LEFT
-	limit_def.position.Set(0, -get_nb_rows() * get_tiles_height()/20.0);
+	limit_def.position.Set(0, -get_nb_rows() * get_tiles_height()/20.0f);
 	p_body_limit = physiscsEngine.get_world()->CreateBody(&limit_def);
-	limit_shape_def.SetAsBox(0.1,
-		get_nb_rows() * get_tiles_height()/10.0);
+	limit_shape_def.SetAsBox(0.1f,
+		get_nb_rows() * get_tiles_height()/10.0f);
 	p_body_limit->CreateShape(&limit_shape_def);
 
 	// RIGHT
-	limit_def.position.Set(get_nb_cols() * get_tiles_width()/10.0,
-		-get_nb_rows() * get_tiles_height()/20.0);
+	limit_def.position.Set(get_nb_cols() * get_tiles_width()/10.0f,
+		-get_nb_rows() * get_tiles_height()/20.0f);
 	p_body_limit = physiscsEngine.get_world()->CreateBody(&limit_def);
 	p_body_limit->CreateShape(&limit_shape_def);
 
@@ -96,8 +96,6 @@ void Level::load_level_file(std::string filename, Screen & screen, PhysicsEngine
 	{
 		for( int r = 0; r < get_nb_rows(); ++r)
 		{
-			if(c==9 && r==5)
-				int breakme=1;
 			MapElement & map_elem = get_map_tile(c, r);
 			map_elem.init_physics(physiscsEngine,
 				c*get_tiles_width()/10.0f,
@@ -158,10 +156,9 @@ void Level::_load_map(CL_DomElement root)
 
 			Tile * p_tile = _get_tile_from_id(element.get_attribute("tile"));
 			CL_String position = element.get_attribute("pos");
-			CL_StringHelp string_help;
-			std::vector<CL_TempString> v = string_help.split_text(position, ",");
-			int x = string_help.text_to_int(v.at(0));
-			int y = string_help.text_to_int(v.at(1));
+			std::vector<CL_TempString> v = CL_StringHelp::split_text(position, ",");
+			int x = CL_StringHelp::text_to_int(v.at(0));
+			int y = CL_StringHelp::text_to_int(v.at(1));
 
 			int rotation = element.get_attribute_int("rotation", 0);
 			MapElement & map_element = get_map_tile(x, y);
@@ -177,9 +174,8 @@ void Level::_load_map(CL_DomElement root)
 /************************************************************************/
 Tile* Level::_get_tile_from_id(CL_String id)
 {
-	CL_StringHelp string_help;
 	id = id.substr(id.find_first_of("_")+1, id.size());
-	int i_id = string_help.text_to_int(id);	
+	int i_id = CL_StringHelp::text_to_int(id);	
 	return _tiles[i_id];
 }
 

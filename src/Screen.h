@@ -39,7 +39,9 @@ public:
 
 	inline CL_InputContext & get_ic(){ return _main_window.get_ic(); }
 
-	inline float get_time_elapsed(){ return _time_elapsed; }
+	inline float get_time_elapsed() const { return _time_elapsed; }
+
+	inline int get_framerate() const { return (int)(_time_elapsed > 0 ? 1.f / _time_elapsed : 0); }
 
 	void display();
 

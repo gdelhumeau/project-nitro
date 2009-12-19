@@ -70,9 +70,19 @@ void Screen::manage_window(GameEngine & game_engine)
 void Screen::display()
 {
 	_main_window.flip(0); 
-	CL_KeepAlive::process(); 
 	unsigned int now = CL_System::get_time();
 	unsigned int frame_time = now - _time_last_frame;
 	_time_elapsed = (float) frame_time / 1000.0f;
 	_time_last_frame = now;
+
+	int normal_time = 1000 / g_preferences.max_framerate;
+	int d_time = normal_time - frame_time;
+	if(d_time > frame_time * 0.05)
+	{
+		CL_System::sleep(d_time); 
+	}
+	else
+	{
+		CL_KeepAlive::process(); 
+	}
 }

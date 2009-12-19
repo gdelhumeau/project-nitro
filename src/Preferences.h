@@ -26,6 +26,7 @@ public:
 
 	RenderTarget render_target;
 	bool fullscreen;
+	int max_framerate;
 
 	Preferences();
 

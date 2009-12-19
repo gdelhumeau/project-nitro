@@ -24,7 +24,7 @@ public:
 
 	Car();
 
-	void init(PhysicsEngine & physics_engine);
+	void init_physics(PhysicsEngine & physics_engine);
 
 	void set_resources(CarResources & resources);
 
@@ -38,8 +38,9 @@ public:
 
 private:
 
-
 	CarResources * _p_car_resources;
+
+	CL_Font	* _p_font;
 	
 	b2Body * _p_body;
 

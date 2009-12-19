@@ -30,10 +30,9 @@ void Tile::load_from_xml_node(CL_DomElement & element, Screen & screen, CL_Virtu
 	_sprite = CL_Sprite(screen.get_gc(), element.get_attribute("image"), vd);
 	
 	// ID
-	CL_StringHelp string_help;
 	CL_String string_id = element.get_attribute("id");
 	string_id = string_id.substr(string_id.find_first_of("_")+1, string_id.size());
-	_id = string_help.text_to_int(string_id);	
+	_id = CL_StringHelp::text_to_int(string_id);	
 	_string_id = string_id;
 
 	// COLLISIONS
@@ -69,9 +68,6 @@ void Tile::init_physics(PhysicsEngine & physics_engine, float x, float y,
 	{
 		TileCollisionBox cb = _collision_boxes[i];
 
-		int pos_x = tile_width / 2 - cb.x;
-		int pos_y = tile_height / 2 - cb.y;
-
 		float cosa = cos(-angle.to_radians());
 		float sina = sin(-angle.to_radians());
 
@@ -82,8 +78,8 @@ void Tile::init_physics(PhysicsEngine & physics_engine, float x, float y,
 		rot[3] = cosa;
 
 		CL_Vec2f pos;
-		pos.x = pos_x;
-		pos.y = pos_y;
+		pos.x =(float) (tile_width / 2 - cb.x);
+		pos.y =(float) (tile_height / 2 - cb.y);
 
 		pos = rot * pos;
 

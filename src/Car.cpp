@@ -9,6 +9,7 @@
 //
 // **********************************************************************
 
+#include <box2d.h>
 #include "Car.h"
 #include "Tools.h"
 #include "PhysicsEngine/Box.h"
@@ -21,7 +22,7 @@
 static const float PI =         3.1415926535897932f;
 static const float DEG_TO_RAD = 0.01745329251994329576923f;
 static const float RAD_TO_DEG = 57.29577951308232087679815481f;
-static const CL_Angle WHEEL_MAX_ROTATION(10.0f, cl_degrees);
+static const CL_Angle WHEEL_MAX_ROTATION(30.0f, cl_degrees);
 static const float WHEEL_ROTATION_SPEED = 90.0f;
 static const float WHEEL_RETOR = 1000.0f;
 static const float CAR_ROTATION_SPEED = 0.5f;
@@ -34,6 +35,19 @@ static const float ENGINE_FORCE = 500;
 static const float BRAKE_FORCE = 300.0f;
 
 static const int L = 17; // 27
+
+/************************************************************************/
+/* Kill orthogonal velocity                                             */
+/************************************************************************/
+void killOrthogonalVelocity(b2Body * p_body, float delta_time)
+{
+	b2Vec2 local_velocity = p_body->GetLocalVector(p_body->GetLinearVelocity());
+	if(local_velocity.Length()>0 && delta_time > 0)
+	{
+		local_velocity.x *= 35.0f * delta_time;
+	}	
+	p_body->SetLinearVelocity(p_body->GetWorldVector(local_velocity));
+}
 
 /************************************************************************/
 /* Constructor                                                          */
@@ -50,12 +64,13 @@ _brake(0)
 	_p_wheel_front_right = NULL;
 	_p_wheel_rear_left = NULL;
 	_p_wheel_rear_right = NULL;
+	_p_font = NULL;
 }
 
 /************************************************************************/
 /* Init                                                                 */
 /************************************************************************/
-void Car::init(PhysicsEngine & physics_engine)
+void Car::init_physics(PhysicsEngine & physics_engine)
 {
 	// CAR BODY
 	b2BodyDef body_def;
@@ -132,7 +147,6 @@ void Car::init(PhysicsEngine & physics_engine)
 	rear_joint_def.Initialize(_p_body, _p_wheel_rear_right, _p_wheel_rear_right->GetWorldCenter(),
 		b2Vec2(1,0));
 	physics_engine.get_world()->CreateJoint(&rear_joint_def);
-
 	
 }
 
@@ -152,6 +166,11 @@ void Car::draw(Screen & screen, float x, float y)
 {
 	my_assert(_p_car_resources != NULL, "Car Resources must be not null.");
 
+	if(!_p_font)
+	{
+		_p_font = my_new CL_Font(screen.get_gc(), "Verdana", 20);
+	}
+
 	// Set rotations
 	CL_Angle car_angle(-_p_body->GetAngle(), cl_radians);
 	_p_car_resources->get_body().set_angle(car_angle);
@@ -166,17 +185,14 @@ void Car::draw(Screen & screen, float x, float y)
 	screen.draw(_p_car_resources->get_wheel(), x + wheel_pos_left.x, y - wheel_pos_left.y);
 	b2Vec2 wheel_pos_right = _p_body->GetWorldVector(b2Vec2(16, 11));
 	screen.draw(_p_car_resources->get_wheel(), x + wheel_pos_right.x, y - wheel_pos_right.y);
-		
-}
 
-/************************************************************************/
-/* Kill orthogonal velocity                                             */
-/************************************************************************/
-void killOrthogonalVelocity(b2Body * p_body, float delta_time)
-{
-	b2Vec2 local_velocity = p_body->GetLocalVector(p_body->GetLinearVelocity());
-	local_velocity.x = 0 ;//*= (delta_time / 4.0);
-	p_body->SetLinearVelocity(p_body->GetWorldVector(local_velocity));
+	// Debug information
+	_p_font->draw_text(screen.get_gc(), 10, 30, CL_StringHelp::int_to_text(
+		screen.get_framerate()), CL_Colorf::red);
+	
+	_p_font->draw_text(screen.get_gc(), 10, 60, CL_StringHelp::float_to_text(
+		_p_body->GetLinearVelocity().Length()), CL_Colorf::red);
+		
 }
 
 /************************************************************************/
@@ -184,36 +200,26 @@ void killOrthogonalVelocity(b2Body * p_body, float delta_time)
 /************************************************************************/
 void Car::update(Screen & screen)
 {
+	// DELTA TIME
 	float time_elapsed = screen.get_time_elapsed();
-
-	if(time_elapsed > 1)
-		time_elapsed = 1;
+	if(time_elapsed > 0.9f)
+		time_elapsed = 0.9f;
 	if(time_elapsed < 0)
 		time_elapsed = 0;
 
-
-	b2Vec2 velocity_frame = _p_body->GetLocalVector(_p_body->GetLinearVelocity());
-
-	
+	// TRACTION
 	b2Vec2 ftraction;
 	ftraction.y =  _traction - _brake;
 	ftraction.x = 0;
 
-	b2Vec2 resistance;
-	resistance.x = - WHEEL_RESISTANCE * velocity_frame.x -
-		AIR_RESISTANCE * velocity_frame.x * velocity_frame.x;
-	resistance.y = - WHEEL_RESISTANCE * velocity_frame.y -
-		AIR_RESISTANCE * velocity_frame.y * velocity_frame.y;
-
+	// FORCE
 	b2Vec2 force;
-	force.y = ftraction.y;// + resistance.y;
-	force.x = ftraction.x;// + resistance.x;
+	force.y = ftraction.y;
+	force.x = ftraction.x;
 
-	//force.y = 1000000;
-
-	float torque = 0;
-
+	// APPLYING FORCE WITH DIFFERENTIAL
 	float angle = _p_joint_left->GetJointAngle();
+	// RIGHT
 	if(angle < 0 && _is_turning)
 	{
 		_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force),
@@ -224,6 +230,7 @@ void Car::update(Screen & screen)
 		_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force),
 			_p_wheel_front_right->GetWorldCenter());
 	}
+	// LEFT
 	else if(angle > 0 && _is_turning)
 	{
 		_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force),
@@ -234,14 +241,14 @@ void Car::update(Screen & screen)
 		_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force),
 			_p_wheel_front_left->GetWorldCenter());
 	}
+	// FORWARD
 	else
 	{
-		_p_wheel_front_right->ApplyForce(_p_body->GetWorldVector(force),
-			_p_wheel_front_right->GetWorldCenter());
-		_p_wheel_front_left->ApplyForce(_p_body->GetWorldVector(force),
-			_p_wheel_front_left->GetWorldCenter());
+		_p_body->ApplyForce(2*_p_body->GetWorldVector(force),
+			_p_body->GetWorldCenter());
 	}
 
+	// TIRE GRIP	
 	killOrthogonalVelocity(_p_wheel_front_left, time_elapsed);
 	killOrthogonalVelocity(_p_wheel_front_right, time_elapsed);
 	killOrthogonalVelocity(_p_wheel_rear_left, time_elapsed);
@@ -250,9 +257,9 @@ void Car::update(Screen & screen)
 	// STEERING
 	float speed;
 	speed = (float)_wheel_rotation.to_radians() - _p_joint_left->GetJointAngle();
-	_p_joint_left->SetMotorSpeed(speed * 10);
-	_p_joint_right->SetMotorSpeed(speed * 10);
-
+	_p_joint_left->SetMotorSpeed(speed * 10.0f);
+	speed = (float)_wheel_rotation.to_radians() - _p_joint_right->GetJointAngle();
+	_p_joint_right->SetMotorSpeed(speed * 10.0f);
 }
 
 /************************************************************************/
@@ -260,13 +267,14 @@ void Car::update(Screen & screen)
 /************************************************************************/
 void Car::events(Screen & screen)
 {
+	// INPUTS
 	const CL_InputDevice & keyboard = screen.get_ic().get_keyboard();
-
 	bool key_left = keyboard.get_keycode(CL_KEY_LEFT);
 	bool key_right = keyboard.get_keycode(CL_KEY_RIGHT);
 	bool key_up = keyboard.get_keycode(CL_KEY_UP);
 	bool key_down = keyboard.get_keycode(CL_KEY_DOWN);
 	
+	// MANAGING JOYSTICK
 	if(screen.get_ic().get_joystick_count()>0)
 	{
 		const CL_InputDevice & joystick = screen.get_ic().get_joystick();
@@ -277,17 +285,7 @@ void Car::events(Screen & screen)
 		key_down = key_down || joystick.get_keycode(0);
 	}
 
-// 	if(keyboard.get_keycode(CL_KEY_RETURN))
-// 	{
-// 		_car_rotation.set_degrees(0);
-// 		_wheel_rotation.set_degrees(0);
-// 		_traction = 0;
-// 		_velocity = 0;
-// 		_brake = 0;
-// 		_gear = FORWARD;
-// 		/*		_v_velocity.Set(0, 0, 0, 0);*/
-// 	}
-
+	// UP
 	if(key_up)
 	{
 		_traction = ENGINE_FORCE;		
@@ -297,6 +295,7 @@ void Car::events(Screen & screen)
 		_traction = 0;			
 	}
 
+	// DOWN
 	if(key_down)
 	{		
 		_brake = BRAKE_FORCE;			
@@ -306,15 +305,17 @@ void Car::events(Screen & screen)
 		_brake = 0;		
 	}
 
-	_is_turning = false;
-	float truc = 60;
+	// TURNING
+	_is_turning = false;	
+	static const float max_angle = WHEEL_MAX_ROTATION.to_degrees();
 
+	// LEFT
 	if(key_left)
 	{
 		CL_Angle alpha(WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);		
 		_wheel_rotation += alpha;
-		if(_wheel_rotation.to_degrees() > WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length() * truc)
-			_wheel_rotation.set_degrees(WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length() * truc);		
+		if(_wheel_rotation.to_degrees() > max_angle)
+			_wheel_rotation.set_degrees(max_angle);		
 		_is_turning = true;
 
 	}
@@ -323,21 +324,18 @@ void Car::events(Screen & screen)
 		CL_Angle alpha(-WHEEL_RETOR * screen.get_time_elapsed(), cl_degrees);		
 		_wheel_rotation += alpha;
 		if(_wheel_rotation.to_degrees() < 0)
-		{
 			_wheel_rotation.set_degrees(0);		
-		}
-		else
-		{
-			_is_turning = true;
-		}
+		else		
+			_is_turning = true;		
 	}
 
+	// RIGHT
 	if(key_right)
 	{
 		CL_Angle alpha(-WHEEL_ROTATION_SPEED * screen.get_time_elapsed(), cl_degrees);
 		_wheel_rotation += alpha;
-		if(_wheel_rotation.to_degrees() < -WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length() * truc)
-			_wheel_rotation.set_degrees(-WHEEL_MAX_ROTATION.to_degrees() / _p_body->GetLinearVelocity().Length()* truc);
+		if(_wheel_rotation.to_degrees() < -max_angle)
+			_wheel_rotation.set_degrees(-max_angle);
 		_is_turning = true;
 
 	}
