@@ -44,7 +44,7 @@ void killOrthogonalVelocity(b2Body * p_body, float delta_time)
 	b2Vec2 local_velocity = p_body->GetLocalVector(p_body->GetLinearVelocity());
 	if(local_velocity.Length()>0 && delta_time > 0)
 	{
-		local_velocity.x *= 35.0f * delta_time;
+		local_velocity.x *= 55.0f * delta_time;
 	}	
 	p_body->SetLinearVelocity(p_body->GetWorldVector(local_velocity));
 }
@@ -52,8 +52,7 @@ void killOrthogonalVelocity(b2Body * p_body, float delta_time)
 /************************************************************************/
 /* Constructor                                                          */
 /************************************************************************/
-Car::Car():
-_brake(0)
+Car::Car()
 {
 	_wheel_rotation.set_degrees(0);
 	_p_body = NULL;
@@ -65,6 +64,8 @@ _brake(0)
 	_p_wheel_rear_left = NULL;
 	_p_wheel_rear_right = NULL;
 	_p_font = NULL;
+	_brake = 0;
+	_traction = 0;
 }
 
 /************************************************************************/
@@ -198,10 +199,10 @@ void Car::draw(Screen & screen, float x, float y)
 /************************************************************************/
 /* Update Car                                                           */
 /************************************************************************/
-void Car::update(Screen & screen)
+void Car::update(float delta_time)
 {
 	// DELTA TIME
-	float time_elapsed = screen.get_time_elapsed();
+	float time_elapsed = delta_time;
 	if(time_elapsed > 0.9f)
 		time_elapsed = 0.9f;
 	if(time_elapsed < 0)

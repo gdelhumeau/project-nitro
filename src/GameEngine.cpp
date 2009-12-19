@@ -74,6 +74,14 @@ void GameEngine::run()
 	_world_display.set_level(&level);
 	_world_display.set_main_car(&car);
 
+	_physics_engine.set_car(&car);
+	_physics_engine.set_screen(&_screen);
+	
+	CL_Thread physics_thread;
+	physics_thread.set_thread_name("PHYSICS_THREAD");
+	physics_thread.start(&_physics_engine);
+	
+
 	KeyboardKey key_physics(CL_KEY_F7, false);
 
 	_running = true;
@@ -83,19 +91,27 @@ void GameEngine::run()
 		_world_display.draw();
 		if(_show_physics)
 		_physics_engine.draw(_screen, _world_display.get_scroll_x(), _world_display.get_scroll_y());
+
+		CL_InputDevice keyboard = _screen.get_ic().get_keyboard();
+		if(keyboard.get_keycode(CL_KEY_SPACE))
+		{
+			CL_Draw::circle(_screen.get_gc(), 100, 100, 50, CL_Colorf::black);
+		}
 		
 		// EVENTS
-		car.events(_screen);		
+		car.events(_screen);
 		if(key_physics.get(_screen.get_ic()))
 			_show_physics = !_show_physics;
 
 		// UPDATE
-		car.update(_screen);		
-		_physics_engine.update(_screen);
+		/*_physics_engine.update(_screen);*/
 
 		// FLIP
 		_screen.display();
 	}
+
+	_physics_engine.stop();
+	physics_thread.join();
 
 	_screen.hide();
 }

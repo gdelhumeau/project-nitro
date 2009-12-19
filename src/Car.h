@@ -30,7 +30,7 @@ public:
 
 	void draw(Screen & screen, float x, float y);
 
-	void update(Screen & screen);
+	void update(float delta_time);
 
 	void events(Screen & screen);
 

@@ -79,7 +79,8 @@ void Screen::display()
 	int d_time = normal_time - frame_time;
 	if(d_time > frame_time * 0.05)
 	{
-		CL_System::sleep(d_time); 
+		//CL_System::sleep(d_time); 
+		CL_KeepAlive::process(d_time); 
 	}
 	else
 	{

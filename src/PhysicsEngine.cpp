@@ -12,6 +12,7 @@
 #include "PhysicsEngine.h"
 #include "PhysicsEngine/Box.h"
 #include "Memory.h"
+#include "Car.h"
 
 /************************************************************************/
 /* Constructor                                                          */
@@ -57,8 +58,31 @@ void PhysicsEngine::draw(Screen & screen, float scroll_x, float scroll_y)
 /************************************************************************/
 /* Update                                                               */
 /************************************************************************/
-void PhysicsEngine::update(Screen & screen)
+void PhysicsEngine::update(Screen & screen, float delta_time)
 {
 	int32 iterations = 10;
-	_p_world->Step(screen.get_time_elapsed(), iterations);
+	_p_world->Step(delta_time, iterations);
+}
+
+/************************************************************************/
+/* Run                                                                  */
+/************************************************************************/
+void PhysicsEngine::run()
+{
+	static const int tn = 1000 / 80;
+	_is_thread_running = true;
+	while(_is_thread_running)
+	{
+		unsigned int t1 = CL_System::get_time();
+		//_p_car->events(*_p_screen);	
+		_p_car->update(1/80.0f);			
+		update(*_p_screen, 1/80.0f);
+		unsigned int t2 = CL_System::get_time();
+	
+		int tsleep = tn - (t2 - t1) - 1;
+		if(tsleep>0)
+		{
+			CL_System::sleep(tsleep);
+		}		
+	}
 }
