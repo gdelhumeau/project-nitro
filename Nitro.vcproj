@@ -241,6 +241,10 @@
 				>
 			</File>
 			<File
+				RelativePath=".\src\TireTrack.h"
+				>
+			</File>
+			<File
 				RelativePath=".\src\Tools.h"
 				>
 			</File>
@@ -318,6 +322,10 @@
 			</File>
 			<File
 				RelativePath=".\src\Tile.cpp"
+				>
+			</File>
+			<File
+				RelativePath=".\src\TireTrack.cpp"
 				>
 			</File>
 			<File

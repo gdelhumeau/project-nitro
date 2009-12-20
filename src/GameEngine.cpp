@@ -64,6 +64,7 @@ void GameEngine::run()
 	CarResources car_resources;
 	car_resources.load_resources(_screen, "resources/cars/YellowF1.cres");
 	Car car;
+	car.init(_screen);
 	car.set_resources(car_resources);
 	car.init_physics(_physics_engine);
 
@@ -93,7 +94,7 @@ void GameEngine::run()
 		_physics_engine.draw(_screen, _world_display.get_scroll_x(), _world_display.get_scroll_y());
 
 		CL_InputDevice keyboard = _screen.get_ic().get_keyboard();
-		if(keyboard.get_keycode(CL_KEY_SPACE))
+		if(keyboard.get_keycode(CL_KEY_C))
 		{
 			CL_Draw::circle(_screen.get_gc(), 100, 100, 50, CL_Colorf::black);
 		}

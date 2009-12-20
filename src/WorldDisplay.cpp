@@ -17,7 +17,7 @@
 /************************************************************************/
 /* Constants                                                            */
 /************************************************************************/
-static const float SCROLLING_LIMIT = 0.4f;
+static const float SCROLLING_LIMIT = 0.45f;
 
 /************************************************************************/
 /* Constructor                                                          */
@@ -62,7 +62,9 @@ void WorldDisplay::draw()
 
 	_screen.clear();
 	_p_level->draw(_screen, (float)_scroll_x, (float)_scroll_y);
+	_p_main_car->draw_tire_tracks(_screen, (float)_scroll_x, (float)_scroll_y);
 	_p_main_car->draw(_screen, (float)car_on_screen_x, (float)car_on_screen_y);
+	
 
 // 	float old_angle = 0;
 // 	for(int i=1; i<pos.size(); ++i)

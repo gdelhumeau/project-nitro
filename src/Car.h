@@ -17,6 +17,8 @@
 #include "Screen.h"
 #include "CarResources.h"
 #include "PhysicsEngine.h"
+#include "KeyboardKey.h"
+#include "TireTrack.h"
 
 class Car{
 
@@ -24,13 +26,17 @@ public:
 
 	Car();
 
+	void init(Screen & screen);
+
 	void init_physics(PhysicsEngine & physics_engine);
 
 	void set_resources(CarResources & resources);
 
 	void draw(Screen & screen, float x, float y);
 
-	void update(float delta_time);
+	void draw_tire_tracks(Screen & screen, float scroll_x, float scroll_y);
+
+	void update_physics(float delta_time);
 
 	void events(Screen & screen);
 
@@ -59,6 +65,17 @@ private:
 	CL_Angle _wheel_rotation;
 
 	bool _is_turning;
+
+	bool _enable_differential;
+
+	KeyboardKey diff;
+
+	TireTrackManager _tire_tracks_fl;
+	TireTrackManager _tire_tracks_fr;
+	TireTrackManager _tire_tracks_rl;
+	TireTrackManager _tire_tracks_rr;
+	
+	void _kill_orthogonal_velocity(b2Body * p_body, float delta_time, TireTrackManager & man);
 
 
 };

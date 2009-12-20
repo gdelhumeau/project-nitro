@@ -75,7 +75,7 @@ void PhysicsEngine::run()
 	{
 		unsigned int t1 = CL_System::get_time();
 		//_p_car->events(*_p_screen);	
-		_p_car->update(1/80.0f);			
+		_p_car->update_physics(1/80.0f);			
 		update(*_p_screen, 1/80.0f);
 		unsigned int t2 = CL_System::get_time();
 	

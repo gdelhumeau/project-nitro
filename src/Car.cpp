@@ -37,22 +37,10 @@ static const float BRAKE_FORCE = 300.0f;
 static const int L = 17; // 27
 
 /************************************************************************/
-/* Kill orthogonal velocity                                             */
-/************************************************************************/
-void killOrthogonalVelocity(b2Body * p_body, float delta_time)
-{
-	b2Vec2 local_velocity = p_body->GetLocalVector(p_body->GetLinearVelocity());
-	if(local_velocity.Length()>0 && delta_time > 0)
-	{
-		local_velocity.x *= 55.0f * delta_time;
-	}	
-	p_body->SetLinearVelocity(p_body->GetWorldVector(local_velocity));
-}
-
-/************************************************************************/
 /* Constructor                                                          */
 /************************************************************************/
-Car::Car()
+Car::Car():
+diff(CL_KEY_SPACE)
 {
 	_wheel_rotation.set_degrees(0);
 	_p_body = NULL;
@@ -66,10 +54,22 @@ Car::Car()
 	_p_font = NULL;
 	_brake = 0;
 	_traction = 0;
+	_enable_differential = false;
 }
 
 /************************************************************************/
 /* Init                                                                 */
+/************************************************************************/
+void Car::init(Screen & screen)
+{
+	_tire_tracks_fl.init(screen);
+	_tire_tracks_fr.init(screen);
+	_tire_tracks_rl.init(screen);
+	_tire_tracks_rr.init(screen);
+}
+
+/************************************************************************/
+/* Init Physics                                                         */
 /************************************************************************/
 void Car::init_physics(PhysicsEngine & physics_engine)
 {
@@ -193,13 +193,28 @@ void Car::draw(Screen & screen, float x, float y)
 	
 	_p_font->draw_text(screen.get_gc(), 10, 60, CL_StringHelp::float_to_text(
 		_p_body->GetLinearVelocity().Length()), CL_Colorf::red);
+
+	if(_enable_differential)
+		_p_font->draw_text(screen.get_gc(), 100, 30, "DIFFERENTIAL", CL_Colorf::red);
 		
+}
+
+/************************************************************************/
+/* Draw tire tracks                                                     */
+/************************************************************************/
+void Car::draw_tire_tracks(Screen & screen, float scroll_x, float scroll_y)
+{
+	b2Vec2 position = _p_body->GetPosition();
+	_tire_tracks_fl.draw(screen, scroll_x, scroll_y, position);
+	_tire_tracks_fr.draw(screen, scroll_x, scroll_y, position);
+	_tire_tracks_rl.draw(screen, scroll_x, scroll_y, position);
+	_tire_tracks_rr.draw(screen, scroll_x, scroll_y, position);
 }
 
 /************************************************************************/
 /* Update Car                                                           */
 /************************************************************************/
-void Car::update(float delta_time)
+void Car::update_physics(float delta_time)
 {
 	// DELTA TIME
 	float time_elapsed = delta_time;
@@ -226,7 +241,8 @@ void Car::update(float delta_time)
 		_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force),
 			_p_wheel_front_left->GetWorldCenter());
 
-		force.y = (28/(cos(angle)*33)) * force.y;
+		if(_enable_differential)
+			force.y = (28/(cos(angle)*33)) * force.y;
 
 		_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force),
 			_p_wheel_front_right->GetWorldCenter());
@@ -237,7 +253,8 @@ void Car::update(float delta_time)
 		_p_wheel_front_right->ApplyForce(_p_wheel_front_right->GetWorldVector(force),
 			_p_wheel_front_right->GetWorldCenter());
 
-		force.y = (28/(cos(angle)*33)) * force.y;
+		if(_enable_differential)
+			force.y = (28/(cos(angle)*33)) * force.y;
 
 		_p_wheel_front_left->ApplyForce(_p_wheel_front_left->GetWorldVector(force),
 			_p_wheel_front_left->GetWorldCenter());
@@ -250,10 +267,17 @@ void Car::update(float delta_time)
 	}
 
 	// TIRE GRIP	
-	killOrthogonalVelocity(_p_wheel_front_left, time_elapsed);
-	killOrthogonalVelocity(_p_wheel_front_right, time_elapsed);
-	killOrthogonalVelocity(_p_wheel_rear_left, time_elapsed);
-	killOrthogonalVelocity(_p_wheel_rear_right, time_elapsed);
+	_kill_orthogonal_velocity(_p_wheel_front_left, time_elapsed, _tire_tracks_fl);
+	_kill_orthogonal_velocity(_p_wheel_front_right, time_elapsed, _tire_tracks_fr);
+	_kill_orthogonal_velocity(_p_wheel_rear_left, time_elapsed, _tire_tracks_rl);
+	_kill_orthogonal_velocity(_p_wheel_rear_right, time_elapsed, _tire_tracks_rr);
+	
+	// TIRE TRACES
+	b2Vec2 pos = _p_body->GetPosition();
+	_tire_tracks_fr.update(pos, delta_time);
+	_tire_tracks_fl.update(pos, delta_time);
+	_tire_tracks_rr.update(pos, delta_time);
+	_tire_tracks_rl.update(pos, delta_time);
 
 	// STEERING
 	float speed;
@@ -261,6 +285,26 @@ void Car::update(float delta_time)
 	_p_joint_left->SetMotorSpeed(speed * 10.0f);
 	speed = (float)_wheel_rotation.to_radians() - _p_joint_right->GetJointAngle();
 	_p_joint_right->SetMotorSpeed(speed * 10.0f);
+}
+
+/************************************************************************/
+/* Kill orthogonal velocity                                             */
+/************************************************************************/
+void Car::_kill_orthogonal_velocity(b2Body * p_body, float delta_time,
+									TireTrackManager & man)
+{
+	b2Vec2 local_velocity = p_body->GetLocalVector(p_body->GetLinearVelocity());
+	if(local_velocity.Length()>30 && delta_time > 0)
+	{
+		local_velocity.x *= 55.0f * delta_time;
+		if(abs(local_velocity.x)>15)
+			man.add(TireTrack(p_body->GetPosition(), abs(local_velocity.x)/30.0f));
+	}	
+	else
+	{
+		local_velocity.x = 0;
+	}
+	p_body->SetLinearVelocity(p_body->GetWorldVector(local_velocity));
 }
 
 /************************************************************************/
@@ -349,4 +393,10 @@ void Car::events(Screen & screen)
 		else
 			_is_turning = true;
 	}
+
+	if(diff.get(screen.get_ic()))
+	{
+		_enable_differential = !_enable_differential;
+	}
+
 }
