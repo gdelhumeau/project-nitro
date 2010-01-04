@@ -40,7 +40,7 @@
 			<Tool
 				Name="VCCLCompilerTool"
 				Optimization="0"
-				AdditionalIncludeDirectories="&quot;C:\Clanlib\ClanLib-VC9Precompiled-static-mt-2.1.0\include&quot;;C:\Box2D\Include"
+				AdditionalIncludeDirectories="&quot;C:\Clanlib\ClanLib-VC9Precompiled-static-mt-2.1.1\include&quot;;C:\Box2D\Include"
 				PreprocessorDefinitions="WIN32;DEBUG;_WINDOWS;"
 				MinimalRebuild="true"
 				BasicRuntimeChecks="3"
@@ -65,7 +65,7 @@
 				AdditionalDependencies="clanApp-static-mt-debug.lib clanCore-static-mt-debug.lib clanGDI-static-mt-debug.lib clanDisplay-static-mt-debug.lib clanSound-static-mt-debug.lib clanVorbis-static-mt-debug.lib box2d_d.lib"
 				OutputFile="$(OutDir)\$(ProjectName)-Debug.exe"
 				LinkIncremental="2"
-				AdditionalLibraryDirectories="&quot;C:\Clanlib\ClanLib-VC9Precompiled-static-mt-2.1.0\lib&quot;;&quot;C:\Clanlib\all-2.0-external-libs-msvc90\lib&quot;;C:\Box2D\Library"
+				AdditionalLibraryDirectories="&quot;C:\Clanlib\ClanLib-VC9Precompiled-static-mt-2.1.1\lib&quot;;&quot;C:\Clanlib\all-2.0-external-libs-msvc90\lib&quot;;C:\Box2D\Library"
 				GenerateDebugInformation="true"
 				SubSystem="2"
 				TargetMachine="1"
@@ -115,7 +115,7 @@
 			/>
 			<Tool
 				Name="VCCLCompilerTool"
-				AdditionalIncludeDirectories="&quot;C:\Clanlib\ClanLib-VC9Precompiled-static-mt-2.1.0\include&quot;;C:\Box2D\Include"
+				AdditionalIncludeDirectories="&quot;C:\Clanlib\ClanLib-VC9Precompiled-static-mt-2.1.1\include&quot;;C:\Box2D\Include"
 				PreprocessorDefinitions="WIN32;NDEBUG;_WINDOWS;"
 				RuntimeLibrary="0"
 				UsePrecompiledHeader="0"
@@ -137,7 +137,7 @@
 				AdditionalDependencies="clanApp-static-mt.lib clanCore-static-mt.lib clanGDI-static-mt.lib clanDisplay-static-mt.lib clanSound-static-mt.lib box2d.lib"
 				OutputFile="$(OutDir)\$(ProjectName)-Release.exe"
 				LinkIncremental="1"
-				AdditionalLibraryDirectories="&quot;C:\Clanlib\all-2.0-external-libs-msvc90\lib&quot;;&quot;C:\Clanlib\ClanLib-VC9Precompiled-static-mt-2.1.0\lib&quot;;C:\Box2D\Library"
+				AdditionalLibraryDirectories="&quot;C:\Clanlib\all-2.0-external-libs-msvc90\lib&quot;;&quot;C:\Clanlib\ClanLib-VC9Precompiled-static-mt-2.1.1\lib&quot;;C:\Box2D\Library"
 				GenerateManifest="false"
 				GenerateDebugInformation="true"
 				SubSystem="2"
