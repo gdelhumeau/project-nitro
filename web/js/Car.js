@@ -1,0 +1,181 @@
+// **********************************************************************
+//                            Project Nitro
+//                        ---------------------
+//
+//  File        : Car.js
+//  Description : Car Class
+//  Author      : Guillaume Delhumeau <guillaume.delhumeau@gmail.com>
+//  License     : GNU General Public License 3
+//
+// **********************************************************************
+
+import { Vec2, Box, RevoluteJoint, PrismaticJoint } from "../vendor/planck.mjs";
+import { CL_KEY_UP, CL_KEY_DOWN, CL_KEY_LEFT, CL_KEY_RIGHT } from "./clanlib.js";
+import { TireTrack, TireTrackManager } from "./TireTrack.js";
+
+/** 20 degrees in the C++ game, which turned too wide in the browser */
+export const WHEEL_MAX_ROTATION = 22 * Math.PI / 180;
+const SEUIL_SENSIBILITE_JOYSTICK = 0.5;
+const ENGINE_FORCE = 700;
+const BRAKE_FORCE = 500;
+
+export class Car {
+
+	constructor() {
+		this._p_car_resources = null;
+		this._traction = 0;
+		this._brake = 0;
+		this._wheel_rotation = 0;
+		this._is_turning = false;
+		this.tire_tracks_fl = new TireTrackManager();
+		this.tire_tracks_fr = new TireTrackManager();
+		this.tire_tracks_rl = new TireTrackManager();
+		this.tire_tracks_rr = new TireTrackManager();
+	}
+
+	_tire_tracks() {
+		return [this.tire_tracks_fl, this.tire_tracks_fr, this.tire_tracks_rl, this.tire_tracks_rr];
+	}
+
+	init(trace_sprite) {
+		for (const manager of this._tire_tracks()) manager.init(trace_sprite);
+	}
+
+	set_resources(resources) { this._p_car_resources = resources; }
+
+	init_physics(physics_engine) {
+		const world = physics_engine.get_world();
+
+		// CAR BODY
+		const body = world.createBody({
+			type: "dynamic", position: Vec2(30, -30), angle: -Math.PI / 2,
+			angularDamping: 1, linearDamping: 1
+		});
+		body.createFixture({ shape: new Box(1.7, 2.5), density: 1, friction: 1 });
+		physics_engine.add_box(body, 1.7, 2.5, "red");
+		this._p_body = body;
+
+		// WHEELS
+		const wheel = (x, y, half_width) => {
+			const result = world.createBody({
+				type: "dynamic", position: Vec2.clone(body.getWorldPoint(Vec2(x, y))), angle: -Math.PI / 2
+			});
+			result.createFixture({ shape: new Box(half_width, 0.5), density: 1 });
+			physics_engine.add_box(result, half_width, 0.5, "red");
+			return result;
+		};
+
+		// FRONT WHEELS : a motor turns them
+		const steering = { enableMotor: true, maxMotorTorque: 100, enableLimit: false };
+		const front = (p_wheel) =>
+			world.createJoint(new RevoluteJoint(steering, body, p_wheel, p_wheel.getWorldCenter()));
+		this._p_wheel_front_left = wheel(-1.7, 1.1, 0.2);
+		this._p_joint_left = front(this._p_wheel_front_left);
+		this._p_wheel_front_right = wheel(1.6, 1.1, 0.2);
+		this._p_joint_right = front(this._p_wheel_front_right);
+
+		// REAR WHEELS : fixed
+		const fixed = { enableLimit: true, lowerTranslation: 0, upperTranslation: 0 };
+		const rear = (p_wheel) =>
+			world.createJoint(new PrismaticJoint(fixed, body, p_wheel, p_wheel.getWorldCenter(), Vec2(1, 0)));
+		this._p_wheel_rear_left = wheel(-2.0, -1.6, 0.3);
+		rear(this._p_wheel_rear_left);
+		this._p_wheel_rear_right = wheel(2.0, -1.6, 0.3);
+		rear(this._p_wheel_rear_right);
+	}
+
+	get_position() { return this._p_body.getPosition(); }
+
+	get_angle() { return this._p_body.getAngle(); }
+
+	get_speed() { return this._p_body.getLinearVelocity().length(); }
+
+	/** Car events (inputs) */
+	events(ic) {
+		const keyboard = ic.get_keyboard();
+		let key_left = keyboard.get_keycode(CL_KEY_LEFT);
+		let key_right = keyboard.get_keycode(CL_KEY_RIGHT);
+		let key_up = keyboard.get_keycode(CL_KEY_UP);
+		let key_down = keyboard.get_keycode(CL_KEY_DOWN);
+
+		// MANAGING JOYSTICK
+		if (ic.get_joystick_count() > 0) {
+			const joystick = ic.get_joystick();
+			key_left = key_left || joystick.get_axis(0) < -SEUIL_SENSIBILITE_JOYSTICK;
+			key_right = key_right || joystick.get_axis(0) > SEUIL_SENSIBILITE_JOYSTICK;
+			key_up = key_up || joystick.get_keycode(1);
+			key_down = key_down || joystick.get_keycode(0);
+		}
+
+		this._traction = key_up ? ENGINE_FORCE : 0;
+		this._brake = key_down ? BRAKE_FORCE : 0;
+
+		// TURNING
+		if (key_left) this._wheel_rotation = WHEEL_MAX_ROTATION;
+		else if (key_right) this._wheel_rotation = -WHEEL_MAX_ROTATION;
+		else this._wheel_rotation = 0;
+		this._is_turning = key_left || key_right;
+	}
+
+	update_physics(delta_time) {
+		const force = Vec2(0, this._traction - this._brake);
+		const front_wheels = [this._p_wheel_front_left, this._p_wheel_front_right];
+
+		// APPLYING FORCE WITH DIFFERENTIAL
+		const angle = this._p_joint_left.getJointAngle();
+		if (this._is_turning && angle !== 0) {
+			for (const wheel of front_wheels) {
+				wheel.applyForce(wheel.getWorldVector(force), wheel.getWorldCenter(), true);
+			}
+		} else {
+			// FORWARD
+			this._p_body.applyForce(Vec2.mul(this._p_body.getWorldVector(force), 2),
+				this._p_body.getWorldCenter(), true);
+		}
+
+		// TIRE GRIP
+		this._kill_orthogonal_velocity(this._p_wheel_front_left, delta_time, this.tire_tracks_fl);
+		this._kill_orthogonal_velocity(this._p_wheel_front_right, delta_time, this.tire_tracks_fr);
+		this._kill_orthogonal_velocity(this._p_wheel_rear_left, delta_time, this.tire_tracks_rl);
+		this._kill_orthogonal_velocity(this._p_wheel_rear_right, delta_time, this.tire_tracks_rr);
+
+		// TIRE TRACES
+		for (const manager of this._tire_tracks()) manager.update(this.get_position(), delta_time);
+
+		// STEERING
+		for (const joint of [this._p_joint_left, this._p_joint_right]) {
+			joint.setMotorSpeed((this._wheel_rotation - joint.getJointAngle()) * 10);
+		}
+	}
+
+	/** A tire doesn't slide sideways, except at high speed */
+	_kill_orthogonal_velocity(body, delta_time, tracks) {
+		const local_velocity = Vec2.clone(body.getLocalVector(body.getLinearVelocity()));
+		if (local_velocity.length() > 30 && delta_time > 0) {
+			local_velocity.x *= 35 * delta_time;
+			if (Math.abs(local_velocity.x) > 10) {
+				tracks.add(new TireTrack(body.getPosition(), Math.abs(local_velocity.x) / 30));
+			}
+		} else {
+			local_velocity.x = 0;
+		}
+		body.setLinearVelocity(body.getWorldVector(local_velocity));
+	}
+
+	draw_tire_tracks(gc, scroll_x, scroll_y) {
+		for (const manager of this._tire_tracks()) manager.draw(gc, scroll_x, scroll_y, this.get_position());
+	}
+
+	/** x, y : position of the car on the screen */
+	draw(gc, x, y) {
+		const { body, wheel } = this._p_car_resources;
+		body.set_angle(-this._p_body.getAngle());
+		body.draw(gc, x, y);
+
+		wheel.set_angle(-this._p_wheel_front_left.getAngle());
+		for (const offset of [Vec2(-17, 11), Vec2(16, 11)]) {
+			const position = this._p_body.getWorldVector(offset);
+			wheel.draw(gc, x + position.x, y - position.y);
+		}
+	}
+}

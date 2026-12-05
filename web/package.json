@@ -1,0 +1,10 @@
+{
+  "name": "project-nitro-web",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "test": "node --test",
+    "start": "./start_server.sh"
+  }
+}

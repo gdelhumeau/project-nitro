@@ -1,0 +1,33 @@
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: black;
+    font-family: Verdana, sans-serif;
+}
+
+#game {
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+}
+
+#help, #error {
+    position: absolute;
+    margin: 0;
+    padding: 4px 10px;
+    color: white;
+    background: rgba(0, 0, 0, 0.6);
+    font-size: 12px;
+}
+
+#help {
+    right: 0;
+    bottom: 0;
+}
+
+#error {
+    left: 0;
+    top: 0;
+}

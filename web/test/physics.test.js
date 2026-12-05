@@ -1,0 +1,135 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CL_InputContext, CL_KEY_UP, CL_KEY_DOWN, CL_KEY_LEFT, CL_KEY_RIGHT } from "../js/clanlib.js";
+import { PhysicsEngine, tile_boxes } from "../js/PhysicsEngine.js";
+import { Car } from "../js/Car.js";
+import { scroll_axis } from "../js/WorldDisplay.js";
+import { load_level } from "./helpers.js";
+
+const close = (actual, expected, tolerance = 1e-6) =>
+	assert.ok(Math.abs(actual - expected) <= tolerance, actual + " is not close to " + expected);
+
+// A wall along the top of its tile
+const wall = { collision_boxes: [{ x: 25, y: 3, width: 50, height: 5 }] };
+
+test("the box of a tile turns with its picture, clockwise", () => {
+	const expected = { 0: [2.5, -0.3], 90: [4.7, -2.5], 180: [2.5, -4.7], 270: [0.3, -2.5] };
+	for (const [rotation, [x, y]] of Object.entries(expected)) {
+		const [box] = tile_boxes(wall, Number(rotation), 0, 0, 50, 50);
+		close(box.x, x);
+		close(box.y, y);
+		assert.deepEqual([box.half_width, box.half_height], [2.5, 0.25]);
+	}
+});
+
+test("the box of a tile follows its cell", () => {
+	const [box] = tile_boxes(wall, 0, 2, 3, 50, 50);
+	close(box.x, 12.5);
+	close(box.y, -15.3);
+});
+
+function new_car(level) {
+	const engine = new PhysicsEngine();
+	const car = new Car();
+	car.init({ set_alpha() {}, draw() {} });
+	car.init_physics(engine);
+	if (level) engine.init_level(level);
+	engine.set_car(car);
+	const ic = new CL_InputContext(() => []);
+	/** Hold some keys during a time */
+	const drive = (seconds, ...keys) => {
+		ic.get_keyboard().release_all();
+		for (const key of keys) ic.get_keyboard().press(key);
+		car.events(ic);
+		for (let i = 0; i < seconds * 80; ++i) engine.step();
+	};
+	return { engine, car, drive };
+}
+
+test("the car stays still without a key", () => {
+	const { car, drive } = new_car();
+	drive(1);
+	close(car.get_position().x, 30, 1e-3);
+	close(car.get_position().y, -30, 1e-3);
+});
+
+test("up drives straight to the right of the screen", () => {
+	const { car, drive } = new_car();
+	drive(1, CL_KEY_UP);
+	assert.ok(car.get_position().x > 50);
+	close(car.get_position().y, -30, 1);
+	close(car.get_angle(), -Math.PI / 2, 0.05);
+});
+
+test("down drives backwards", () => {
+	const { car, drive } = new_car();
+	drive(1, CL_KEY_DOWN);
+	assert.ok(car.get_position().x < 20);
+});
+
+test("left turns to the left, right to the right", () => {
+	for (const [key, side] of [[CL_KEY_LEFT, 1], [CL_KEY_RIGHT, -1]]) {
+		const { car, drive } = new_car();
+		drive(0.5, CL_KEY_UP);
+		drive(0.5, CL_KEY_UP, key);
+		assert.ok((car.get_angle() + Math.PI / 2) * side > 0.2);
+		assert.ok((car.get_position().y + 30) * side > 0.5);
+	}
+});
+
+test("at full lock the car turns in a circle of about 13 metres of radius", () => {
+	const { car, drive } = new_car();
+	drive(1, CL_KEY_UP);
+	drive(5, CL_KEY_UP, CL_KEY_LEFT);
+	const radius = car.get_speed() / car._p_body.getAngularVelocity();
+	assert.ok(radius > 12 && radius < 14.5, "radius: " + radius);
+});
+
+test("a gamepad drives too", () => {
+	const { engine, car } = new_car();
+	const buttons = [{ pressed: false }, { pressed: true }];
+	car.events(new CL_InputContext(() => [null, { axes: [0], buttons }]));
+	for (let i = 0; i < 80; ++i) engine.step();
+	assert.ok(car.get_position().x > 50);
+});
+
+test("the car stops against a wall", () => {
+	const level = {
+		nb_cols: 20, nb_rows: 12, tiles_width: 50, tiles_height: 50,
+		get_map_width: () => 1000, get_map_height: () => 600,
+		get_map_tile: () => []
+	};
+	const { car, drive } = new_car(level);
+	drive(5, CL_KEY_UP);
+	assert.ok(car.get_position().x > 90 && car.get_position().x < 100, "x = " + car.get_position().x);
+});
+
+test("the same keys always give the same run on the real level", async () => {
+	const level = await load_level("kazu-keph");
+	const run = () => {
+		const { car, drive } = new_car(level);
+		drive(2, CL_KEY_UP);
+		drive(2, CL_KEY_UP, CL_KEY_RIGHT);
+		drive(2, CL_KEY_UP);
+		return [car.get_position().x, car.get_position().y, car.get_angle()];
+	};
+	const first = run();
+	assert.deepEqual(run(), first);
+	assert.ok(first[0] > 0 && first[0] < 500 && first[1] < 0 && first[1] > -500, "inside the map: " + first);
+});
+
+test("a skid leaves traces which stay limited", () => {
+	const { car, drive } = new_car();
+	drive(4, CL_KEY_UP);
+	assert.equal(car.tire_tracks_rl.tracks.length, 0, "no trace in a straight line");
+	drive(1, CL_KEY_UP, CL_KEY_LEFT);
+	const tracks = car.tire_tracks_rl.tracks.length;
+	assert.ok(tracks > 0 && tracks <= 100, "tracks: " + tracks);
+});
+
+test("the scrolling keeps the car near the middle, inside the map", () => {
+	assert.equal(scroll_axis(800, 100, 400, 5000), 100);
+	close(scroll_axis(800, 100, 500, 5000), 160);
+	assert.equal(scroll_axis(800, 100, 100, 5000), 0);
+	assert.equal(scroll_axis(800, 4190, 600, 5000), 4200);
+});
