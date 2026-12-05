@@ -12,6 +12,7 @@
 
 A port of the C++ / ClanLib 2.1 / Box2D game to plain JavaScript, without build
 step. It reads the levels and the car of the original game in `../resources`.
+The C++ sources are on the `old-school-cpp` branch.
 
 ## Play
 

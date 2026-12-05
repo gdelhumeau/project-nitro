@@ -1,7 +1,7 @@
 # Project Nitro
 
-A car game seen from above, written in 2009-2010 in C++ with ClanLib and Box2D,
-now playable in a web browser.
+A car game seen from above, written in 2009-2010 in C++ with ClanLib and Box2D.
+It now lives in the web browser, in JavaScript.
 
 ## ▶ [Play Project Nitro online](https://gdelhumeau.github.io/project-nitro/)
 
@@ -38,12 +38,11 @@ what differs from the original game.
 |--------------|----------------------------------------------|
 | `web/`       | the game, in JavaScript                      |
 | `resources/` | the levels, the car and the pictures         |
-| `src/`       | the original C++ sources                     |
 | `doc/`       | notes on car physics, and the screenshot     |
 
 ## Branches
 
-* `main`: the web version.
+* `main`: the game in JavaScript, where the work goes on.
 * `old-school-cpp`: the original C++ game, as it was in January 2010.
 
 ## License
