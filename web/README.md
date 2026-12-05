@@ -33,8 +33,8 @@ browser keeps an old file. `?level=kazu` chooses another level of
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 
-On a touch screen, buttons are shown under the thumbs: turn on the left, reverse
-and accelerate on the right. A thumb may slide from a button to its neighbour.
+On a touch screen, buttons are shown under the thumbs: turn on the left, over a
+steering wheel, reverse and accelerate on the right, over two pedals. A thumb may slide from a button to its neighbour.
 The map is drawn smaller, to see farther.
 
 The two numbers in red are the framerate and the speed of the car.

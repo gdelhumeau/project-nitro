@@ -37,8 +37,12 @@ html, body {
     top: 0;
 }
 
-/* Buttons for touch screens, under the thumbs */
+/* Buttons for touch screens, under the thumbs, over a steering wheel on the
+   left and two pedals on the right */
 #touch {
+    --button: min(76px, 19vw);
+    --gap: 12px;
+    --wheel: calc(2 * var(--button) + var(--gap) + 24px);
     display: none;
 }
 
@@ -52,9 +56,10 @@ html, body {
 
 .pad {
     position: fixed;
-    bottom: calc(16px + env(safe-area-inset-bottom));
+    /* The wheel, larger than the buttons, stays inside the screen */
+    bottom: calc(8px + var(--wheel) / 2 - var(--button) / 2 + env(safe-area-inset-bottom));
     display: flex;
-    gap: 12px;
+    gap: var(--gap);
     touch-action: none;
 }
 
@@ -67,8 +72,9 @@ html, body {
 }
 
 .pad button {
-    width: min(76px, 19vw);
-    aspect-ratio: 1;
+    position: relative;
+    width: var(--button);
+    height: var(--button);
     padding: 0;
     border: 2px solid rgba(255, 255, 255, 0.7);
     border-radius: 50%;
@@ -80,4 +86,77 @@ html, body {
 
 .pad button.held {
     background: rgba(0, 0, 0, 0.7);
+}
+
+.wheel {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--wheel);
+    height: var(--wheel);
+    transform: translate(-50%, -50%);
+    transition: transform 0.12s ease-out;
+    pointer-events: none;
+    fill: none;
+}
+
+.wheel .rim {
+    stroke: rgba(30, 30, 30, 0.6);
+    stroke-width: 8;
+}
+
+.wheel .edge {
+    stroke: rgba(255, 255, 255, 0.45);
+    stroke-width: 0.8;
+}
+
+.wheel .spokes {
+    stroke: rgba(30, 30, 30, 0.6);
+    stroke-width: 9;
+}
+
+.wheel .hub {
+    fill: rgba(30, 30, 30, 0.75);
+    stroke: rgba(255, 255, 255, 0.45);
+    stroke-width: 0.8;
+}
+
+.wheel .mark {
+    stroke: #f2c230;
+    stroke-width: 4;
+}
+
+.pad.left:has([data-key="ArrowLeft"].held) .wheel {
+    transform: translate(-50%, -50%) rotate(-35deg);
+}
+
+.pad.left:has([data-key="ArrowRight"].held) .wheel {
+    transform: translate(-50%, -50%) rotate(35deg);
+}
+
+/* A pedal is a part of its button : touching it works too */
+.pad.right button::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--button) + 4px);
+    height: calc(var(--button) * 1.7);
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    border-radius: 14px;
+    background: repeating-linear-gradient(to bottom,
+        rgba(30, 30, 30, 0.6) 0 9px, rgba(120, 120, 120, 0.6) 9px 13px);
+    transition: transform 0.08s ease-out;
+}
+
+/* The accelerator is the taller one */
+.pad.right [data-key="ArrowUp"]::before {
+    height: calc(var(--button) * 2);
+}
+
+.pad.right button.held::before {
+    transform: translate(-50%, -50%) scale(0.93);
+    filter: brightness(0.6);
 }

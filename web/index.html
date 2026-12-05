@@ -11,6 +11,14 @@
     <canvas id="game" tabindex="0"></canvas>
     <div id="touch">
         <div class="pad left">
+            <svg class="wheel" viewBox="0 0 100 100" aria-hidden="true">
+                <circle class="rim" cx="50" cy="50" r="45" />
+                <circle class="edge" cx="50" cy="50" r="49" />
+                <circle class="edge" cx="50" cy="50" r="41" />
+                <path class="spokes" d="M9 50 H91 M50 50 V91" />
+                <circle class="hub" cx="50" cy="50" r="9" />
+                <path class="mark" d="M50 1.5 V8.5" />
+            </svg>
             <button type="button" data-key="ArrowLeft" aria-label="Turn left">&#9664;&#xFE0E;</button>
             <button type="button" data-key="ArrowRight" aria-label="Turn right">&#9654;&#xFE0E;</button>
         </div>
