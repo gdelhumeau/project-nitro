@@ -3,6 +3,11 @@
 A car game seen from above, written in 2009-2010 in C++ with ClanLib and Box2D,
 now playable in a web browser.
 
+## ▶ [Play Project Nitro online](https://gdelhumeau.github.io/project-nitro/)
+
+In the browser of a computer, with a keyboard or a gamepad. There are no touch
+controls yet.
+
 ![A yellow car drifting at a crossroads between four squares of grass](doc/screenshot.jpg)
 
 > [!IMPORTANT]
@@ -17,7 +22,7 @@ now playable in a web browser.
 * **Guillaume DELHUMEAU**: code
 * **Raphaël DELHUMEAU**: graphics
 
-## Play
+## Run it on your computer
 
 ```bash
 web/start_server.sh

@@ -34,6 +34,13 @@ browser keeps an old file. `?level=kazu` chooses another level of
 
 The two numbers in red are the framerate and the speed of the car.
 
+## Publish on GitHub Pages
+
+In the repository settings on GitHub: *Pages*, *Deploy from a branch*, choose
+`main` and the root folder. The whole branch is served, because the game reads
+`../resources`; `index.html` at the root leads to `web/`, and `.nojekyll` asks
+GitHub to serve the files as they are.
+
 ## Tests
 
 ```bash
