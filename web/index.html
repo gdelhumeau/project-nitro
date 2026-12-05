@@ -10,21 +10,15 @@
 <body>
     <canvas id="game" tabindex="0"></canvas>
     <div id="touch">
-        <div class="pad left">
-            <svg class="wheel" viewBox="0 0 100 100" aria-hidden="true">
-                <circle class="rim" cx="50" cy="50" r="45" />
-                <circle class="edge" cx="50" cy="50" r="49" />
-                <circle class="edge" cx="50" cy="50" r="41" />
-                <path class="spokes" d="M9 50 H91 M50 50 V91" />
-                <circle class="hub" cx="50" cy="50" r="9" />
-                <path class="mark" d="M50 1.5 V8.5" />
-            </svg>
-            <button type="button" data-key="ArrowLeft" aria-label="Turn left">&#9664;&#xFE0E;</button>
-            <button type="button" data-key="ArrowRight" aria-label="Turn right">&#9654;&#xFE0E;</button>
+        <div class="stick left" id="stick" role="slider" aria-label="Steering"
+             aria-valuemin="-1" aria-valuemax="1">
+            <div class="slot"></div>
+            <div class="knob"></div>
         </div>
-        <div class="pad right">
-            <button type="button" data-key="ArrowDown" aria-label="Reverse">&#9660;&#xFE0E;</button>
-            <button type="button" data-key="ArrowUp" aria-label="Accelerate">&#9650;&#xFE0E;</button>
+        <div class="stick right" id="throttle" role="slider" aria-label="Throttle"
+             aria-orientation="vertical" aria-valuemin="-1" aria-valuemax="1">
+            <div class="slot"></div>
+            <div class="knob"></div>
         </div>
     </div>
     <p id="help">Arrows: drive &middot; P: physics view &middot; F: full screen</p>

@@ -3,83 +3,97 @@
 //                        ---------------------
 //
 //  File        : TouchControls.js
-//  Description : Buttons on a touch screen. They press the same keys as the
-//                keyboard, so the car doesn't know the difference.
+//  Description : The touch screen : two sticks, as on the transmitter of a
+//                radio controlled car, one to steer and one for the throttle.
 //  Author      : Guillaume Delhumeau <guillaume.delhumeau@gmail.com>
 //  License     : GNU General Public License 3
 //
 // **********************************************************************
 
-/** Follows the fingers : several at once, and a thumb may slide between buttons */
-export class TouchControls {
+/** Part of the travel of a stick, around the centre, which does nothing */
+const DEAD_ZONE = 0.08;
 
-	constructor(keyboard) {
-		this._keyboard = keyboard;
-		/** For each finger which started on a button, the key under it or null */
-		this._fingers = new Map();
+/** Pushed by one finger, comes back to the centre when released */
+export class TouchStick {
+
+	constructor(on_change = () => {}) {
+		this._on_change = on_change;
+		this._finger = null;
+		this.value = 0;
 	}
 
-	down(id, key) {
-		if (!key) return;
-		this._fingers.set(id, null);
-		this.move(id, key);
+	/** position : from -1 to 1, the two ends of the way, and beyond */
+	down(id, position) {
+		if (this._finger !== null) return;
+		this._finger = id;
+		this.move(id, position);
 	}
 
-	/** key : the key under the finger, null outside the buttons */
-	move(id, key) {
-		if (!this._fingers.has(id)) return;
-		const previous = this._fingers.get(id);
-		if (previous === key) return;
-		this._fingers.set(id, key);
-		this._release_if_free(previous);
-		if (key) this._keyboard.press(key);
+	move(id, position) {
+		if (id !== this._finger) return;
+		const pushed = Math.min(1, Math.abs(position));
+		const value = pushed <= DEAD_ZONE ? 0 : Math.sign(position) * (pushed - DEAD_ZONE) / (1 - DEAD_ZONE);
+		this._set(value);
 	}
 
 	up(id) {
-		const key = this._fingers.get(id);
-		this._fingers.delete(id);
-		this._release_if_free(key);
+		if (id !== this._finger) return;
+		this.release();
 	}
 
-	release_all() {
-		for (const id of [...this._fingers.keys()]) this.up(id);
+	release() {
+		this._finger = null;
+		this._set(0);
 	}
 
-	is_held(key) { return [...this._fingers.values()].includes(key); }
-
-	_release_if_free(key) {
-		if (key && !this.is_held(key)) this._keyboard.release(key);
+	_set(value) {
+		this.value = value;
+		this._on_change(value);
 	}
 }
 
-/** Connect the buttons of the page, the elements which have a data-key */
-export function connect_touch_buttons(controls, container) {
-	const key_at = (e) =>
-		document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-key]")?.dataset.key ?? null;
-	const buttons = [...container.querySelectorAll("[data-key]")];
-	const show_state = () => {
-		for (const button of buttons) button.classList.toggle("held", controls.is_held(button.dataset.key));
+/**
+* Connect a stick of the page : an element which holds a .knob. Its value grows
+* to the right, or upwards for a vertical stick.
+*/
+export function connect_touch_stick(stick, element, { vertical = false } = {}) {
+	const knob = element.querySelector(".knob");
+	/** How far the centre of the knob goes from the centre of the stick */
+	const travel = () => vertical
+		? (element.clientHeight - knob.offsetHeight) / 2
+		: (element.clientWidth - knob.offsetWidth) / 2;
+	const position = (e) => {
+		const box = element.getBoundingClientRect();
+		const offset = vertical
+			? box.top + box.height / 2 - e.clientY
+			: e.clientX - box.left - box.width / 2;
+		return offset / travel();
+	};
+	const show = () => {
+		const push = stick.value * travel();
+		if (vertical) knob.style.setProperty("--push-y", -push + "px");
+		else knob.style.setProperty("--push-x", push + "px");
 	};
 
-	container.addEventListener("pointerdown", (e) => {
+	element.addEventListener("pointerdown", (e) => {
 		e.preventDefault();
-		controls.down(e.pointerId, e.target.closest("[data-key]")?.dataset.key ?? null);
-		show_state();
+		stick.down(e.pointerId, position(e));
+		show();
 	});
 	window.addEventListener("pointermove", (e) => {
-		controls.move(e.pointerId, key_at(e));
-		show_state();
+		stick.move(e.pointerId, position(e));
+		show();
 	});
 	for (const type of ["pointerup", "pointercancel"]) {
 		window.addEventListener(type, (e) => {
-			controls.up(e.pointerId);
-			show_state();
+			stick.up(e.pointerId);
+			show();
 		});
 	}
 	window.addEventListener("blur", () => {
-		controls.release_all();
-		show_state();
+		stick.release();
+		show();
 	});
 	// A long press must not open a menu
-	container.addEventListener("contextmenu", (e) => e.preventDefault());
+	element.addEventListener("contextmenu", (e) => e.preventDefault());
 }

@@ -85,6 +85,39 @@ test("at full lock the car turns in a circle of about 13 metres of radius", () =
 	assert.ok(radius > 12 && radius < 14.5, "radius: " + radius);
 });
 
+test("the stick turns the wheels in proportion", () => {
+	const turned = (stick) => {
+		const { engine, car } = new_car();
+		const ic = new CL_InputContext(() => []);
+		ic.get_keyboard().press(CL_KEY_UP);
+		ic.set_stick(stick);
+		car.events(ic);
+		for (let i = 0; i < 80; ++i) engine.step();
+		return car.get_angle() + Math.PI / 2;
+	};
+	const [half, full] = [turned(-0.5), turned(-1)];
+	assert.ok(half > 0.3 && full > half * 1.4, "half " + half + ", full " + full);
+	close(turned(0.5), -half, 0.02);
+	close(turned(1), -full, 0.02);
+	close(turned(0), 0, 0.05);
+});
+
+test("the throttle stick gives as much as it is pushed", () => {
+	const driven = (throttle) => {
+		const { engine, car } = new_car();
+		const ic = new CL_InputContext(() => []);
+		const start = car.get_position().x;
+		ic.set_throttle(throttle);
+		car.events(ic);
+		for (let i = 0; i < 80; ++i) engine.step();
+		return car.get_position().x - start;
+	};
+	const [half, full] = [driven(0.5), driven(1)];
+	assert.ok(half > 5 && full > half * 1.5, "half " + half + ", full " + full);
+	assert.ok(driven(-1) < -5, "pulled down, it goes backwards");
+	close(driven(0), 0, 0.01);
+});
+
 test("a gamepad drives too", () => {
 	const { engine, car } = new_car();
 	const buttons = [{ pressed: false }, { pressed: true }];

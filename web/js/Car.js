@@ -69,9 +69,10 @@ export class Car {
 		const steering = { enableMotor: true, maxMotorTorque: 100, enableLimit: false };
 		const front = (p_wheel) =>
 			world.createJoint(new RevoluteJoint(steering, body, p_wheel, p_wheel.getWorldCenter()));
-		this._p_wheel_front_left = wheel(-1.7, 1.1, 0.2);
+		// -1.7 and 1.6 in the C++ game : the car turned more to the right
+		this._p_wheel_front_left = wheel(-1.65, 1.1, 0.2);
 		this._p_joint_left = front(this._p_wheel_front_left);
-		this._p_wheel_front_right = wheel(1.6, 1.1, 0.2);
+		this._p_wheel_front_right = wheel(1.65, 1.1, 0.2);
 		this._p_joint_right = front(this._p_wheel_front_right);
 
 		// REAR WHEELS : fixed
@@ -107,14 +108,19 @@ export class Car {
 			key_down = key_down || joystick.get_keycode(0);
 		}
 
-		this._traction = key_up ? ENGINE_FORCE : 0;
-		this._brake = key_down ? BRAKE_FORCE : 0;
+		// ENGINE : the keys give everything, the stick of a touch screen as much as
+		// it is pushed up (forward) or down (brake, then reverse)
+		const throttle = ic.get_throttle();
+		this._traction = ENGINE_FORCE * (key_up ? 1 : Math.max(0, throttle));
+		this._brake = BRAKE_FORCE * (key_down ? 1 : Math.max(0, -throttle));
 
-		// TURNING
-		if (key_left) this._wheel_rotation = WHEEL_MAX_ROTATION;
-		else if (key_right) this._wheel_rotation = -WHEEL_MAX_ROTATION;
-		else this._wheel_rotation = 0;
-		this._is_turning = key_left || key_right;
+		// TURNING : the keys turn fully, the stick of a touch screen as far as it
+		// is pushed. 1 is full left.
+		let steering = -ic.get_stick();
+		if (key_left) steering = 1;
+		else if (key_right) steering = -1;
+		this._wheel_rotation = steering * WHEEL_MAX_ROTATION;
+		this._is_turning = steering !== 0;
 	}
 
 	update_physics(delta_time) {

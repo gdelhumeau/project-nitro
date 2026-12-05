@@ -5,8 +5,8 @@ It now lives in the web browser, in JavaScript.
 
 ## ▶ [Play Project Nitro online](https://gdelhumeau.github.io/project-nitro/)
 
-In the browser of a computer or of a phone, with a keyboard, a gamepad or the
-buttons on the screen.
+In the browser of a computer or of a phone, with a keyboard, a gamepad or two
+sticks on the screen.
 
 ![A yellow car drifting at a crossroads between four squares of grass](doc/screenshot.jpg)
 

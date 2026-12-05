@@ -11,7 +11,7 @@
 // **********************************************************************
 
 import { CL_InputContext } from "./clanlib.js";
-import { TouchControls, connect_touch_buttons } from "./TouchControls.js";
+import { TouchStick, connect_touch_stick } from "./TouchControls.js";
 
 /** Keys whose usual action in the browser has to be cancelled */
 const GAME_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "F7", "F11"];
@@ -64,14 +64,17 @@ export class Window {
 		canvas.focus();
 	}
 
-	/** The buttons are shown on phones, or at the first touch of the screen */
+	/** The sticks are shown on phones, or at the first touch of the screen */
 	_connect_touch() {
 		const show = () => document.body.classList.add("touch");
 		if (window.matchMedia("(pointer: coarse)").matches) show();
 		window.addEventListener("pointerdown", (e) => {
 			if (e.pointerType === "touch") show();
 		});
-		connect_touch_buttons(new TouchControls(this._ic.get_keyboard()), document.getElementById("touch"));
+		connect_touch_stick(new TouchStick((value) => this._ic.set_stick(value)),
+			document.getElementById("stick"));
+		connect_touch_stick(new TouchStick((value) => this._ic.set_throttle(value)),
+			document.getElementById("throttle"), { vertical: true });
 	}
 
 	/**

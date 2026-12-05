@@ -37,12 +37,12 @@ html, body {
     top: 0;
 }
 
-/* Buttons for touch screens, under the thumbs, over a steering wheel on the
-   left and two pedals on the right */
+/* Touch screens : under the thumbs, two sticks as on the transmitter of a
+   radio controlled car, to steer on the left, for the throttle on the right */
 #touch {
-    --button: min(76px, 19vw);
-    --gap: 12px;
-    --wheel: calc(2 * var(--button) + var(--gap) + 24px);
+    --knob: min(76px, 19vw);
+    /* From one end of a stick to the other */
+    --way: calc(2 * var(--knob) + 12px);
     display: none;
 }
 
@@ -54,109 +54,85 @@ html, body {
     display: none;
 }
 
-.pad {
+/* Touching anywhere in the area of a stick pushes it there. The area is wider
+   than what is drawn, easier to catch. */
+.stick {
     position: fixed;
-    /* The wheel, larger than the buttons, stays inside the screen */
-    bottom: calc(8px + var(--wheel) / 2 - var(--button) / 2 + env(safe-area-inset-bottom));
-    display: flex;
-    gap: var(--gap);
     touch-action: none;
 }
 
-.pad.left {
+#stick {
     left: calc(16px + env(safe-area-inset-left));
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    width: var(--way);
+    height: var(--knob);
+    padding: calc(var(--knob) / 2) 0;
 }
 
-.pad.right {
-    right: calc(16px + env(safe-area-inset-right));
+#throttle {
+    right: calc(8px + env(safe-area-inset-right));
+    /* Both centres at the same height */
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    width: var(--knob);
+    height: var(--way);
+    padding: 0 calc(var(--knob) / 2);
 }
 
-.pad button {
-    position: relative;
-    width: var(--button);
-    height: var(--button);
-    padding: 0;
-    border: 2px solid rgba(255, 255, 255, 0.7);
-    border-radius: 50%;
-    color: white;
-    background: rgba(0, 0, 0, 0.35);
-    font-size: 26px;
-    touch-action: none;
-}
-
-.pad button.held {
-    background: rgba(0, 0, 0, 0.7);
-}
-
-.wheel {
+.stick .slot {
     position: absolute;
     left: 50%;
     top: 50%;
-    width: var(--wheel);
-    height: var(--wheel);
-    transform: translate(-50%, -50%);
-    transition: transform 0.12s ease-out;
-    pointer-events: none;
-    fill: none;
-}
-
-.wheel .rim {
-    stroke: rgba(30, 30, 30, 0.6);
-    stroke-width: 8;
-}
-
-.wheel .edge {
-    stroke: rgba(255, 255, 255, 0.45);
-    stroke-width: 0.8;
-}
-
-.wheel .spokes {
-    stroke: rgba(30, 30, 30, 0.6);
-    stroke-width: 9;
-}
-
-.wheel .hub {
-    fill: rgba(30, 30, 30, 0.75);
-    stroke: rgba(255, 255, 255, 0.45);
-    stroke-width: 0.8;
-}
-
-.wheel .mark {
-    stroke: #f2c230;
-    stroke-width: 4;
-}
-
-.pad.left:has([data-key="ArrowLeft"].held) .wheel {
-    transform: translate(-50%, -50%) rotate(-35deg);
-}
-
-.pad.left:has([data-key="ArrowRight"].held) .wheel {
-    transform: translate(-50%, -50%) rotate(35deg);
-}
-
-/* A pedal is a part of its button : touching it works too */
-.pad.right button::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    left: 50%;
-    top: 50%;
-    width: calc(var(--button) + 4px);
-    height: calc(var(--button) * 1.7);
     transform: translate(-50%, -50%);
     border: 2px solid rgba(255, 255, 255, 0.45);
-    border-radius: 14px;
-    background: repeating-linear-gradient(to bottom,
-        rgba(30, 30, 30, 0.6) 0 9px, rgba(120, 120, 120, 0.6) 9px 13px);
-    transition: transform 0.08s ease-out;
+    border-radius: var(--knob);
+    background: rgba(0, 0, 0, 0.45);
 }
 
-/* The accelerator is the taller one */
-.pad.right [data-key="ArrowUp"]::before {
-    height: calc(var(--button) * 2);
+#stick .slot {
+    width: var(--way);
+    height: calc(var(--knob) * 0.7);
 }
 
-.pad.right button.held::before {
-    transform: translate(-50%, -50%) scale(0.93);
-    filter: brightness(0.6);
+#throttle .slot {
+    width: calc(var(--knob) * 0.7);
+    height: var(--way);
+}
+
+/* Marks of the centre and of the way */
+.stick .slot::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 2px;
+}
+
+#stick .slot::before {
+    width: 76%;
+    height: 4px;
+    background: linear-gradient(to right, transparent calc(50% - 2px), #f2c230 0 calc(50% + 2px), transparent 0),
+        rgba(255, 255, 255, 0.25);
+}
+
+#throttle .slot::before {
+    width: 4px;
+    height: 76%;
+    background: linear-gradient(to bottom, transparent calc(50% - 2px), #f2c230 0 calc(50% + 2px), transparent 0),
+        rgba(255, 255, 255, 0.25);
+}
+
+.stick .knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--knob);
+    height: var(--knob);
+    box-sizing: border-box;
+    transform: translate(calc(-50% + var(--push-x, 0px)), calc(-50% + var(--push-y, 0px)));
+    border: 2px solid rgba(255, 255, 255, 0.75);
+    border-radius: 50%;
+    background: radial-gradient(circle, #777 0 18%, #222 20% 34%, #555 36% 50%, #222 52% 100%);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
 }

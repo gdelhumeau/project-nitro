@@ -229,7 +229,19 @@ export class CL_InputContext {
 	constructor(read_gamepads = () => globalThis.navigator?.getGamepads?.() ?? []) {
 		this.keyboard = new CL_InputDevice();
 		this._read_gamepads = read_gamepads;
+		this._stick = 0;
+		this._throttle = 0;
 	}
+
+	/** The steering stick of a touch screen, from -1 (left) to 1 (right) */
+	set_stick(value) { this._stick = value; }
+
+	get_stick() { return this._stick; }
+
+	/** The other stick, from -1 (full reverse) to 1 (full throttle) */
+	set_throttle(value) { this._throttle = value; }
+
+	get_throttle() { return this._throttle; }
 
 	get_keyboard() { return this.keyboard; }
 

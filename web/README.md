@@ -33,9 +33,11 @@ browser keeps an old file. `?level=kazu` chooses another level of
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 
-On a touch screen, buttons are shown under the thumbs: turn on the left, over a
-steering wheel, reverse and accelerate on the right, over two pedals. A thumb may slide from a button to its neighbour.
-The map is drawn smaller, to see farther.
+On a touch screen, there are two sticks, as on the transmitter of a radio
+controlled car. The left thumb steers: the further from the centre, the more the
+front wheels turn. The right thumb pushes up to accelerate and pulls down to
+brake and reverse, as strongly as the stick is pushed. Both come back to the
+centre when released. The map is drawn smaller, to see farther.
 
 The two numbers in red are the framerate and the speed of the car.
 
@@ -53,7 +55,7 @@ node --test
 ```
 
 They cover the reading of the levels, the position of the collision boxes, the
-car and the scrolling. The display has to be checked by looking at it.
+car, the sticks and the scrolling. The display has to be checked by looking at it.
 
 ## Where it differs from the C++ game
 
@@ -64,6 +66,10 @@ car and the scrolling. The display has to be checked by looking at it.
   the car didn't turn enough. At full lock and full throttle, the radius of the
   turn goes from about 155 to 130 pixels. 25 degrees was tried too. The other
   constants are those of the C++ game. The value is `WHEEL_MAX_ROTATION` in `js/Car.js`.
+* The front wheels are centred on the car, at -1.65 and 1.65. In the C++ game
+  they were at -1.7 and 1.6, and the car turned more to the right than to the
+  left: with a progressive stick, a small push to the right turned three times
+  more than to the left.
 * Touch controls, which the C++ game didn't have.
 * No physics thread: it advances by steps of 1/80 s in the main loop.
 * The boxes of the whole map are built at once, without streaming.
