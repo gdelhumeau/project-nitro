@@ -5,8 +5,8 @@ now playable in a web browser.
 
 ## ▶ [Play Project Nitro online](https://gdelhumeau.github.io/project-nitro/)
 
-In the browser of a computer, with a keyboard or a gamepad. There are no touch
-controls yet.
+In the browser of a computer or of a phone, with a keyboard, a gamepad or the
+buttons on the screen.
 
 ![A yellow car drifting at a crossroads between four squares of grass](doc/screenshot.jpg)
 

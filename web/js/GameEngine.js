@@ -111,5 +111,6 @@ export class GameEngine {
 		gc.textBaseline = "top";
 		gc.fillText(String(this._framerate), 10, 30);
 		gc.fillText(this._car.get_speed().toFixed(2), 10, 60);
+		this._window.display();
 	}
 }

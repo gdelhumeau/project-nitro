@@ -32,6 +32,10 @@ browser keeps an old file. `?level=kazu` chooses another level of
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 
+On a touch screen, buttons are shown under the thumbs: turn on the left, reverse
+and accelerate on the right. A thumb may slide from a button to its neighbour.
+The map is drawn smaller, to see farther.
+
 The two numbers in red are the framerate and the speed of the car.
 
 ## Publish on GitHub Pages
@@ -59,6 +63,7 @@ car and the scrolling. The display has to be checked by looking at it.
   the car didn't turn enough. At full lock and full throttle, the radius of the
   turn goes from about 155 to 130 pixels. 25 degrees was tried too. The other
   constants are those of the C++ game. The value is `WHEEL_MAX_ROTATION` in `js/Car.js`.
+* Touch controls, which the C++ game didn't have.
 * No physics thread: it advances by steps of 1/80 s in the main loop.
 * The boxes of the whole map are built at once, without streaming.
 * `clanlib.js`, `KeyboardKey.js` and `Window.js` come from the web version of
