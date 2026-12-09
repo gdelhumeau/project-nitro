@@ -23,9 +23,22 @@ export function scroll_axis(screen_size, scroll, car_pos_on_screen, map_size) {
 	return scroll;
 }
 
+/**
+* One step of a smooth camera: the scrolling goes towards its target, a part of the way each time, whatever
+* the time between two frames is (dt, in seconds; tau is the time it takes to cover two thirds of the way).
+*/
+export function ease(current, target, dt, tau) {
+	return current + (target - current) * (1 - Math.exp(-Math.max(0, dt) / tau));
+}
+
+/** In a smooth camera, in seconds: about how long the screen takes to go from one car to another */
+const SMOOTH_TIME = 0.45;
+
 export class WorldDisplay {
 
 	constructor() {
+		this._smooth = false;
+		this._last_time = null;
 		this.scroll_x = 0;
 		this.scroll_y = 0;
 		this._screen_width = 0;
@@ -34,7 +47,17 @@ export class WorldDisplay {
 
 	set_level(level) { this._p_level = level; }
 
+	/** The car the screen follows: it can change at any time (see set_smooth for how the screen goes to the new one) */
 	set_main_car(car) { this._p_main_car = car; }
+
+	/**
+	* A smooth camera keeps the car in the middle of the screen and goes to another car by gliding, not by a jump:
+	* for a spectator, who changes car. Without it the car stays near the middle (the way of a player).
+	*/
+	set_smooth(on) {
+		this._smooth = on;
+		this._last_time = null;
+	}
 
 	/** The other cars, drawn with the main car (which the screen follows) */
 	set_other_cars(cars) { this._others = cars; }
@@ -50,6 +73,16 @@ export class WorldDisplay {
 			this._screen_height = height;
 		}
 		const car = this._p_main_car.get_position();
+		if (this._smooth) {
+			const now = performance.now();
+			// The first time, the screen is where the car is at once
+			const dt = this._last_time === null ? 1e9 : Math.min((now - this._last_time) / 1000, 0.2);
+			this._last_time = now;
+			const aim = (centre, size, map) => Math.max(0, Math.min(centre - size / 2, map - size));
+			this.scroll_x = ease(this.scroll_x, aim(car.x * 10, width, this._p_level.get_map_width()), dt, SMOOTH_TIME);
+			this.scroll_y = ease(this.scroll_y, aim(-car.y * 10, height, this._p_level.get_map_height()), dt, SMOOTH_TIME);
+			return;
+		}
 		this.scroll_x = scroll_axis(width, this.scroll_x, car.x * 10 - this.scroll_x, this._p_level.get_map_width());
 		this.scroll_y = scroll_axis(height, this.scroll_y, -car.y * 10 - this.scroll_y, this._p_level.get_map_height());
 	}

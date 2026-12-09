@@ -132,7 +132,7 @@ two different times.
 Done: up to three more cars (red, blue, green: `RedF1.cres`…), driven by the AI, join the player on the
 grid, two by two, one more each time A is pressed (and all leave at the fourth press); both are in the same
 physics world and hit each other; each has its own race, its own tracks, and falls
-in the water by itself; the screen says the place of the player among the cars (by `Race.progress`) and the lap and gate of each. The AI cars do not avoid each other: on the same line they hit, which is part of the fun. The
+in the water by itself; the screen says the place of the player among the cars (by `Race.progress`) and the lap and gate of each. The AI cars look at each other (`Driver.set_others`): they steer round a car in front, follow a slower one at a gap, and back up for a different time each when stuck against each other, so that two of them do not block each other for ever. They still touch, in the corners. S is the spectator mode: four AI cars, a camera which glides (`WorldDisplay.set_smooth`) to the car chosen or to the leader. The
 camera still follows the player. `Car.init_physics` takes a start (position and
 angle), `PhysicsEngine` has `add_car` and `remove_car`, `Car.set_active` takes a car out of the
 world. Not done: the camera for a group, the rules of a race (laps to win, what

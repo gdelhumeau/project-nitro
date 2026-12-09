@@ -187,6 +187,9 @@ export class Car {
 
 	get_speed() { return this._p_body.getLinearVelocity().length(); }
 
+	/** The velocity of the car in the physics world, in m/s: { x, y } */
+	get_velocity() { return this._p_body.getLinearVelocity(); }
+
 	/** How fast the car turns, in radians a second, anticlockwise */
 	get_angular_velocity() { return this._p_body.getAngularVelocity(); }
 

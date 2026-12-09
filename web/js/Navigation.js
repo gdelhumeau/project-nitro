@@ -85,6 +85,12 @@ export class Navigation {
 		return col >= 0 && col < this.cols && row >= 0 && row < this.rows ? row * this.cols + col : -1;
 	}
 
+	/** Can a car be at this point of the physics world (metres, y going up)? Not in a wall, in the water, on a spring, nor too near them */
+	open(x, y) {
+		const cell = this.cell_of(x, y);
+		return cell >= 0 && this.cost[cell] > 0;
+	}
+
 	/** The middle of a cell, in the physics world */
 	point_of(cell) {
 		return { x: ((cell % this.cols) + 0.5) * CELL, y: -(Math.floor(cell / this.cols) + 0.5) * CELL };

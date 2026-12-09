@@ -36,6 +36,7 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 | Back to the last gate | R |                 |
+| Spectator: four cars of the AI (yours too), the screen glides from one to another | S (again to leave); 1-4 choose a car (yellow, red, blue, green), L follows the leader, C the next car | the leader changes only when another car is clearly ahead for a moment |
 | Cars driven by an AI join you on the grid | A: a red one; again, a blue one; again, a green one; once more, they leave. D: easy, normal, hard | needs checkpoints; see ROADMAP.md. The screen says your place |
 | The AI drives your car | Shift+A (again to take it back) | from where the car is; the red car is not needed |
 

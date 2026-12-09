@@ -139,3 +139,35 @@ test("four cars at once: they hit each other, and all of them still do a lap", (
 	}
 	assert.deepEqual(racers.map(({ lap_time }) => lap_time !== null), [true, true, true, true], "lap times: " + racers.map(({ lap_time }) => lap_time));
 });
+
+/** Two cars in the same lane of the ring road, a fast one behind a slow one: how long they touch, and who is ahead after a while */
+function follow(avoid) {
+	const level = ring_level();
+	const engine = new PhysicsEngine();
+	engine.init_level(level);
+	const navigation = new Navigation(engine, level);
+	const racers = [{ x: 30, skill: "easy", seed: 1 }, { x: 14, skill: "hard", seed: 2 }].map(({ x, skill, seed }) => {
+		const car = new Car();
+		car.init({ set_alpha() {}, draw() {} });
+		car.init_physics(engine, { position: { x, y: -25 }, angle: -Math.PI / 2 });
+		engine.add_car(car);
+		return { car, driver: new Driver(navigation, new Race(level.checkpoints), skill, seeded(seed)) };
+	});
+	if (avoid) for (const racer of racers) racer.driver.set_others(() => racers.filter((other) => other !== racer).map(({ car }) => car));
+	let touching = 0;
+	for (let i = 0; i < 9 / TIME_STEP; ++i) {
+		for (const { car, driver } of racers) car.drive(driver.controls(car, TIME_STEP));
+		engine.step();
+		const [a, b] = racers.map(({ car }) => car.get_position());
+		if (Math.hypot(a.x - b.x, a.y - b.y) < 5.5) ++touching;
+	}
+	return { touching: touching * TIME_STEP, slow: racers[0].car.get_position().x, fast: racers[1].car.get_position().x };
+}
+
+test("a fast car behind a slow one goes round it or follows it, and does not push it all the way", () => {
+	const alone = follow(false);
+	const aware = follow(true);
+	assert.ok(alone.touching > 1, "without looking, the fast car runs into the slow one: " + alone.touching + " s");
+	assert.ok(aware.touching < alone.touching / 3 && aware.touching < 1.5, "looking, they touch for " + aware.touching + " s against " + alone.touching);
+	assert.ok(aware.fast > 80, "and the fast one is still going: it is at " + aware.fast + " m");
+});

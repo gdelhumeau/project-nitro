@@ -38,6 +38,14 @@ const SLOWEST = 10;
 const STUCK_SPEED = 1.5;
 const STUCK_TIME = 1.2;
 const REVERSE_TIME = 1.1;
+/** The other cars: one which is ahead within this distance (m) plus a part of the speed, and within this width on each side, is in the way */
+const CAR_RANGE = 12;
+const CAR_RANGE_PER_SPEED = 0.6;
+const CAR_WIDTH = 6;
+/** How hard the steering moves away from a car which is in the way (full lock is 1) */
+const AVOID_STEER = 1.3;
+/** A car which is slowing down for the one in front keeps this gap (m) */
+const GAP = 7;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const turn_between = (a, b) => Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
@@ -55,10 +63,18 @@ export class Driver {
 		this.skill = typeof skill === "string" ? SKILLS[skill] : skill;
 		this._slow_for = 0;
 		this._reverse_for = 0;
+		this._others = () => [];
+		/** To pass on one side or the other when a car is right in front: each driver has its own */
+		this._side = random() < 0.5 ? 1 : -1;
+		/** How many times the driver has been stuck and backed up */
+		this.stuck_count = 0;
 		this._error = 0;
 		/** What it decided last, to see it in the tests and on the screen */
 		this.target = null;
 	}
+
+	/** The cars the driver has to keep away from: a function which gives them (not its own) */
+	set_others(others) { this._others = others; }
 
 	/** The controls of the car for the next step of dt seconds: { gas, brake, steering } */
 	controls(car, dt) {
@@ -86,10 +102,13 @@ export class Driver {
 		this._slow_for = speed < STUCK_SPEED ? this._slow_for + dt : 0;
 		if (this._slow_for > STUCK_TIME) {
 			this._slow_for = 0;
-			this._reverse_for = REVERSE_TIME;
+			// A little different each time, so that two cars stuck against each other do not back up and come back together
+			this._reverse_for = REVERSE_TIME * (0.7 + 0.8 * this._random());
+			++this.stuck_count;
 		}
 
-		const steering = clamp(error * STEER_GAIN - car.get_angular_velocity() * SPIN_DAMPING, -1, 1);
+		const { steer, speed_limit } = this._keep_away(car, heading, speed);
+		const steering = clamp(error * STEER_GAIN - car.get_angular_velocity() * SPIN_DAMPING + steer, -1, 1);
 
 		// How fast it can go now so as to take every bend of the way ahead at the speed it allows
 		let allowed = this.skill.top_speed;
@@ -102,8 +121,40 @@ export class Driver {
 			allowed = Math.min(allowed, Math.sqrt(limit * limit + 2 * DECELERATION * distance));
 		}
 		// The bend it is in now counts too
-		allowed = Math.min(allowed, this.skill.top_speed * (1 - 0.5 * Math.min(1, Math.abs(error))));
+		allowed = Math.min(allowed, this.skill.top_speed * (1 - 0.5 * Math.min(1, Math.abs(error))), speed_limit);
 		if (speed > allowed + 1) return { gas: 0, brake: clamp((speed - allowed) / 6, 0.2, 1), steering };
 		return { gas: speed < allowed ? 1 : 0.3, brake: 0, steering };
+	}
+
+	/**
+	* The cars in the way: a steering away from them (on the side where there is room, or its own side when
+	* the car is right in front), and a speed which does not go through the one in front: it follows it at a gap.
+	*/
+	_keep_away(car, heading, speed) {
+		const { x, y } = car.get_position();
+		const left = { x: -heading.y, y: heading.x };
+		const range = CAR_RANGE + CAR_RANGE_PER_SPEED * speed;
+		let steer = 0;
+		let speed_limit = Infinity;
+		for (const other of this._others()) {
+			const there = other.get_position();
+			const [dx, dy] = [there.x - x, there.y - y];
+			const ahead = dx * heading.x + dy * heading.y;
+			const side = dx * left.x + dy * left.y;
+			if (ahead < -2 || ahead > range || Math.abs(side) > CAR_WIDTH) continue;
+			const near = 1 - Math.max(0, ahead) / range;
+			let away = Math.abs(side) < 0.8 ? this._side : -Math.sign(side);
+			// Not into a wall or the water: if there is no room that side, the other side, and if there is none, straight on
+			const room = (way) => this._navigation.open(x + left.x * way * CAR_WIDTH + heading.x * 3, y + left.y * way * CAR_WIDTH + heading.y * 3);
+			if (!room(away)) away = room(-away) ? -away : 0;
+			steer += away * AVOID_STEER * near * (1 - Math.abs(side) / CAR_WIDTH * 0.5);
+			// In front and in the way: no faster than it is, a little more when far
+			if (ahead > 0 && Math.abs(side) < CAR_WIDTH * 0.6) {
+				const v = other.get_velocity();
+				const its_speed = Math.max(0, v.x * heading.x + v.y * heading.y);
+				speed_limit = Math.min(speed_limit, its_speed + Math.max(0, ahead - GAP) * 1.5 + 3);
+			}
+		}
+		return { steer: clamp(steer, -1, 1), speed_limit };
 	}
 }

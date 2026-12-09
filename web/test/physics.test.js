@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { CL_InputContext, CL_KEY_UP, CL_KEY_DOWN, CL_KEY_LEFT, CL_KEY_RIGHT } from "../js/clanlib.js";
 import { PhysicsEngine, tile_boxes, tile_polygons } from "../js/PhysicsEngine.js";
 import { Car } from "../js/Car.js";
-import { scroll_axis } from "../js/WorldDisplay.js";
+import { scroll_axis, ease } from "../js/WorldDisplay.js";
 import { box_from_wall } from "../js/Boxes.js";
 import { SmallLevel as Level } from "./helpers.js";
 import { SafePlaces } from "../js/SafePlaces.js";
@@ -518,4 +518,16 @@ test("a spring is not a wall: it throws once per hit, not a hundred times", () =
 	for (let i = 0; i < 100 && car.get_position().x < 70; ++i) drive(0.1, CL_KEY_UP);
 	drive(3);
 	assert.ok(car.get_position().x < 76, "it goes away from the spring: " + car.get_position().x);
+});
+
+test("the smooth camera glides to its target at the same speed whatever the frame rate", () => {
+	assert.equal(ease(0, 100, 0, 0.45), 0);
+	assert.ok(ease(0, 100, 1000, 0.45) > 99.9, "after a long time it is there");
+	// One second in one step or in sixty: the same place
+	let slow = 0;
+	for (let i = 0; i < 60; ++i) slow = ease(slow, 100, 1 / 60, 0.45);
+	close(ease(0, 100, 1, 0.45), slow);
+	// It never goes beyond the target, and it moves a part of the way, not all of it at once
+	const step = ease(0, 100, 1 / 60, 0.45);
+	assert.ok(step > 0 && step < 10, "a small step: " + step);
 });

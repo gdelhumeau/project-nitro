@@ -32,6 +32,10 @@ const MAX_DELTA_TIME = 100;
 const FALL_PAUSE = 1;
 
 /** The cars of the AI, in the order they join: their colour, the car, and the place on the grid (metres; the player is at 30, -30, and they all face the right of the screen) */
+/** The leader of the screen changes when another car is this far ahead (progress, in px) for this long (s) */
+const LEADER_MARGIN = 60;
+const LEADER_DELAY = 0.8;
+
 const RIVALS = [
 	{ name: "Red", file: "RedF1", start: { x: 30, y: -37 } },
 	{ name: "Blue", file: "BlueF1", start: { x: 20, y: -30 } },
@@ -60,6 +64,19 @@ export class GameEngine {
 		/** Shift+A: the AI drives the player's car (a Driver), until Shift+A again */
 		this._pilot = null;
 		this._navigation = null;
+		/** S: spectator mode: only cars of the AI, the screen glides from one to another. 1-4: follow that car; L: follow the leader; C: next car */
+		this._key_spectator = new KeyboardKey(["KeyS"]);
+		this._key_leader = new KeyboardKey(["KeyL"]);
+		this._key_next = new KeyboardKey(["KeyC"]);
+		this._key_choose = [1, 2, 3, 4].map((n) => new KeyboardKey(["Digit" + n, "Numpad" + n]));
+		this._spectator = false;
+		/** What the spectator follows: "leader", or the index in _entries() (0 is the yellow car) */
+		this._follow = "leader";
+		/** The car the screen follows: null when it is the player's */
+		this._followed = null;
+		/** The leader as the screen sees it: it changes only when another car has been clearly ahead for a moment */
+		this._leader = 0;
+		this._challenger = { index: 0, since: 0 };
 		/** The cars of the AI which are in the race: { name, car, race, driver, px, fall_pause } */
 		this._rivals = [];
 		/** Their cars, made once, by name */
@@ -84,6 +101,8 @@ export class GameEngine {
 		this._car.init(new CL_Sprite(await load_image(RESOURCES + "trace.png")));
 		this._car.set_resources(car_resources);
 		this._car.init_physics(this._physics_engine);
+		// The tracks are kept as long as the screen shows them: it follows `_followed`, or the player's car
+		this._car.set_viewpoint(() => (this._followed ?? this._car).get_position());
 		this._trace_sprite = new CL_Sprite(await load_image(RESOURCES + "trace.png"));
 		this._rival_resources = new Map();
 		for (const { file } of RIVALS) {
@@ -113,6 +132,9 @@ export class GameEngine {
 		this._car.reset();
 		this._start_race();
 		// The walls and the gates may have changed: the drivers learn the level again when it is asked for
+		this._spectator = false;
+		this._followed = null;
+		this._world_display.set_smooth(false);
 		this._set_rivals(0);
 		this._pilot = null;
 		this._navigation = null;
@@ -126,7 +148,71 @@ export class GameEngine {
 		this._race = new Race(this._level.checkpoints);
 		this._car_px = this._car_point();
 		// The pilot follows the race of the car: the new one
-		if (this._pilot) this._pilot = new Driver(this._get_navigation(), this._race, SKILLS[this._skill]);
+		if (this._pilot) this._pilot = this._new_driver(this._race, this._car);
+	}
+
+	/** A driver for a car: it keeps away from all the other cars of the race, the player's included */
+	_new_driver(race, car) {
+		const driver = new Driver(this._get_navigation(), race, SKILLS[this._skill]);
+		driver.set_others(() => this._entries().map((entry) => entry.car).filter((other) => other !== car));
+		return driver;
+	}
+
+	/** Every car of the race, the player's (yellow) one first: { name, car, race } */
+	_entries() {
+		return [{ name: "Yellow", car: this._car, race: this._race }, ...this._rivals];
+	}
+
+	/** Tell the display which car the screen follows and which others it draws */
+	_show_cars() {
+		const main = this._followed ?? this._car;
+		this._world_display.set_main_car(main);
+		this._world_display.set_other_cars(this._entries().map((entry) => entry.car).filter((car) => car !== main));
+	}
+
+	/** S: the spectator watches four cars of the AI (the player's too); S again gives the car back */
+	_toggle_spectator() {
+		if (this._spectator) {
+			this._spectator = false;
+			this._pilot = null;
+			this._followed = null;
+			this._world_display.set_smooth(false);
+			this._set_rivals(0);
+			this._show_cars();
+			return;
+		}
+		this._set_rivals(RIVALS.length);
+		if (!this._rivals.length) return;
+		this._pilot = this._new_driver(this._race, this._car);
+		this._spectator = true;
+		this._follow = "leader";
+		this._leader = 0;
+		this._world_display.set_smooth(true);
+		this._update_followed();
+	}
+
+	/** The index of the car which has gone furthest, as the screen sees it (not changing at every overtaking) */
+	_update_leader() {
+		const entries = this._entries();
+		const progress = entries.map(({ car, race }) => race.progress(this._point_of(car)));
+		let best = 0;
+		progress.forEach((value, i) => { if (value > progress[best]) best = i; });
+		const now = performance.now() / 1000;
+		if (best === this._leader || progress[best] < progress[this._leader] + LEADER_MARGIN) {
+			this._challenger = { index: this._leader, since: now };
+		} else {
+			if (this._challenger.index !== best) this._challenger = { index: best, since: now };
+			if (now - this._challenger.since >= LEADER_DELAY) this._leader = best;
+		}
+	}
+
+	/** The car of the screen is chosen again (a leader, or the one asked for) */
+	_update_followed() {
+		if (this._follow === "leader") this._update_leader();
+		const index = this._follow === "leader" ? this._leader : this._follow;
+		const entry = this._entries()[index] ?? this._entries()[0];
+		this._followed = entry.car === this._car ? null : entry.car;
+		this._show_cars();
 	}
 
 	/** What the drivers know of the level (a field for each gate: this takes a moment, once) */
@@ -141,7 +227,7 @@ export class GameEngine {
 	/** The AI drives the car of the player, from where it is (Shift+A again to take it back) */
 	_toggle_pilot() {
 		if (this._pilot) this._pilot = null;
-		else if (this._race.active) this._pilot = new Driver(this._get_navigation(), this._race, SKILLS[this._skill]);
+		else if (this._race.active) this._pilot = this._new_driver(this._race, this._car);
 	}
 
 	/** Where the car is on the map, in pixels (y going down) */
@@ -166,7 +252,7 @@ export class GameEngine {
 			car.set_active(false);
 		}
 		this._rivals = [];
-		this._world_display.set_other_cars([]);
+		this._show_cars();
 		if (count === 0 || !new Race(this._level.checkpoints).active) return;
 		this._car.reset();
 		this._start_race();
@@ -175,6 +261,7 @@ export class GameEngine {
 			if (!this._rival_cars.has(name)) {
 				const car = new Car();
 				car.init(this._trace_sprite);
+				car.set_viewpoint(() => (this._followed ?? this._car).get_position());
 				// The tracks of the cars of the AI stay as long as the screen of the player shows them
 				car.set_viewpoint(() => this._car.get_position());
 				car.set_resources(this._rival_resources.get(file));
@@ -187,9 +274,9 @@ export class GameEngine {
 			car.clear_tracks();
 			this._physics_engine.add_car(car);
 			const race = new Race(this._level.checkpoints);
-			this._rivals.push({ name, car, race, driver: new Driver(this._get_navigation(), race, SKILLS[this._skill]), px: this._point_of(car), fall_pause: 0 });
+			this._rivals.push({ name, car, race, driver: this._new_driver(race, car), px: this._point_of(car), fall_pause: 0 });
 		}
-		this._world_display.set_other_cars(this._rivals.map(({ car }) => car));
+		this._show_cars();
 	}
 
 	/** Each car of the AI chooses its controls for the next step */
@@ -265,7 +352,15 @@ export class GameEngine {
 			this._draw();
 			return;
 		}
-		if (this._key_auto.get(ic)) {
+		if (this._key_spectator.get(ic)) this._toggle_spectator();
+		if (this._spectator) {
+			// The numbers choose a car, L the leader, C the next car
+			const entries = this._entries();
+			this._key_choose.forEach((key, i) => { if (key.get(ic) && i < entries.length) this._follow = i; });
+			if (this._key_leader.get(ic)) this._follow = "leader";
+			if (this._key_next.get(ic)) this._follow = ((this._follow === "leader" ? this._leader : this._follow) + 1) % entries.length;
+			this._update_followed();
+		} else if (this._key_auto.get(ic)) {
 			if (this._window.shift) this._toggle_pilot();
 			// A adds a car of the AI, one more each time, and after the last takes them all away
 			else this._set_rivals((this._rivals.length + 1) % (RIVALS.length + 1));
@@ -357,7 +452,11 @@ export class GameEngine {
 			const { lap, next, gates } = this._race;
 			gc.fillText("Lap " + (lap + 1) + " · next gate " + (next + 1) + "/" + gates.length, 10, 90);
 		}
-		if (this._pilot) gc.fillText("AUTO (" + this._skill + "): Shift+A to drive yourself", 10, 270);
+		if (this._spectator) {
+			const names = this._entries().map((entry) => entry.name);
+			const index = this._follow === "leader" ? this._leader : this._follow;
+			gc.fillText("SPECTATOR: " + names[index] + (this._follow === "leader" ? " (leader)" : "") + " · 1-4 · L · C · S", 10, 270);
+		} else if (this._pilot) gc.fillText("AUTO (" + this._skill + "): Shift+A to drive yourself", 10, 270);
 		if (this._rivals.length) {
 			// Where the player is among all the cars, by how far each has gone
 			const mine = this._race.progress(this._car_point());
