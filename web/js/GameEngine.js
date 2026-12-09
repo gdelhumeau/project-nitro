@@ -46,8 +46,8 @@ const STALL_PROGRESS = 0.04;
 /** How far above the middle of a car its label is, in pixels */
 /** A dog is heard up to this far from the car on the screen (m) */
 const DOG_HEARING = 70;
-/** The red arrow over the player's car stays this long after GO (s) */
-const ARROW_AFTER_GO = 2.5;
+/** The red arrow over the player's car stays this long after GO (s): none, it is only for the countdown */
+const ARROW_AFTER_GO = 0;
 const LABEL_HEIGHT = 40;
 
 /** A car which is put back blows up, is out for this long (s), then comes back, a little transparent for a while (s) */
