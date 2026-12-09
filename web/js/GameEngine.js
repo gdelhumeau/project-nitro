@@ -543,10 +543,13 @@ export class GameEngine {
 		this._draw();
 	}
 
-	/** The name of each car of the AI and its character, small and pale, on the car (the player's one too when the AI drives it) */
+	/** The place, the name and the character of each car of the AI, small and pale, on the car (the player's one too when the AI drives it) */
 	_draw_names(gc) {
 		const { scroll_x, scroll_y } = this._world_display;
 		const named = this._pilot ? this._entries() : this._rivals;
+		// The place of each car in the race, by how far it has gone
+		const progress = new Map(this._entries().map(({ car, race }) => [car, race.progress(this._point_of(car))]));
+		const place = (car) => 1 + [...progress.values()].filter((other) => other > progress.get(car)).length;
 		gc.save();
 		gc.font = "11px Verdana, sans-serif";
 		gc.textAlign = "center";
@@ -559,7 +562,7 @@ export class GameEngine {
 			const { x, y } = car.get_position();
 			// On the car, in its middle: the name and the character next to it
 			const [sx, sy] = [x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y];
-			const text = driver ? name + " · " + driver.personality.label : name;
+			const text = (this._race.active ? place(car) + " · " : "") + (driver ? name + " · " + driver.personality.label : name);
 			gc.strokeStyle = "rgba(0, 0, 0, 0.8)";
 			gc.strokeText(text, sx, sy);
 			gc.fillStyle = "#fff";
