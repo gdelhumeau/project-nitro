@@ -554,6 +554,29 @@ export class GameEngine {
 		this._draw();
 	}
 
+	/** The name of each car of the AI, small and pale, over the car (the player's one too when the AI drives it) */
+	_draw_names(gc) {
+		const { scroll_x, scroll_y } = this._world_display;
+		const named = this._pilot ? this._entries() : this._rivals;
+		gc.save();
+		gc.font = "12px Verdana, sans-serif";
+		gc.textAlign = "center";
+		gc.textBaseline = "middle";
+		gc.lineJoin = "round";
+		gc.lineWidth = 3;
+		gc.globalAlpha = 0.65;
+		for (const { name, car } of named) {
+			if (car.hidden) continue;
+			const { x, y } = car.get_position();
+			const [sx, sy] = [x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y - 32];
+			gc.strokeStyle = "rgba(0, 0, 0, 0.8)";
+			gc.strokeText(name, sx, sy);
+			gc.fillStyle = "#fff";
+			gc.fillText(name, sx, sy);
+		}
+		gc.restore();
+	}
+
 	/** Rings which spread and fade where the car fell */
 	_draw_splashes(gc) {
 		const { scroll_x, scroll_y } = this._world_display;
@@ -595,6 +618,7 @@ export class GameEngine {
 		this._world_display.draw(gc, this._window.width, this._window.height);
 		this._draw_splashes(gc);
 		this._effects.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
+		this._draw_names(gc);
 		if (this._show_physics) {
 			this._physics_engine.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		}
