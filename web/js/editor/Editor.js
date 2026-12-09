@@ -1,0 +1,445 @@
+// **********************************************************************
+//                            Project Nitro
+//                        ---------------------
+//
+//  File        : Editor.js
+//  Description : The level editor, on the page of the game : the canvas shows
+//                the map with a zoom, a palette holds the tiles, the mouse
+//                paints. The logic is in EditorModel.
+//  Author      : Guillaume Delhumeau <guillaume.delhumeau@gmail.com>
+//  License     : GNU General Public License 3
+//
+// **********************************************************************
+
+import { EditorModel, cells_on_line } from "./EditorModel.js";
+import { level_text } from "../../tools/json_format.mjs";
+import { tile_boxes } from "../PhysicsEngine.js";
+
+/** Where the car starts, in pixels of the map (see Car.js) */
+const START = [300, 300];
+const GRID_MIN_ZOOM = 0.4;
+const PALETTE_TILE = 40;
+const NO_TAG = "(no tag)";
+/** What the tools hide of the canvas: the bar on top, the palette on the left (see style.css) */
+const COVERED = { left: 214, top: 42 };
+
+const element = (tag, properties = {}, ...children) => {
+	const result = Object.assign(document.createElement(tag), properties);
+	result.append(...children);
+	return result;
+};
+
+export class Editor {
+
+	/**
+	* level, name : the level and the name of its file; window : the Window of
+	* the game; on_play : called when the user wants to try the level
+	*/
+	constructor({ level, name, window, on_play }) {
+		this._name = name;
+		this._window = window;
+		this._on_play = on_play;
+		this.model = new EditorModel(level);
+		this._active = false;
+		this._hover = null;
+		this._drag = null;
+		this._space = false;
+		this._show_boxes = false;
+		this._show_grid = true;
+		this._message = "";
+		this._build_page();
+		this._connect();
+		window.get_canvas().addEventListener("contextmenu", (e) => e.preventDefault());
+	}
+
+	get active() { return this._active; }
+
+	show() {
+		this._active = true;
+		document.body.classList.add("editing");
+		const { width, height } = this._window;
+		if (!this._started) {
+			this.model.fit(width, height, COVERED);
+			this._started = true;
+		}
+		this._refresh();
+	}
+
+	hide() {
+		this._active = false;
+		document.body.classList.remove("editing");
+	}
+
+	/************************** Page **************************/
+
+	_build_page() {
+		const model = this.model;
+		const button = (label, title, action) => element("button", { textContent: label, title, onclick: action, type: "button" });
+		this._undo_button = button("↶ Undo", "Ctrl+Z", () => this._undo());
+		this._redo_button = button("↷ Redo", "Ctrl+Shift+Z", () => this._redo());
+		this._save_button = button("💾 Save", "Ctrl+S", () => this.save());
+		this._status = element("span", { className: "status" });
+		const bar = element("div", { id: "editor-bar" },
+			button("▶ Play", "E: try the level", () => this._on_play()),
+			this._undo_button, this._redo_button,
+			button("Fit", "0: show the whole map", () => this._fit()),
+			button("↻ Rotate", "R", () => this._rotate()),
+			button("Boxes", "B: show the collision boxes", () => { this._show_boxes = !this._show_boxes; }),
+			this._save_button, this._status);
+
+		this._tag_filter = element("select", { title: "Show only the tiles with this tag", onchange: () => this._fill_palette() });
+		this._tiles = element("div", { className: "tiles" });
+		this._palette = element("div", { id: "editor-palette" }, this._tag_filter, this._tiles);
+		this._root = element("div", { id: "editor" }, bar, this._palette);
+		document.body.append(this._root);
+
+		const tags = new Set();
+		for (const tile of model.level.tiles) for (const tag of tile.tags ?? []) tags.add(tag);
+		this._tag_filter.append(element("option", { value: "", textContent: "All the tiles" }),
+			...[...tags].sort().map((tag) => element("option", { value: tag, textContent: tag })),
+			element("option", { value: NO_TAG, textContent: NO_TAG }));
+		this._fill_palette();
+	}
+
+	/** The pictures of the palette are the pictures of the tiles, rotated as in the hand */
+	_fill_palette() {
+		const filter = this._tag_filter.value;
+		this._tiles.replaceChildren();
+		const entries = [{ index: null, tile: null }, ...this.model.level.tiles.map((tile, index) => ({ index, tile }))];
+		for (const { index, tile } of entries) {
+			const tags = tile?.tags ?? [];
+			if (tile && filter && !(filter === NO_TAG ? tags.length === 0 : tags.includes(filter))) continue;
+			const canvas = element("canvas", { width: PALETTE_TILE, height: PALETTE_TILE });
+			const gc = canvas.getContext("2d");
+			if (tile) {
+				gc.imageSmoothingEnabled = false;
+				gc.drawImage(tile.sprite.image, 0, 0, PALETTE_TILE, PALETTE_TILE);
+			} else {
+				gc.strokeStyle = "#e55";
+				gc.lineWidth = 3;
+				gc.beginPath();
+				gc.moveTo(6, 6);
+				gc.lineTo(PALETTE_TILE - 6, PALETTE_TILE - 6);
+				gc.moveTo(PALETTE_TILE - 6, 6);
+				gc.lineTo(6, PALETTE_TILE - 6);
+				gc.stroke();
+			}
+			const choice = element("button", {
+				type: "button", className: "tile",
+				title: tile ? "Tile " + index + (tags.length ? ": " + tags.join(", ") : "") : "Eraser",
+				onclick: () => { this.model.tile = index; this._refresh(); }
+			}, canvas);
+			choice.dataset.index = index ?? "";
+			this._tiles.append(choice);
+		}
+		this._refresh();
+	}
+
+	/** The buttons and the text which follow the state of the model */
+	_refresh() {
+		const { model } = this;
+		this._undo_button.disabled = !model.can_undo();
+		this._redo_button.disabled = !model.can_redo();
+		for (const choice of this._tiles.children) {
+			const selected = choice.dataset.index === String(model.tile ?? "");
+			choice.classList.toggle("selected", selected);
+			// The tile in the hand is shown turned, as it will be put
+			choice.firstChild.style.transform = selected && model.tile !== null ? "rotate(" + model.rotation + "deg)" : "";
+		}
+		const [col, row] = this._hover ?? [];
+		const cell = this._hover ? model.level.get_cell(col, row) : null;
+		this._status.textContent = [
+			this._hover ? col + "," + row + (cell ? " (tile " + cell[0] + ", " + cell[1] + "°)" : " (empty)") : "",
+			Math.round(model.zoom * 100) + "%",
+			model.modified ? "● not saved" : "",
+			this._message
+		].filter(Boolean).join(" · ");
+		this._save_button.classList.toggle("modified", model.modified);
+	}
+
+	/************************** Actions **************************/
+
+	_undo() {
+		this.model.undo();
+		this._refresh();
+	}
+
+	_redo() {
+		this.model.redo();
+		this._refresh();
+	}
+
+	_rotate(degrees = 90) {
+		this.model.rotate(degrees);
+		this._refresh();
+	}
+
+	_fit() {
+		this.model.fit(this._window.width, this._window.height, COVERED);
+		this._refresh();
+	}
+
+	_zoom(factor, point = [this._window.width / 2, this._window.height / 2]) {
+		this.model.zoom_at(...point, factor);
+		this._refresh();
+	}
+
+	/** On the server of the game the level is written in the repository; elsewhere it is downloaded */
+	async save() {
+		const level = this.model.level.to_json();
+		this._set_message("Saving…");
+		try {
+			const response = await fetch("/save/levels/" + this._name + ".json", {
+				method: "PUT", body: JSON.stringify(level),
+				headers: { "Content-Type": "application/json", "X-Nitro-Save": "1" }
+			});
+			if (response.ok) {
+				this.model.mark_saved();
+				this._set_message("Saved in resources/levels/" + this._name + ".json", 4000);
+				return;
+			}
+			// The server of the game refused the level: say why, don't download a level it refuses
+			if ([400, 403, 413].includes(response.status)) {
+				this._set_message("Refused: " + ((await response.json().catch(() => ({}))).error ?? response.status), 8000);
+				return;
+			}
+		} catch { /* no server to save: downloaded below */ }
+		const link = element("a", {
+			href: URL.createObjectURL(new Blob([level_text(level)], { type: "application/json" })),
+			download: this._name + ".json"
+		});
+		link.click();
+		URL.revokeObjectURL(link.href);
+		this.model.mark_saved();
+		this._set_message("Downloaded " + this._name + ".json: put it in resources/levels/", 8000);
+	}
+
+	_set_message(message, duration = 0) {
+		this._message = message;
+		clearTimeout(this._message_timer);
+		if (duration) this._message_timer = setTimeout(() => { this._message = ""; this._refresh(); }, duration);
+		this._refresh();
+	}
+
+	/************************** Mouse and keyboard **************************/
+
+	_connect() {
+		const canvas = this._window.get_canvas();
+		const point = (e) => this._window.view_point(e.clientX, e.clientY);
+
+		canvas.addEventListener("pointerdown", (e) => {
+			if (!this._active) return;
+			canvas.setPointerCapture(e.pointerId);
+			const [x, y] = point(e);
+			const cell = this.model.cell_at(x, y);
+			if (e.button === 1 || e.button === 2 || this._space) {
+				this._drag = { kind: "pan", x, y };
+			} else if (e.button === 0 && e.altKey) {
+				if (cell) this.model.pick(...cell);
+				this._refresh();
+			} else if (e.button === 0) {
+				this._drag = { kind: "paint", erase: e.shiftKey, last: cell };
+				this.model.begin_stroke();
+				if (cell) this.model.paint(...cell, e.shiftKey);
+			}
+		});
+
+		canvas.addEventListener("pointermove", (e) => {
+			if (!this._active) return;
+			const [x, y] = point(e);
+			const cell = this.model.cell_at(x, y);
+			if (this._drag?.kind === "pan") {
+				this.model.pan(x - this._drag.x, y - this._drag.y);
+				Object.assign(this._drag, { x, y });
+			} else if (this._drag?.kind === "paint" && cell) {
+				// A fast mouse jumps over cells: join the last one to this one
+				const [last_col, last_row] = this._drag.last ?? cell;
+				for (const [col, row] of cells_on_line(last_col, last_row, ...cell)) {
+					if (col >= 0 && col < this.model.level.nb_cols && row >= 0 && row < this.model.level.nb_rows) {
+						this.model.paint(col, row, this._drag.erase);
+					}
+				}
+				this._drag.last = cell;
+			}
+			if (cell?.join() !== this._hover?.join()) {
+				this._hover = cell;
+				this._refresh();
+			}
+		});
+
+		const release = () => {
+			if (this._drag?.kind === "paint") this.model.end_stroke();
+			this._drag = null;
+			this._refresh();
+		};
+		canvas.addEventListener("pointerup", release);
+		canvas.addEventListener("pointercancel", release);
+		canvas.addEventListener("pointerleave", () => {
+			this._hover = null;
+			this._refresh();
+		});
+
+		canvas.addEventListener("wheel", (e) => {
+			if (!this._active) return;
+			e.preventDefault();
+			// A pinch on a trackpad arrives as a wheel with Ctrl, with small steps
+			this._zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), point(e));
+		}, { passive: false });
+
+		window.addEventListener("keydown", (e) => {
+			if (!this._active || (e.target instanceof Element && e.target.closest("input, textarea"))) return;
+			const command = e.metaKey || e.ctrlKey;
+			const key = e.key.toLowerCase();
+			if (command && key === "z") this._act(e, e.shiftKey ? () => this._redo() : () => this._undo());
+			else if (command && key === "y") this._act(e, () => this._redo());
+			else if (command && key === "s") this._act(e, () => this.save());
+			else if (command || e.altKey) return;
+			else if (key === "r") this._act(e, () => this._rotate(e.shiftKey ? -90 : 90));
+			else if (key === "b") this._act(e, () => { this._show_boxes = !this._show_boxes; });
+			else if (key === "g") this._act(e, () => { this._show_grid = !this._show_grid; });
+			else if (key === "0") this._act(e, () => this._fit());
+			else if (key === "+" || key === "=") this._act(e, () => this._zoom(1.25));
+			else if (key === "-") this._act(e, () => this._zoom(0.8));
+			else if (key === " ") this._act(e, () => { this._space = true; });
+			else if (key.startsWith("arrow")) {
+				const step = e.shiftKey ? 200 : 60;
+				const [dx, dy] = { arrowleft: [step, 0], arrowright: [-step, 0], arrowup: [0, step], arrowdown: [0, -step] }[key];
+				this._act(e, () => this.model.pan(dx, dy));
+			}
+		});
+		window.addEventListener("keyup", (e) => {
+			if (e.key === " ") this._space = false;
+		});
+		window.addEventListener("beforeunload", (e) => {
+			if (this.model.modified) e.preventDefault();
+		});
+	}
+
+	_act(event, action) {
+		event.preventDefault();
+		action();
+	}
+
+	/************************** Drawing **************************/
+
+	draw(gc, width, height) {
+		const { level, zoom, scroll_x, scroll_y } = this.model;
+		const { tiles_width: tw, tiles_height: th } = level;
+		gc.imageSmoothingEnabled = false;
+		// What is not in the map stays black; an empty cell is a dark grey
+		const screen = (col, row) => [
+			Math.round((col * tw - scroll_x) * zoom), Math.round((row * th - scroll_y) * zoom),
+			Math.round(((col + 1) * tw - scroll_x) * zoom), Math.round(((row + 1) * th - scroll_y) * zoom)
+		];
+		const [left, top] = screen(0, 0);
+		const [, , right, bottom] = screen(level.nb_cols - 1, level.nb_rows - 1);
+		gc.fillStyle = "#262626";
+		gc.fillRect(left, top, right - left, bottom - top);
+
+		const first_col = Math.max(0, Math.floor(scroll_x / tw));
+		const first_row = Math.max(0, Math.floor(scroll_y / th));
+		const end_col = Math.min(level.nb_cols, Math.ceil((scroll_x + width / zoom) / tw));
+		const end_row = Math.min(level.nb_rows, Math.ceil((scroll_y + height / zoom) / th));
+		for (let col = first_col; col < end_col; ++col) {
+			for (let row = first_row; row < end_row; ++row) {
+				const [x0, y0, x1, y1] = screen(col, row);
+				for (const { tile, rotation } of level.get_map_tile(col, row)) this._draw_tile(gc, tile, rotation, x0, y0, x1 - x0, y1 - y0);
+			}
+		}
+
+		if (this._show_grid && zoom >= GRID_MIN_ZOOM) this._draw_grid(gc, first_col, first_row, end_col, end_row, screen);
+		if (this._show_boxes) this._draw_boxes(gc, first_col, first_row, end_col, end_row);
+		this._draw_start(gc);
+		this._draw_hover(gc, screen);
+	}
+
+	_draw_tile(gc, tile, rotation, x, y, width, height) {
+		if (!rotation) {
+			gc.drawImage(tile.sprite.image, x, y, width, height);
+			return;
+		}
+		gc.save();
+		gc.translate(x + width / 2, y + height / 2);
+		gc.rotate(rotation * Math.PI / 180);
+		gc.drawImage(tile.sprite.image, -width / 2, -height / 2, width, height);
+		gc.restore();
+	}
+
+	_draw_grid(gc, first_col, first_row, end_col, end_row, screen) {
+		gc.strokeStyle = "rgba(255, 255, 255, 0.18)";
+		gc.lineWidth = 1;
+		gc.beginPath();
+		const [left, top] = screen(first_col, first_row);
+		const right = screen(end_col, 0)[0];
+		const bottom = screen(0, end_row)[1];
+		for (let col = first_col; col <= end_col; ++col) {
+			const x = screen(col, 0)[0] + 0.5;
+			gc.moveTo(x, top);
+			gc.lineTo(x, bottom);
+		}
+		for (let row = first_row; row <= end_row; ++row) {
+			const y = screen(0, row)[1] + 0.5;
+			gc.moveTo(left, y);
+			gc.lineTo(right, y);
+		}
+		gc.stroke();
+	}
+
+	_draw_boxes(gc, first_col, first_row, end_col, end_row) {
+		const { level, zoom, scroll_x, scroll_y } = this.model;
+		gc.strokeStyle = "#4af";
+		gc.lineWidth = 2;
+		for (let col = first_col; col < end_col; ++col) {
+			for (let row = first_row; row < end_row; ++row) {
+				for (const { tile, rotation } of level.get_map_tile(col, row)) {
+					for (const box of tile_boxes(tile, rotation, col, row, level.tiles_width, level.tiles_height)) {
+						// The physics world is in metres, with y going up
+						gc.save();
+						gc.translate((box.x * 10 - scroll_x) * zoom, (-box.y * 10 - scroll_y) * zoom);
+						gc.rotate(-box.angle);
+						gc.strokeRect(-box.half_width * 10 * zoom, -box.half_height * 10 * zoom, box.half_width * 20 * zoom, box.half_height * 20 * zoom);
+						gc.restore();
+					}
+				}
+			}
+		}
+	}
+
+	/** An arrow where the car starts, pointing where it looks */
+	_draw_start(gc) {
+		const { zoom, scroll_x, scroll_y } = this.model;
+		const x = (START[0] - scroll_x) * zoom;
+		const y = (START[1] - scroll_y) * zoom;
+		const size = 25 * zoom;
+		gc.save();
+		gc.translate(x, y);
+		gc.fillStyle = "rgba(255, 220, 0, 0.9)";
+		gc.strokeStyle = "black";
+		gc.lineWidth = 2;
+		gc.beginPath();
+		gc.moveTo(size, 0);
+		gc.lineTo(-size * 0.6, -size * 0.7);
+		gc.lineTo(-size * 0.3, 0);
+		gc.lineTo(-size * 0.6, size * 0.7);
+		gc.closePath();
+		gc.fill();
+		gc.stroke();
+		gc.restore();
+	}
+
+	/** The cell under the mouse, with the tile in the hand as it will be put */
+	_draw_hover(gc, screen) {
+		if (!this._hover || this._drag?.kind === "pan") return;
+		const [col, row] = this._hover;
+		const [x0, y0, x1, y1] = screen(col, row);
+		const { tile } = this.model;
+		if (tile !== null && !this._drag?.erase) {
+			gc.globalAlpha = 0.6;
+			this._draw_tile(gc, this.model.level.tiles[tile], this.model.rotation, x0, y0, x1 - x0, y1 - y0);
+			gc.globalAlpha = 1;
+		}
+		gc.strokeStyle = this._drag?.erase || tile === null ? "#f55" : "#fc0";
+		gc.lineWidth = 2;
+		gc.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
+	}
+}

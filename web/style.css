@@ -136,3 +136,99 @@ html, body {
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
     pointer-events: none;
 }
+
+/* Level editor : a bar on top, the tiles on the left */
+#editor {
+    display: none;
+    font-size: 13px;
+    color: white;
+}
+
+.editing #editor {
+    display: block;
+}
+
+.editing #touch, .editing #help {
+    display: none !important;
+}
+
+#editor-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background: rgba(20, 20, 20, 0.88);
+}
+
+#editor button, #editor select {
+    font: inherit;
+    padding: 4px 8px;
+    color: white;
+    background: #3a3a3a;
+    border: 1px solid #666;
+    border-radius: 4px;
+}
+
+#editor button:hover:not(:disabled) {
+    background: #505050;
+}
+
+#editor button:disabled {
+    opacity: 0.4;
+}
+
+#editor button.modified {
+    border-color: #fc0;
+    color: #fc0;
+}
+
+#editor .status {
+    margin-left: 8px;
+    opacity: 0.85;
+}
+
+#editor-palette {
+    position: fixed;
+    left: 0;
+    top: 42px;
+    bottom: 0;
+    width: 214px;
+    box-sizing: border-box;
+    padding: 6px;
+    overflow-y: auto;
+    background: rgba(20, 20, 20, 0.88);
+}
+
+#editor-palette select {
+    width: 100%;
+    margin-bottom: 6px;
+}
+
+#editor-palette .tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+
+#editor .tile {
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#editor .tile canvas {
+    display: block;
+}
+
+#editor .tile.selected {
+    border-color: #fc0;
+    outline: 2px solid #fc0;
+}

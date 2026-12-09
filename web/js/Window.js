@@ -49,8 +49,9 @@ export class Window {
 		this._gc = canvas.getContext("2d");
 		const keyboard = this._ic.get_keyboard();
 		window.addEventListener("keydown", (e) => {
-			// Leave the shortcuts of the browser alone
+			// Leave the shortcuts of the browser alone, and the fields of the page
 			if (e.metaKey || e.ctrlKey) return;
+			if (e.target instanceof Element && e.target.closest("input, select, textarea")) return;
 			if (GAME_KEYS.includes(e.code)) e.preventDefault();
 			if (!e.repeat) keyboard.press(key_of(e));
 		});
@@ -123,6 +124,14 @@ export class Window {
 	toggle_fullscreen() {
 		if (document.fullscreenElement) document.exitFullscreen();
 		else this._canvas.requestFullscreen?.().catch(() => {});
+	}
+
+	get_canvas() { return this._canvas; }
+
+	/** A point of the page, as a point of the view (they differ on a phone, where the view is reduced) */
+	view_point(client_x, client_y) {
+		const rect = this._canvas.getBoundingClientRect();
+		return [(client_x - rect.left) / this._scale, (client_y - rect.top) / this._scale];
 	}
 
 	end_frame() { this._ic.get_keyboard().end_frame(); }

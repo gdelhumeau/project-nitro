@@ -88,6 +88,7 @@ export class Level {
 		this.tiles_height = tileset.tile_height;
 		this.nb_cols = data.cols;
 		this.nb_rows = data.rows;
+		this.tileset_name = data.tileset;
 		this.tiles = tileset.tiles.map((tile, index) => {
 			for (const line of tile.collision_lines ?? []) this.warnings.push("Tile " + index + ": collision-line is not supported");
 			return {
@@ -107,6 +108,26 @@ export class Level {
 			if (!this.tiles[tile_index]) throw new Error("Invalid map tile at " + col + "," + row_index);
 			this.get_map_tile(col, row_index).push({ tile: this.tiles[tile_index], rotation });
 		}));
+	}
+
+	/** What is in a cell : [tile number, rotation], or null when it is empty */
+	get_cell(col, row) {
+		const [top] = this.get_map_tile(col, row);
+		return top ? [this.tiles.indexOf(top.tile), top.rotation] : null;
+	}
+
+	/** Put a tile in a cell, replacing what was there; null empties the cell */
+	set_cell(col, row, cell) {
+		if (!(col >= 0 && col < this.nb_cols && row >= 0 && row < this.nb_rows)) throw new Error("No cell at " + col + "," + row);
+		if (cell !== null && !this.tiles[cell[0]]) throw new Error("No tile " + cell[0]);
+		this._map[col + this.nb_cols * row] = cell === null ? [] : [{ tile: this.tiles[cell[0]], rotation: cell[1] }];
+	}
+
+	/** The content of a level.json, with the map as it is now */
+	to_json() {
+		const cells = Array.from({ length: this.nb_rows }, (_, row) =>
+			Array.from({ length: this.nb_cols }, (_, col) => this.get_cell(col, row)));
+		return { version: 1, tileset: this.tileset_name, cols: this.nb_cols, rows: this.nb_rows, cells };
 	}
 
 	/** Load a level (levels/<name>.json) with its tile set (tilesets/<name>/tileset.json) and the pictures */

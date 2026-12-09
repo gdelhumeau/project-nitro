@@ -151,7 +151,7 @@ async function serve_file(root, request, response, pathname) {
 	if ((await stat(file)).isDirectory()) file = join(file, "index.html");
 	if (!existsSync(file)) throw new Refused("Not found", 404);
 	const content = await readFile(file);
-	response.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Content-Length": content.length, "Cache-Control": "no-cache" });
+	response.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Content-Length": content.length, "Cache-Control": "no-store" });
 	response.end(request.method === "HEAD" ? undefined : content);
 }
 

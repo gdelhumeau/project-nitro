@@ -119,6 +119,37 @@ The migration turns the rotation 260, which the Java editor wrote when it meant
 270, into 270. The `.lvl` files are still in `resources/levels/`, and the tests
 compare the new files with them.
 
+## The level editor
+
+Press **E** to leave the game and edit the level on the same page; **E** or *Play*
+goes back to the game, which then builds
+the boxes of the edited level and puts the car back at its start. The level is
+tried as it is on the screen, saved or not.
+
+| Do                                  | With                                              |
+|-------------------------------------|---------------------------------------------------|
+| Pick a tile, or the eraser (✕)      | the palette on the left; the list above it shows the tiles with one tag |
+| Paint, along a line                 | left click and drag                               |
+| Erase                               | Shift + click, or the eraser in the hand          |
+| Take the tile of a cell (pipette)   | Alt + click                                       |
+| Turn the tile in the hand           | R (Shift+R the other way)                         |
+| Zoom                                | the wheel (a pinch on a trackpad), + and −        |
+| Move the map                        | right or middle button and drag, Space and drag, arrows |
+| Show the whole map                  | 0, or *Fit*                                       |
+| Undo, redo                          | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y           |
+| Show the collision boxes, the grid  | B, G                                              |
+| Save                                | Ctrl/Cmd+S, or *Save*                             |
+
+The yellow arrow is where the car starts. A drag is one step of the history.
+*Save* sends the level to the local server below, which writes
+`resources/levels/<name>.json`; with another server (GitHub Pages for instance)
+the level is downloaded instead, to be put there by hand. The page asks before
+it is closed with unsaved changes. The tags of the tiles can be read, not yet
+edited; the mouse is the only way to edit for now, not the touch screen.
+
+The logic (view, painting, history) is in `js/editor/EditorModel.js` and has its
+tests; `js/editor/Editor.js` is the page around it.
+
 ## The local server
 
 `./start_server.sh` runs `server.mjs` (Node, nothing to install). It serves the

@@ -17,6 +17,7 @@ import { PhysicsEngine, TIME_STEP } from "./PhysicsEngine.js";
 import { CarResources } from "./CarResources.js";
 import { Car } from "./Car.js";
 import { Level } from "./Level.js";
+import { Editor } from "./editor/Editor.js";
 
 const RESOURCES = "../resources/";
 
@@ -33,6 +34,8 @@ export class GameEngine {
 		// F7 as in the C++ game, and letters, handier on a Mac
 		this._key_physics = new KeyboardKey([CL_KEY_F7, CL_KEY_P]);
 		this._key_fullscreen = new KeyboardKey([CL_KEY_F11, CL_KEY_F]);
+		this._key_editor = new KeyboardKey(["KeyE"]);
+		this._editor = null;
 		this._pending_time = 0;
 		this._framerate = 0;
 		this._frames = 0;
@@ -55,6 +58,23 @@ export class GameEngine {
 
 		this._world_display.set_level(level);
 		this._world_display.set_main_car(this._car);
+
+		this._level = level;
+		this._editor = new Editor({ level, name: level_name, window: this._window, on_play: () => this.play() });
+	}
+
+	/** Try the level which is being edited : its boxes are built again and the car starts again */
+	play() {
+		if (!this._editor.active) return;
+		this._editor.hide();
+		this._physics_engine.init_level(this._level);
+		this._car.reset();
+		this._pending_time = 0;
+	}
+
+	edit() {
+		if (this._editor.active) return;
+		this._editor.show();
 	}
 
 	run() {
@@ -74,6 +94,16 @@ export class GameEngine {
 		this._count_frame(now);
 
 		const ic = this._window.get_ic();
+		if (this._key_editor.get(ic)) {
+			if (this._editor.active) this.play();
+			else this.edit();
+		}
+		if (this._editor.active) {
+			this._window.end_frame();
+			this._pending_time = 0;
+			this._draw();
+			return;
+		}
 		this._car.events(ic);
 		if (this._key_physics.get(ic)) this._show_physics = !this._show_physics;
 		if (this._key_fullscreen.get(ic)) this._window.toggle_fullscreen();
@@ -101,6 +131,11 @@ export class GameEngine {
 	_draw() {
 		this._window.prepare();
 		const gc = this._window.get_gc();
+		if (this._editor.active) {
+			this._editor.draw(gc, this._window.width, this._window.height);
+			this._window.display();
+			return;
+		}
 		this._world_display.draw(gc, this._window.width, this._window.height);
 		if (this._show_physics) {
 			this._physics_engine.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);

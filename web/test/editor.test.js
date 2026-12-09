@@ -1,0 +1,196 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Level } from "../js/Level.js";
+import { EditorModel, MAX_ZOOM, MIN_ZOOM, cells_on_line } from "../js/editor/EditorModel.js";
+
+const TILESET = { version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, { image: "b.png" }, { image: "c.png" }] };
+
+/** A map of 4 x 3 cells with the tile 0 everywhere, except an empty cell at 3,2 */
+function model() {
+	const level = new Level();
+	const cells = Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => [0, 0]));
+	cells[2][3] = null;
+	level.load_json({ version: 1, tileset: "default", cols: 4, rows: 3, cells }, TILESET);
+	return new EditorModel(level);
+}
+
+const stroke = (m, ...cells) => {
+	m.begin_stroke();
+	for (const [col, row] of cells) m.paint(col, row);
+	return m.end_stroke();
+};
+
+test("a level gives back what it was given, once its cells have been changed", () => {
+	const { level } = model();
+	assert.deepEqual(level.to_json().cells[2], [[0, 0], [0, 0], [0, 0], null]);
+	level.set_cell(3, 2, [2, 270]);
+	level.set_cell(0, 0, null);
+	assert.deepEqual(level.to_json(), {
+		version: 1, tileset: "default", cols: 4, rows: 3,
+		cells: [[null, [0, 0], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [2, 270]]]
+	});
+	assert.throws(() => level.set_cell(4, 0, null), /No cell/);
+	assert.throws(() => level.set_cell(0, 0, [9, 0]), /No tile/);
+});
+
+test("the cell under the cursor follows the zoom and the scrolling", () => {
+	const m = model();
+	assert.deepEqual(m.cell_at(0, 0), [0, 0]);
+	assert.deepEqual(m.cell_at(120, 60), [2, 1]);
+	assert.equal(m.cell_at(-1, 10), null);
+	assert.equal(m.cell_at(200, 10), null, "4 cells of 50 pixels end at 200");
+	m.zoom = 2;
+	m.scroll_x = 100;
+	assert.deepEqual(m.cell_at(0, 0), [2, 0]);
+	assert.deepEqual(m.cell_at(99, 100), [2, 1]);
+	assert.deepEqual(m.cell_at(100, 50), [3, 0]);
+});
+
+test("zooming keeps the point under the cursor where it is, within limits", () => {
+	const m = model();
+	m.scroll_x = 30;
+	const before = m.map_point(70, 40);
+	m.zoom_at(70, 40, 1.5);
+	assert.equal(m.zoom, 1.5);
+	assert.deepEqual(m.map_point(70, 40).map((n) => Math.round(n * 1e6) / 1e6), before);
+	m.zoom_at(0, 0, 1000);
+	assert.equal(m.zoom, MAX_ZOOM);
+	m.zoom_at(0, 0, 1e-6);
+	assert.equal(m.zoom, MIN_ZOOM);
+});
+
+test("panning moves the map by pixels of the screen, whatever the zoom", () => {
+	const m = model();
+	m.zoom = 2;
+	m.pan(40, -20);
+	assert.deepEqual([m.scroll_x, m.scroll_y], [-20, 10]);
+	assert.deepEqual(m.cell_at(40, 0), [0, 0], "what was at the screen corner has moved 40 pixels to the right");
+});
+
+test("fit shows the whole map, in the middle", () => {
+	const m = model();
+	m.fit(800, 600);
+	assert.equal(m.zoom, 4, "a map of 200 x 150 pixels is shown as big as can be");
+	const bigger = new EditorModel(Object.assign(new Level(), m.level, { nb_cols: 40, nb_rows: 40 }));
+	bigger.fit(1000, 500);
+	assert.equal(bigger.zoom, 0.25);
+	assert.deepEqual(bigger.map_point(500, 250), [1000, 1000], "the middle of the screen is the middle of the map");
+});
+
+test("fit keeps the map out of the bands covered by the tools", () => {
+	const m = model();
+	m.level.nb_cols = 40;
+	m.level.nb_rows = 40;
+	m.fit(1000, 600, { left: 200, top: 100 });
+	assert.equal(m.zoom, 0.25, "the free area is 800 x 500 pixels, the map 2000 x 2000");
+	assert.deepEqual(m.map_point(600, 350), [1000, 1000], "the middle of the free area is the middle of the map");
+	assert.equal(m.map_point(200, 100)[1], 0, "the map, which is the limit here, starts at the top of the free area");
+	assert.ok(m.map_point(200, 100)[0] < 0, "and it is centred in the width, where it has room");
+});
+
+test("painting puts the tile in the hand, with its rotation, and erasing empties the cell", () => {
+	const m = model();
+	m.tile = 2;
+	m.rotate();
+	assert.equal(stroke(m, [1, 1], [3, 2]), 2);
+	assert.deepEqual(m.level.get_cell(1, 1), [2, 90]);
+	assert.deepEqual(m.level.get_cell(3, 2), [2, 90]);
+	m.begin_stroke();
+	m.paint(1, 1, true);
+	m.end_stroke();
+	assert.equal(m.level.get_cell(1, 1), null);
+	m.tile = null;
+	stroke(m, [0, 0]);
+	assert.equal(m.level.get_cell(0, 0), null, "no tile in the hand erases");
+});
+
+test("one undo takes back a whole stroke, and redo does it again", () => {
+	const m = model();
+	m.tile = 1;
+	stroke(m, [0, 0], [1, 0], [2, 0]);
+	stroke(m, [0, 0]);
+	assert.equal(stroke(m, [0, 0]), 0, "the same tile again changes nothing");
+	assert.equal(m.can_undo(), true);
+	m.undo();
+	m.undo();
+	assert.deepEqual([0, 1, 2].map((col) => m.level.get_cell(col, 0)), [[0, 0], [0, 0], [0, 0]]);
+	assert.equal(m.can_undo(), false);
+	m.redo();
+	assert.deepEqual([0, 1, 2].map((col) => m.level.get_cell(col, 0)), [[1, 0], [1, 0], [1, 0]]);
+	m.redo();
+	assert.equal(m.can_redo(), false);
+});
+
+test("a cell painted twice in a stroke goes back to what it was before the stroke", () => {
+	const m = model();
+	m.tile = 1;
+	m.begin_stroke();
+	m.paint(0, 0);
+	m.tile = 2;
+	m.paint(0, 0);
+	m.end_stroke();
+	assert.deepEqual(m.level.get_cell(0, 0), [2, 0]);
+	m.undo();
+	assert.deepEqual(m.level.get_cell(0, 0), [0, 0]);
+});
+
+test("a new change forgets what could be redone", () => {
+	const m = model();
+	m.tile = 1;
+	stroke(m, [0, 0]);
+	m.undo();
+	assert.equal(m.can_redo(), true);
+	stroke(m, [1, 1]);
+	assert.equal(m.can_redo(), false);
+});
+
+test("the level is modified from the first change until it is saved, or the changes are undone", () => {
+	const m = model();
+	assert.equal(m.modified, false);
+	m.tile = 1;
+	stroke(m, [0, 0]);
+	assert.equal(m.modified, true);
+	m.undo();
+	assert.equal(m.modified, false);
+	m.redo();
+	m.mark_saved();
+	assert.equal(m.modified, false);
+	m.undo();
+	assert.equal(m.modified, true, "the saved level is not the one on the screen any more");
+});
+
+test("the pipette takes the tile and the rotation of a cell, or the eraser of an empty one", () => {
+	const m = model();
+	m.level.set_cell(2, 1, [2, 180]);
+	m.pick(2, 1);
+	assert.deepEqual([m.tile, m.rotation], [2, 180]);
+	m.pick(3, 2);
+	assert.deepEqual([m.tile, m.rotation], [null, 0]);
+});
+
+test("a rotation goes round by quarter turns", () => {
+	const m = model();
+	m.rotate();
+	m.rotate();
+	m.rotate();
+	assert.equal(m.rotation, 270);
+	m.rotate();
+	assert.equal(m.rotation, 0);
+	m.rotate(-90);
+	assert.equal(m.rotation, 270);
+});
+
+test("a stroke must have begun to paint", () => {
+	assert.throws(() => model().paint(0, 0), /No stroke/);
+});
+
+test("the cells of a line are all there, even from far away", () => {
+	assert.deepEqual(cells_on_line(2, 3, 2, 3), [[2, 3]]);
+	assert.deepEqual(cells_on_line(0, 0, 3, 0), [[0, 0], [1, 0], [2, 0], [3, 0]]);
+	assert.deepEqual(cells_on_line(3, 1, 0, 1), [[3, 1], [2, 1], [1, 1], [0, 1]]);
+	const diagonal = cells_on_line(0, 0, 4, 2);
+	assert.equal(diagonal.length, 5);
+	assert.deepEqual(diagonal[0], [0, 0]);
+	assert.deepEqual(diagonal.at(-1), [4, 2]);
+	for (let i = 1; i < diagonal.length; ++i) assert.ok(Math.abs(diagonal[i][0] - diagonal[i - 1][0]) <= 1);
+});
