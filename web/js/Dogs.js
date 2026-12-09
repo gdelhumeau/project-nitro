@@ -17,7 +17,9 @@ export const DOG_SPEED = 5;
 export const DOG_WAIT = 1.5;
 export const DOG_DAZE = 1.2;
 /** The size of a dog for a car: the radius of the circle (m) */
-export const DOG_RADIUS = 1.1;
+export const DOG_RADIUS = 1.6;
+/** A dog is drawn this much bigger than its picture says, with an outline: it has to be seen on the grass and on the road */
+const DRAW_SCALE = 1.7;
 
 /** Why the dogs are wrong, or null. A dog is { a: [x, y], b: [x, y] }: the two ends of its way, in whole pixels of the map */
 export function dogs_error(dogs, map_width, map_height) {
@@ -104,22 +106,38 @@ export class Dogs {
 			gc.save();
 			gc.translate(x - scroll_x, y - scroll_y);
 			gc.rotate(dazed ? angle + dog.daze * 14 : angle);
+			gc.scale(DRAW_SCALE, DRAW_SCALE);
+			gc.lineJoin = "round";
+			// A shadow, so that it stands out of the ground
+			gc.fillStyle = "rgba(0, 0, 0, 0.3)";
+			gc.beginPath();
+			gc.ellipse(1.5, 2, 14, 7, 0, 0, 2 * Math.PI);
+			gc.fill();
 			const step = moving ? Math.sin(now * 14) * 4 : 0;
 			gc.fillStyle = "#3a2a1a";
 			for (const [lx, ly, s] of [[7, -6, 1], [7, 6, -1], [-7, -6, -1], [-7, 6, 1]]) gc.fillRect(lx - 3 + s * step, ly - 1.5, 6, 3);
-			gc.fillStyle = dazed ? "#c8a070" : "#a8743a";
+			gc.fillStyle = dazed ? "#f0d8a8" : "#d9923f";
+			gc.strokeStyle = "#2a1a0a";
+			gc.lineWidth = 1.2;
 			gc.beginPath();
 			gc.ellipse(0, 0, 13, 6.5, 0, 0, 2 * Math.PI);
 			gc.fill();
+			gc.stroke();
 			gc.beginPath();
 			gc.ellipse(14, 0, 5, 4.5, 0, 0, 2 * Math.PI);
+			gc.fill();
+			gc.stroke();
+			// A white patch on the back, to see which way it goes
+			gc.fillStyle = "#fff4dc";
+			gc.beginPath();
+			gc.ellipse(-2, 0, 6, 3, 0, 0, 2 * Math.PI);
 			gc.fill();
 			gc.fillStyle = "#5a3a1a";
 			gc.fillRect(15, -5.5, 3, 3); gc.fillRect(15, 2.5, 3, 3);
 			gc.fillStyle = "#222";
 			gc.fillRect(17.5, -1, 2.5, 2);
-			gc.strokeStyle = "#a8743a";
-			gc.lineWidth = 2.5;
+			gc.strokeStyle = "#2a1a0a";
+			gc.lineWidth = 3;
 			gc.beginPath();
 			gc.moveTo(-12, 0);
 			gc.lineTo(-19, Math.sin(now * (moving ? 20 : 4)) * 4);
