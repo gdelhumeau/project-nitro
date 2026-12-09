@@ -377,3 +377,50 @@ test("a car stops against a triangle of walls and does not go through", () => {
 	drive(3, CL_KEY_UP);
 	assert.ok(car.get_position().x < 36, "x = " + car.get_position().x);
 });
+
+// A road with a patch of mud between 40 and 70 m (400 to 700 pixels), on the way of the car
+function level_with_mud_patch() {
+	const level = new Level();
+	const cells = Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 5 && row <= 6 && col >= 8 && col < 14) ? [1, 0] : null));
+	level.load_json({ version: 1, tileset: "t", cols: 40, rows: 10, cells },
+		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, { image: "mud.png", zones: [{ type: "mud", x: 0, y: 0, width: 50, height: 50 }] }] });
+	return level;
+}
+
+const mud_tracks = (car) => car._tire_tracks().flatMap((manager) => manager.tracks.filter((track) => track.mud));
+
+test("the wheels leave brown tracks in the mud, and none on a clean road", () => {
+	const { car, drive } = new_car(level_with_mud_patch());
+	drive(0.5, CL_KEY_UP);
+	assert.ok(car.get_position().x < 40, "still before the mud: " + car.get_position().x);
+	assert.equal(mud_tracks(car).length, 0, "no brown track before the mud");
+	for (let i = 0; i < 30 && car.get_position().x < 55; ++i) drive(0.1, CL_KEY_UP);
+	assert.ok(car.get_position().x >= 55, "in the mud: " + car.get_position().x);
+	for (const manager of car._tire_tracks()) assert.ok(manager.tracks.some((track) => track.mud), "each wheel leaves brown tracks");
+});
+
+test("the mud sticks to the wheels after the patch: brown tracks on the road, fading, then none", () => {
+	const { car, drive } = new_car(level_with_mud_patch());
+	for (let i = 0; i < 100 && car.get_position().x < 72; ++i) drive(0.1, CL_KEY_UP);
+	assert.ok(car.get_position().x >= 72, "out of the mud: " + car.get_position().x);
+	// Right after the patch, a track is made at about every 0.5 m, with a good deal of mud
+	const strength = (since) => Math.max(0, ...mud_tracks(car).filter((t) => t.pos.x >= since).map((t) => t.m));
+	const newest_x = () => Math.max(...mud_tracks(car).map((t) => t.pos.x));
+	const near = strength(70);
+	assert.ok(near > 0.3, "brown tracks just after the mud: " + near);
+	const start = car.get_position().x;
+	let far_x = start;
+	for (let i = 0; i < 100 && car.get_position().x < start + 40; ++i) drive(0.1, CL_KEY_UP);
+	far_x = newest_x();
+	assert.ok(far_x < start + 25, "the mud wears off along the road, the last track is at " + (far_x - start) + " m from the start of the road");
+	assert.ok(far_x > start + 3, "but it sticks a little: " + (far_x - start));
+});
+
+test("the mud does not stick to the car after a reset", () => {
+	const { car, drive } = new_car(level_with_mud_patch());
+	for (let i = 0; i < 100 && car.get_position().x < 60; ++i) drive(0.1, CL_KEY_UP);
+	car.reset();
+	for (const manager of car._tire_tracks()) manager.tracks = [];
+	drive(0.2);
+	assert.equal(mud_tracks(car).length, 0);
+});

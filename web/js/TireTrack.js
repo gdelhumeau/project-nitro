@@ -10,6 +10,9 @@
 // **********************************************************************
 
 const MAX_TRACKS = 100;
+const MUD_COLOR = "#6b4423";
+/** In pixels of the screen */
+const MUD_TRACK_RADIUS = 3.5;
 
 function distance(a, b) {
 	return Math.hypot(a.x - b.x, a.y - b.y);
@@ -18,10 +21,11 @@ function distance(a, b) {
 /** A single tire track (just a point) */
 export class TireTrack {
 
-	/** m : magnitude, the opacity of the trace */
-	constructor(pos, m) {
+	/** m : magnitude, the opacity of the trace ; mud : a brown track, left by a wheel which is dirty */
+	constructor(pos, m, mud = false) {
 		this.pos = { x: pos.x, y: pos.y };
 		this.m = m;
+		this.mud = mud;
 	}
 
 	update(dt) { this.m = Math.max(0, this.m - dt * 0.05); }
@@ -52,6 +56,15 @@ export class TireTrackManager {
 	draw(gc, scroll_x, scroll_y, car_pos) {
 		for (const track of this.tracks) {
 			if (distance(track.pos, car_pos) >= 200) continue;
+			if (track.mud) {
+				gc.globalAlpha = Math.max(0, Math.min(1, track.m));
+				gc.fillStyle = MUD_COLOR;
+				gc.beginPath();
+				gc.arc(track.pos.x * 10 - scroll_x, -track.pos.y * 10 - scroll_y, MUD_TRACK_RADIUS, 0, 2 * Math.PI);
+				gc.fill();
+				gc.globalAlpha = 1;
+				continue;
+			}
 			this._trace.set_alpha(track.m);
 			this._trace.draw(gc, track.pos.x * 10 - scroll_x, -track.pos.y * 10 - scroll_y);
 		}

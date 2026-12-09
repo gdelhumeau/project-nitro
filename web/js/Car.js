@@ -26,6 +26,11 @@ const BRAKE_FORCE = 500;
 const OIL_SIDEWAYS_KEPT = 0.985;
 /** Mud: each wheel in it is pulled back with this force for each m/s of its speed */
 const MUD_DRAG = 9;
+/** A wheel which leaves the mud keeps it: it wears off after this many metres */
+const MUD_CARRY_DISTANCE = 18;
+/** A brown track every so many metres, with this opacity when the wheel is all dirty */
+const MUD_TRACK_SPACING = 0.5;
+const MUD_TRACK_ALPHA = 0.85;
 
 export class Car {
 
@@ -42,6 +47,9 @@ export class Car {
 		this._engine = null;
 		this._in_water = false;
 		this._safe_places = new SafePlaces();
+		/** How dirty each wheel is, from 0 to 1, and the distance it ran since its last brown track */
+		this._mud = [0, 0, 0, 0];
+		this._mud_run = [0, 0, 0, 0];
 	}
 
 	_tire_tracks() {
@@ -104,6 +112,8 @@ export class Car {
 		this._p_body.setTransform(Vec2.clone(position), angle);
 		this._safe_places.clear();
 		this._in_water = false;
+		this._mud = [0, 0, 0, 0];
+		this._mud_run = [0, 0, 0, 0];
 		const bodies = [this._p_body, ...this._wheels.map(({ body }) => body)];
 		for (const body of bodies) {
 			body.setLinearVelocity(Vec2(0, 0));
@@ -190,6 +200,7 @@ export class Car {
 			if (surface === "mud") {
 				body.applyForce(Vec2.mul(body.getLinearVelocity(), -MUD_DRAG), body.getWorldCenter(), true);
 			}
+			this._dirty_wheel(i, body, surface === "mud", delta_time, tracks[i]);
 			// TIRE GRIP
 			this._kill_orthogonal_velocity(body, delta_time, tracks[i], surface === "oil");
 		});
@@ -206,6 +217,17 @@ export class Car {
 		for (const joint of [this._p_joint_left, this._p_joint_right]) {
 			joint.setMotorSpeed((this._wheel_rotation - joint.getJointAngle()) * 10);
 		}
+	}
+
+	/** A wheel in the mud gets dirty, one which has left it gets clean along the road; a dirty wheel leaves brown tracks */
+	_dirty_wheel(i, body, in_mud, delta_time, tracks) {
+		const speed = body.getLinearVelocity().length();
+		this._mud[i] = in_mud ? 1 : Math.max(0, this._mud[i] - speed * delta_time / MUD_CARRY_DISTANCE);
+		if (this._mud[i] <= 0 || speed < 1) return;
+		this._mud_run[i] += speed * delta_time;
+		if (this._mud_run[i] < MUD_TRACK_SPACING) return;
+		this._mud_run[i] = 0;
+		tracks.add(new TireTrack(body.getPosition(), MUD_TRACK_ALPHA * this._mud[i], true));
 	}
 
 	/** A tire doesn't slide sideways, except at high speed */

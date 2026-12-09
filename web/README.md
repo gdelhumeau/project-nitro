@@ -163,7 +163,7 @@ what they do. Each wheel looks at the zone under it. A level which has its own
 |-------|----------------------------------------------------------------------------|-----------------|
 | water | the middle of the car is in it: *plouf*, rings on the water, and the car goes back where it was about 2 seconds earlier, still. A pause of a second between two falls. | `SafePlaces.js`, `Car.recover` |
 | oil   | a wheel on it keeps 98.5 % of its sideways speed at each step instead of none: the car slides, and leaves no trace | `OIL_SIDEWAYS_KEPT` in `js/Car.js` |
-| mud   | a wheel in it is pulled back by 9 N for each m/s of its speed: the car is slow (a third of its top speed) but moves | `MUD_DRAG` in `js/Car.js` |
+| mud   | a wheel in it is pulled back by 9 N for each m/s of its speed: the car is slow (a third of its top speed) but moves. Each wheel leaves brown tracks, and keeps the mud: it goes on leaving fainter brown tracks, one every half metre, for about 18 m of road | `MUD_DRAG`, `MUD_CARRY_DISTANCE` in `js/Car.js` |
 
 The values were chosen with the tests, not on the track: they are to be tuned by
 driving. The sound of the splash is made with the Web Audio API (`js/Sound.js`).
