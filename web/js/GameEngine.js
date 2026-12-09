@@ -562,7 +562,7 @@ export class GameEngine {
 			const { x, y } = car.get_position();
 			// On the car, in its middle: the name and the character next to it
 			const [sx, sy] = [x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y];
-			const text = (this._race.active ? place(car) + " · " : "") + (driver ? name + " · " + driver.personality.label : name);
+			const text = (this._race.active ? place(car) + " · " : "") + (driver ? name + " (" + driver.personality.label + ")" : name);
 			gc.strokeStyle = "rgba(0, 0, 0, 0.8)";
 			gc.strokeText(text, sx, sy);
 			gc.fillStyle = "#fff";
