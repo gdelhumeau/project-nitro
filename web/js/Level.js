@@ -9,6 +9,7 @@
 //
 // **********************************************************************
 
+import { zone_at, zone_error } from "./Zones.js";
 import { CL_VirtualFileSystem, CL_Sprite, child_elements, parse_xml, image_from_bytes, load_image } from "./clanlib.js";
 
 function integer(element, name, default_value) {
@@ -53,6 +54,7 @@ export class Level {
 		this.nb_rows = 0;
 		this.tiles = [];
 		this.warnings = [];
+		this.zones = [];
 		this._map = [];
 	}
 
@@ -103,6 +105,11 @@ export class Level {
 		if (data.cells.length !== this.nb_rows || data.cells.some((row) => row.length !== this.nb_cols)) {
 			throw new Error("The map is not " + this.nb_cols + " x " + this.nb_rows);
 		}
+		this.zones = (data.zones ?? []).map((zone, i) => {
+			const error = zone_error(zone, this.get_map_width(), this.get_map_height());
+			if (error) throw new Error("Zone " + i + ": " + error);
+			return { ...zone };
+		});
 		this._map = Array.from({ length: this.nb_cols * this.nb_rows }, () => []);
 		data.cells.forEach((row, row_index) => row.forEach((cell, col) => {
 			if (cell === null) return;
@@ -125,6 +132,26 @@ export class Level {
 		this._map[col + this.nb_cols * row] = cell === null ? [] : [{ tile: this.tiles[cell[0]], rotation: cell[1] }];
 	}
 
+	/** The zone at a point of the map in pixels (x to the right, y down), or null */
+	zone_at(x, y) { return zone_at(this.zones, x, y); }
+
+	/** Add a zone, painted over the others; returns its number */
+	add_zone(zone) {
+		const error = zone_error(zone, this.get_map_width(), this.get_map_height());
+		if (error) throw new Error("Zone: " + error);
+		this.zones.push({ ...zone });
+		return this.zones.length - 1;
+	}
+
+	/** Put back a zone which was removed, at its place among the others */
+	insert_zone(index, zone) {
+		this.zones.splice(index, 0, { ...zone });
+	}
+
+	remove_zone(index) {
+		return this.zones.splice(index, 1)[0];
+	}
+
 	/** Give a tile its tags (free words, which the game reads to give an effect to the tile) */
 	set_tags(index, tags) {
 		if (!this.tiles[index]) throw new Error("No tile " + index);
@@ -143,7 +170,10 @@ export class Level {
 	to_json() {
 		const cells = Array.from({ length: this.nb_rows }, (_, row) =>
 			Array.from({ length: this.nb_cols }, (_, col) => this.get_cell(col, row)));
-		return { version: 1, tileset: this.tileset_name, cols: this.nb_cols, rows: this.nb_rows, cells };
+		const json = { version: 1, tileset: this.tileset_name, cols: this.nb_cols, rows: this.nb_rows };
+		// Written only when there is one: a level without zone is written as before
+		if (this.zones.length) json.zones = this.zones.map((zone) => ({ ...zone }));
+		return { ...json, cells };
 	}
 
 	/** Load a level (levels/<name>.json) with its tile set (tilesets/<name>/tileset.json) and the pictures */

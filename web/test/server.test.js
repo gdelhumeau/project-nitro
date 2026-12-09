@@ -123,3 +123,20 @@ test("only the two files of a save are writable, and only from our own pages", (
 test("a body which is too big is refused", () => with_server(async ({ put }) => {
 	assert.equal((await put("/save/levels/mine.json", JSON.stringify({ x: "a".repeat(9 * 1024 * 1024) }))).status, 413);
 }));
+
+test("the zones of a level are saved, one per line, and a zone which is wrong refuses the level", () => with_server(async ({ put, repository }) => {
+	const zones = [{ type: "water", x: 0, y: 0, width: 50, height: 25 }, { type: "oil", x: 55, y: 5, width: 40, height: 40 }];
+	assert.equal((await put("/save/levels/mine.json", { ...LEVEL, zones })).status, 200);
+	const written = readFileSync(join(repository, "resources/levels/mine.json"), "utf8");
+	assert.deepEqual(JSON.parse(written).zones, zones);
+	assert.match(written, /"zones": \[\n\t\t\{"type":"water".*\},\n\t\t\{"type":"oil".*\}\n\t\],\n\t"cells"/);
+	// The map is 2 x 2 tiles of 50 pixels
+	for (const wrong of [
+		[{ type: "lava", x: 0, y: 0, width: 5, height: 5 }],
+		[{ type: "water", x: 96, y: 0, width: 5, height: 5 }],
+		[{ type: "water", x: 0, y: 0, width: 5, height: 5, extra: 1 }],
+		[{ type: "water", x: 0.5, y: 0, width: 5, height: 5 }],
+		{ type: "water" }
+	]) assert.equal((await put("/save/levels/mine.json", { ...LEVEL, zones: wrong })).status, 400, JSON.stringify(wrong));
+	assert.deepEqual(JSON.parse(readFileSync(join(repository, "resources/levels/mine.json"), "utf8")).zones, zones, "the refused ones changed nothing");
+}));

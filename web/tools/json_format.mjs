@@ -1,19 +1,23 @@
 // The JSON files of levels and tile sets are written with one tile, or one row
 // of the map, per line: Git diffs stay readable.
 
-function json_with_lines(header, list_name, list) {
+function json_with_lines(header, lists) {
 	const lines = ["{"];
 	for (const [key, value] of Object.entries(header)) lines.push("\t" + JSON.stringify(key) + ": " + JSON.stringify(value) + ",");
-	lines.push("\t" + JSON.stringify(list_name) + ": [", list.map((item) => "\t\t" + JSON.stringify(item)).join(",\n"), "\t]", "}", "");
+	lists.forEach(([name, list], i) => {
+		lines.push("\t" + JSON.stringify(name) + ": [", list.map((item) => "\t\t" + JSON.stringify(item)).join(",\n"),
+			"\t]" + (i < lists.length - 1 ? "," : ""));
+	});
+	lines.push("}", "");
 	return lines.join("\n");
 }
 
 /** The text of a tileset.json: { version, tile_width, tile_height, tiles } */
 export function tileset_text({ tiles, ...header }) {
-	return json_with_lines(header, "tiles", tiles);
+	return json_with_lines(header, [["tiles", tiles]]);
 }
 
-/** The text of a level.json: { version, tileset, cols, rows, cells }; a null cell is empty */
-export function level_text({ cells, ...header }) {
-	return json_with_lines(header, "cells", cells);
+/** The text of a level.json: { version, tileset, cols, rows, zones?, cells }; a null cell is empty */
+export function level_text({ cells, zones, ...header }) {
+	return json_with_lines(header, [...(zones?.length ? [["zones", zones]] : []), ["cells", cells]]);
 }

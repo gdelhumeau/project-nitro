@@ -15,6 +15,7 @@ import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { level_text, tileset_text } from "./tools/json_format.mjs";
+import { zone_error } from "./js/Zones.js";
 
 const TYPES = {
 	".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -48,11 +49,19 @@ function read_tileset(root, name) {
 }
 
 export function check_level(root, data) {
-	only_keys(data, ["version", "tileset", "cols", "rows", "cells"], "level");
+	only_keys(data, ["version", "tileset", "cols", "rows", "zones", "cells"], "level");
 	if (data.version !== 1) throw new Refused("Unknown version");
 	if (typeof data.tileset !== "string" || !NAME.test(data.tileset)) throw new Refused("Invalid tile set name");
 	if (!is_integer(data.cols, 1, 2000) || !is_integer(data.rows, 1, 2000)) throw new Refused("Invalid size of map");
-	const tile_count = read_tileset(root, data.tileset).tiles.length;
+	const tileset = read_tileset(root, data.tileset);
+	const tile_count = tileset.tiles.length;
+	if (data.zones !== undefined) {
+		if (!Array.isArray(data.zones) || data.zones.length > 10000) throw new Refused("Invalid zones");
+		for (const [i, zone] of data.zones.entries()) {
+			const error = zone_error(zone, data.cols * tileset.tile_width, data.rows * tileset.tile_height);
+			if (error) throw new Refused("Zone " + i + ": " + error);
+		}
+	}
 	if (!Array.isArray(data.cells) || data.cells.length !== data.rows) throw new Refused("The map doesn't have " + data.rows + " rows");
 	for (const [row, cells] of data.cells.entries()) {
 		if (!Array.isArray(cells) || cells.length !== data.cols) throw new Refused("Row " + row + " doesn't have " + data.cols + " cells");
