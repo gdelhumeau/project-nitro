@@ -148,3 +148,18 @@ test("the tracks of another car stay as long as the screen of the player can see
 	other.clear_tracks();
 	assert.equal(other.tire_tracks_rl.tracks.length, 0);
 });
+
+test("a car at rest with no controls stays where it is; the brake alone backs it up (so the countdown gives no brake)", () => {
+	const { engine, make } = empty_world();
+	const [idle, braking] = [make({ x: 100, y: -100 }), make({ x: 100, y: -200 })];
+	engine.add_car(idle);
+	engine.add_car(braking);
+	for (let i = 0; i < 3 / TIME_STEP; ++i) {
+		idle.drive({ gas: 0, brake: 0, steering: 0 });
+		braking.drive({ gas: 0, brake: 1, steering: 0 });
+		engine.step();
+	}
+	const moved = (car, y) => Math.hypot(car.get_position().x - 100, car.get_position().y - y);
+	assert.ok(moved(idle, -100) < 0.05, "idle moved " + moved(idle, -100));
+	assert.ok(moved(braking, -200) > 1, "the brake backs it up: " + moved(braking, -200));
+});

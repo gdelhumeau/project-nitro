@@ -466,8 +466,8 @@ export class GameEngine {
 		this._pending_time += elapsed / 1000;
 		while (this._pending_time >= TIME_STEP) {
 			if (this._countdown > 0) {
-				// On the grid: every car holds still until the start
-				for (const { car } of this._entries()) car.drive({ gas: 0, brake: 1, steering: 0 });
+				// On the grid: every car holds still until the start (no brake: at rest it would back the car up)
+				for (const { car } of this._entries()) car.drive({ gas: 0, brake: 0, steering: 0 });
 				this._countdown -= TIME_STEP;
 				if (this._countdown <= 0) this._go = GO_TIME;
 			} else {
