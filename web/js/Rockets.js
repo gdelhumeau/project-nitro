@@ -60,10 +60,10 @@ export class Rockets {
 
 	/**
 	* The rockets fly for dt seconds. cars: the cars which can be hit; wall(from, to): the point where a wall is on the way
-	* from a point to another ({ x, y }) or null. Gives what happened: [{ type: "car", car, x, y }, { type: "wall", x, y }].
+	* from a point to another ({ x, y }) or null. Gives what happened: [{ type: "car", car, x, y }, { type: "target", ref, x, y }, { type: "wall", x, y }].
 	* A rocket which hits something, or has gone too far, is gone.
 	*/
-	update(dt, cars, wall) {
+	update(dt, cars, wall, targets = []) {
 		const events = [];
 		for (const puff of this.smoke) puff.age += dt;
 		this.smoke = this.smoke.filter((puff) => puff.age < SMOKE_TIME);
@@ -81,6 +81,12 @@ export class Rockets {
 				const car = cars.find((other) => (other !== rocket.owner || rocket.age > OWN_CAR_SAFE_TIME) && hits_car(other, x, y));
 				if (car) {
 					events.push({ type: "car", car, x, y, owner: rocket.owner });
+					return false;
+				}
+				// Other things to hit, as circles: { x, y, radius, ref } (the dogs)
+				const target = targets.find((other) => Math.hypot(other.x - x, other.y - y) <= other.radius);
+				if (target) {
+					events.push({ type: "target", ref: target.ref, x, y, owner: rocket.owner });
 					return false;
 				}
 			}

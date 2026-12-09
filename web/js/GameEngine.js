@@ -476,9 +476,15 @@ export class GameEngine {
 	_rockets_step(dt) {
 		for (const [car, time] of this._reload) this._reload.set(car, Math.max(0, time - dt));
 		const cars = this._entries().map((entry) => entry.car).filter((car) => !this._is_out(car) && !car.hidden);
-		const events = this._rockets.update(dt, cars, (from, to) => this._physics_engine.wall_between(from, to));
+		const events = this._rockets.update(dt, cars, (from, to) => this._physics_engine.wall_between(from, to), this._dogs.targets());
 		for (const event of events) {
 			if (event.type === "car") this._wreck_car(event.car);
+			else if (event.type === "target") {
+				// A dog: it blows up, and comes back later
+				this._dogs.blow_up(event.ref);
+				this._effects.explode(event.x * PIXELS_PER_METRE, -event.y * PIXELS_PER_METRE, 0.6);
+				play_bark(0.8, "yelp");
+			}
 			else this._effects.explode(event.x * PIXELS_PER_METRE, -event.y * PIXELS_PER_METRE, 0.45);
 		}
 	}

@@ -16,6 +16,8 @@ export const MAX_DOGS = 30;
 export const DOG_SPEED = 5;
 export const DOG_WAIT = 1.5;
 export const DOG_DAZE = 1.2;
+/** A dog which a rocket blew up comes back after this long (s) */
+export const DOG_GONE = 8;
 /** The size of a dog for a car: the radius of the circle (m) */
 export const DOG_RADIUS = 0.9;
 /** The picture of a dog is drawn for 10 px to the metre at this scale: about 2 m from the nose to the tail, 1.3 m for the body */
@@ -45,7 +47,7 @@ export class Dogs {
 		this.dogs = list.map(({ a, b }, i) => {
 			const length = Math.hypot(b[0] - a[0], b[1] - a[1]) / PIXELS_PER_METRE;
 			const trip = length / DOG_SPEED + DOG_WAIT;
-			return { a, b, length, trip, time: (i * 1.7) % (2 * trip), daze: 0, was_moving: false };
+			return { a, b, length, trip, time: (i * 1.7) % (2 * trip), daze: 0, gone: 0, was_moving: false };
 		});
 	}
 
@@ -72,6 +74,7 @@ export class Dogs {
 	update(dt) {
 		const barks = [];
 		for (const dog of this.dogs) {
+			if (dog.gone > 0) { dog.gone = Math.max(0, dog.gone - dt); continue; }
 			if (dog.daze > 0) dog.daze = Math.max(0, dog.daze - dt);
 			else dog.time += dt;
 			const { moving } = this.state(dog);
@@ -85,7 +88,7 @@ export class Dogs {
 	hits(bodies) {
 		const hits = [];
 		for (const dog of this.dogs) {
-			if (dog.daze > 0) continue;
+			if (dog.daze > 0 || dog.gone > 0) continue;
 			const there = this.position(dog);
 			for (const { car, points } of bodies) {
 				if (points.some((p) => Math.hypot(p.x - there.x, p.y - there.y) < DOG_RADIUS)) {
@@ -98,9 +101,23 @@ export class Dogs {
 		return hits;
 	}
 
+	/** The dogs a rocket can hit, as circles of the physics world: [{ x, y, radius, ref }] */
+	targets() {
+		return this.dogs.filter((dog) => dog.gone <= 0).map((dog) => ({ ...this.position(dog), radius: DOG_RADIUS + 0.4, ref: dog }));
+	}
+
+	/** A rocket blew the dog up: it is gone for a while, then comes back from where it started */
+	blow_up(dog) {
+		dog.gone = DOG_GONE;
+		dog.time = 0;
+		dog.daze = 0;
+		dog.was_moving = false;
+	}
+
 	/** The dogs, drawn from above: a brown body, a head, a tail, legs which move when it trots */
 	draw(gc, scroll_x, scroll_y, now) {
 		for (const dog of this.dogs) {
+			if (dog.gone > 0) continue;
 			const { x, y, angle, moving } = this.state(dog);
 			const dazed = dog.daze > 0;
 			gc.save();

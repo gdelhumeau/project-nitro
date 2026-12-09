@@ -8,6 +8,7 @@ import { Navigation } from "../js/Navigation.js";
 import { Race } from "../js/Race.js";
 import { Driver } from "../js/Driver.js";
 import { Dogs, DOG_RADIUS, dogs_error } from "../js/Dogs.js";
+import { Rockets } from "../js/Rockets.js";
 import { riverside } from "../tools/make_riverside.mjs";
 import { level_text } from "../tools/json_format.mjs";
 
@@ -118,4 +119,27 @@ test("a dog barks each time it sets off across the road", () => {
 	let barks = 0;
 	for (let i = 0; i < 30 / 0.05; ++i) barks += dogs.update(0.05).length;
 	assert.ok(barks >= 4 && barks <= 6, "barks in 30 s: " + barks);
+});
+
+test("a rocket blows up a dog, which comes back later from where it started", async () => {
+	const { DOG_GONE } = await import("../js/Dogs.js");
+	const { engine } = load();
+	const shooter = new Car();
+	shooter.init({ set_alpha() {}, draw() {} });
+	shooter.init_physics(engine, { position: { x: 60, y: -130 }, angle: -Math.PI / 2 });
+	engine.add_car(shooter);
+	const dogs = new Dogs([{ a: [800, 1300], b: [800, 1300 + 200] }]);
+	dogs.dogs[0].time = 0;
+	const at = dogs.position(dogs.dogs[0]);
+	const rockets = new Rockets();
+	rockets.fire(shooter);
+	const events = [];
+	for (let i = 0; i < 1 / TIME_STEP; ++i) events.push(...rockets.update(TIME_STEP, [shooter], (from, to) => engine.wall_between(from, to), dogs.targets()));
+	const hit = events.find(({ type }) => type === "target");
+	assert.ok(hit && hit.ref === dogs.dogs[0], "the dog is hit: " + JSON.stringify(events.map((e) => e.type)) + " dog at " + JSON.stringify(at));
+	dogs.blow_up(hit.ref);
+	assert.deepEqual(dogs.targets(), [], "gone");
+	assert.deepEqual(dogs.hits([{ car: "a", points: [at] }]), [], "a car does not hit it");
+	for (let i = 0; i < (DOG_GONE + 0.5) / 0.05; ++i) dogs.update(0.05);
+	assert.equal(dogs.targets().length, 1, "back");
 });
