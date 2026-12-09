@@ -27,3 +27,17 @@ test("after a reset the next update takes the car which is ahead", () => {
 	tracker.reset();
 	assert.equal(tracker.update([0, 1], 0.1), 1);
 });
+
+test("a click picks the car under it, or under its label, and nothing elsewhere", async () => {
+	const { pick_car } = await import("../js/Leader.js");
+	const cars = [{ x: 100, y: 100 }, { x: 140, y: 100 }, null];
+	assert.equal(pick_car(cars, 101, 99), 0, "on the body");
+	assert.equal(pick_car(cars, 139, 110), 1);
+	assert.equal(pick_car(cars, 100, 100 - 40), 0, "on the label, 40 px above");
+	assert.equal(pick_car(cars, 400, 400), -1);
+	assert.equal(pick_car(cars, 100, 100 - 40, { label_height: 0 }), -1, "without the label, 40 px above is not the body");
+	assert.equal(pick_car([null], 0, 0), -1, "a car which is out (null) is not picked");
+	// Between two cars: the nearest one
+	assert.equal(pick_car(cars, 125, 100), 1);
+	assert.equal(pick_car(cars, 115, 100), 0);
+});

@@ -25,7 +25,7 @@ import { Driver, SKILLS } from "./Driver.js";
 import { play_boing, play_explosion, play_splash } from "./Sound.js";
 import { draw_navigation_grid, draw_way } from "./NavigationView.js";
 import { Effects } from "./Effects.js";
-import { LeaderTracker } from "./Leader.js";
+import { LeaderTracker, pick_car } from "./Leader.js";
 import { respawn_place } from "./Respawn.js";
 
 const RESOURCES = "../resources/";
@@ -42,7 +42,7 @@ const STALL_PROGRESS = 0.04;
 
 /** The time between the cars on the grid and the start (s), and how long GO! stays on the screen */
 /** How far above the middle of a car its label is, in pixels */
-const LABEL_HEIGHT = 30;
+const LABEL_HEIGHT = 40;
 
 /** A car which is put back blows up, is out for this long (s), then comes back, a little transparent for a while (s) */
 const WRECK_TIME = 1.0;
@@ -129,6 +129,8 @@ export class GameEngine {
 
 	async init(canvas, level_name) {
 		this._window.manage(canvas);
+		// A click on a car (or on its label) in the spectator mode: the screen follows it
+		canvas.addEventListener("pointerdown", (e) => this._click(...this._window.view_point(e.clientX, e.clientY)));
 
 		const car_resources = new CarResources();
 		await car_resources.load_resources(RESOURCES + "cars/YellowF1.cres");
@@ -229,6 +231,15 @@ export class GameEngine {
 		this._leader = 0;
 		this._world_display.set_smooth(true);
 		this._update_followed();
+	}
+
+	/** A click on the screen: in the spectator mode, the car under it is followed from now on */
+	_click(x, y) {
+		if (!this._spectator || this._editor.active) return;
+		const { scroll_x, scroll_y } = this._world_display;
+		const cars = this._entries().map(({ car }) => car.hidden ? null : { x: car.get_position().x * PIXELS_PER_METRE, y: -car.get_position().y * PIXELS_PER_METRE });
+		const index = pick_car(cars, x + scroll_x, y + scroll_y, { label_height: LABEL_HEIGHT });
+		if (index >= 0) this._follow = index;
 	}
 
 	/** The index of the car which leads, as the screen sees it (see Leader.js) */

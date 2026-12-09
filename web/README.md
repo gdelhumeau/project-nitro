@@ -36,7 +36,7 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 | Blow up and come back a little further on the way | R | the car explodes, is out for a second, and comes back 10 to 17 m ahead on the way of the course, transparent for a moment. The cars of the AI do it when they have not gone on for 6 s |
-| Spectator: ten cars of the AI (yours too), the screen glides from one to another | S (again to leave); 1-9 and 0 choose a car (yellow, then the colours in the order of the grid), L follows the leader, C the next car | the leader changes at once when another car goes ahead; the camera glides to it (`js/Leader.js` has optional waits) |
+| Spectator: ten cars of the AI (yours too), the screen glides from one to another | S (again to leave); 1-9 and 0 choose a car (yellow, then the colours in the order of the grid), L follows the leader, C the next car; a click on a car (or on its label) follows it | the leader changes at once when another car goes ahead; the camera glides to it (`js/Leader.js` has optional waits) |
 | Show what the drivers know | N: the grid of navigation (1 m cells: red for walls, water and springs; yellow to orange for the edges, the mud and the oil, which they avoid) and the way each car sees ahead to its next gate | |
 | Nine cars driven by an AI start with you | A: they leave the grid, or come back (the race begins again). D: easy, normal, hard | needs checkpoints; see ROADMAP.md. The screen says your place |
 | The AI drives your car | Shift+A (again to take it back) | from where the car is; the red car is not needed |
