@@ -129,8 +129,8 @@ tried as it is on the screen, saved or not.
 | Do                                  | With                                              |
 |-------------------------------------|---------------------------------------------------|
 | Pick a tile, or the eraser (✕)      | the palette on the left; the list above it shows the tiles with one tag |
-| Paint, along a line                 | left click and drag                               |
-| Erase                               | Shift + click, or the eraser in the hand          |
+| Fill a rectangle                    | left click and drag: from the cell where you press to the one where you release; a click is one cell; Esc cancels |
+| Erase a rectangle                   | Shift + drag, or the eraser in the hand           |
 | Take the tile of a cell (pipette)   | Alt + click                                       |
 | Turn the tile in the hand           | R (Shift+R the other way)                         |
 | Zoom                                | the wheel (a pinch on a trackpad), + and −        |
@@ -140,7 +140,7 @@ tried as it is on the screen, saved or not.
 | Show the collision boxes, the grid  | B, G                                              |
 | Save                                | Ctrl/Cmd+S, or *Save*                             |
 
-The yellow arrow is where the car starts. A drag is one step of the history.
+The yellow arrow is where the car starts. A rectangle is one step of the history.
 *Save* sends the level to the local server below, which writes
 `resources/levels/<name>.json`; with another server (GitHub Pages for instance)
 the level is downloaded instead, to be put there by hand. The page asks before

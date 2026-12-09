@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Level } from "../js/Level.js";
-import { EditorModel, MAX_ZOOM, MIN_ZOOM, cells_on_line } from "../js/editor/EditorModel.js";
+import { EditorModel, MAX_ZOOM, MIN_ZOOM } from "../js/editor/EditorModel.js";
 
 const TILESET = { version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, { image: "b.png" }, { image: "c.png" }] };
 
@@ -184,13 +184,36 @@ test("a stroke must have begun to paint", () => {
 	assert.throws(() => model().paint(0, 0), /No stroke/);
 });
 
-test("the cells of a line are all there, even from far away", () => {
-	assert.deepEqual(cells_on_line(2, 3, 2, 3), [[2, 3]]);
-	assert.deepEqual(cells_on_line(0, 0, 3, 0), [[0, 0], [1, 0], [2, 0], [3, 0]]);
-	assert.deepEqual(cells_on_line(3, 1, 0, 1), [[3, 1], [2, 1], [1, 1], [0, 1]]);
-	const diagonal = cells_on_line(0, 0, 4, 2);
-	assert.equal(diagonal.length, 5);
-	assert.deepEqual(diagonal[0], [0, 0]);
-	assert.deepEqual(diagonal.at(-1), [4, 2]);
-	for (let i = 1; i < diagonal.length; ++i) assert.ok(Math.abs(diagonal[i][0] - diagonal[i - 1][0]) <= 1);
+test("a rectangle is painted between two corners, whichever way they are given, in one stroke", () => {
+	const m = model();
+	m.tile = 2;
+	m.begin_stroke();
+	m.paint_rect(2, 2, 1, 0);
+	assert.equal(m.end_stroke(), 6, "2 columns by 3 rows");
+	const painted = [];
+	for (let row = 0; row < 3; ++row) for (let col = 0; col < 4; ++col) if (m.level.get_cell(col, row)?.[0] === 2) painted.push([col, row]);
+	assert.deepEqual(painted, [[1, 0], [2, 0], [1, 1], [2, 1], [1, 2], [2, 2]]);
+	m.undo();
+	assert.equal(m.level.get_cell(1, 0)[0], 0);
+	assert.equal(m.level.get_cell(2, 2)[0], 0);
+});
+
+test("a rectangle of one cell is a click, and shift erases the whole rectangle", () => {
+	const m = model();
+	m.tile = 1;
+	m.begin_stroke();
+	m.paint_rect(3, 1, 3, 1);
+	assert.equal(m.end_stroke(), 1);
+	m.begin_stroke();
+	m.paint_rect(0, 0, 1, 1, true);
+	assert.equal(m.end_stroke(), 4);
+	assert.deepEqual([m.level.get_cell(0, 0), m.level.get_cell(1, 1), m.level.get_cell(2, 0)], [null, null, [0, 0]]);
+});
+
+test("the cell under a point outside of the map is the nearest cell of the map", () => {
+	const m = model();
+	assert.deepEqual(m.cell_clamped(-500, -500), [0, 0]);
+	assert.deepEqual(m.cell_clamped(5000, 70), [3, 1]);
+	assert.deepEqual(m.cell_clamped(120, 9999), [2, 2]);
+	assert.deepEqual(m.cell_clamped(120, 60), [2, 1], "inside, it is the cell under the point");
 });

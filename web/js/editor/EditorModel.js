@@ -16,17 +16,6 @@ export const MAX_ZOOM = 4;
 
 const same_cell = (a, b) => (a === null || b === null) ? a === b : a[0] === b[0] && a[1] === b[1];
 
-/** The cells from one cell to another, both included, in a straight line */
-export function cells_on_line(col0, row0, col1, row1) {
-	const cells = [];
-	const steps = Math.max(Math.abs(col1 - col0), Math.abs(row1 - row0));
-	for (let i = 0; i <= steps; ++i) {
-		const t = steps === 0 ? 0 : i / steps;
-		cells.push([Math.round(col0 + (col1 - col0) * t), Math.round(row0 + (row1 - row0) * t)]);
-	}
-	return cells;
-}
-
 export class EditorModel {
 
 	constructor(level) {
@@ -58,6 +47,14 @@ export class EditorModel {
 		const col = Math.floor(x / this.level.tiles_width);
 		const row = Math.floor(y / this.level.tiles_height);
 		return col >= 0 && col < this.level.nb_cols && row >= 0 && row < this.level.nb_rows ? [col, row] : null;
+	}
+
+	/** Like cell_at, but a point outside of the map gives the nearest cell of the map */
+	cell_clamped(screen_x, screen_y) {
+		const [x, y] = this.map_point(screen_x, screen_y);
+		const { nb_cols, nb_rows, tiles_width, tiles_height } = this.level;
+		return [Math.max(0, Math.min(nb_cols - 1, Math.floor(x / tiles_width))),
+			Math.max(0, Math.min(nb_rows - 1, Math.floor(y / tiles_height)))];
 	}
 
 	/** Zoom by a factor, the point under the cursor staying where it is */
@@ -117,6 +114,13 @@ export class EditorModel {
 	/** Put the tile in the hand in a cell (or nothing, when it is null, or with erase) */
 	paint(col, row, erase = false) {
 		this._change(col, row, erase || this.tile === null ? null : [this.tile, this.rotation]);
+	}
+
+	/** Paint every cell of the rectangle between two cells, the corners included, whichever way they are given */
+	paint_rect(col0, row0, col1, row1, erase = false) {
+		for (let row = Math.min(row0, row1); row <= Math.max(row0, row1); ++row) {
+			for (let col = Math.min(col0, col1); col <= Math.max(col0, col1); ++col) this.paint(col, row, erase);
+		}
 	}
 
 	_change(col, row, cell) {

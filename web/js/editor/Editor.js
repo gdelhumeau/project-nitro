@@ -11,7 +11,7 @@
 //
 // **********************************************************************
 
-import { EditorModel, cells_on_line } from "./EditorModel.js";
+import { EditorModel } from "./EditorModel.js";
 import { level_text } from "../../tools/json_format.mjs";
 import { tile_boxes } from "../PhysicsEngine.js";
 
@@ -148,8 +148,11 @@ export class Editor {
 		}
 		const [col, row] = this._hover ?? [];
 		const cell = this._hover ? model.level.get_cell(col, row) : null;
+		const rect = this._drag?.kind === "rect"
+			? (Math.abs(this._drag.to[0] - this._drag.from[0]) + 1) + " x " + (Math.abs(this._drag.to[1] - this._drag.from[1]) + 1) + " cells"
+			: "";
 		this._status.textContent = [
-			this._hover ? col + "," + row + (cell ? " (tile " + cell[0] + ", " + cell[1] + "°)" : " (empty)") : "",
+			rect || (this._hover ? col + "," + row + (cell ? " (tile " + cell[0] + ", " + cell[1] + "°)" : " (empty)") : ""),
 			Math.round(model.zoom * 100) + "%",
 			model.modified ? "● not saved" : "",
 			this._message
@@ -237,10 +240,10 @@ export class Editor {
 			} else if (e.button === 0 && e.altKey) {
 				if (cell) this.model.pick(...cell);
 				this._refresh();
-			} else if (e.button === 0) {
-				this._drag = { kind: "paint", erase: e.shiftKey, last: cell };
-				this.model.begin_stroke();
-				if (cell) this.model.paint(...cell, e.shiftKey);
+			} else if (e.button === 0 && cell) {
+				// A rectangle from this cell to the one where the button is released
+				this._drag = { kind: "rect", erase: e.shiftKey, from: cell, to: cell };
+				this._refresh();
 			}
 		});
 
@@ -251,15 +254,10 @@ export class Editor {
 			if (this._drag?.kind === "pan") {
 				this.model.pan(x - this._drag.x, y - this._drag.y);
 				Object.assign(this._drag, { x, y });
-			} else if (this._drag?.kind === "paint" && cell) {
-				// A fast mouse jumps over cells: join the last one to this one
-				const [last_col, last_row] = this._drag.last ?? cell;
-				for (const [col, row] of cells_on_line(last_col, last_row, ...cell)) {
-					if (col >= 0 && col < this.model.level.nb_cols && row >= 0 && row < this.model.level.nb_rows) {
-						this.model.paint(col, row, this._drag.erase);
-					}
-				}
-				this._drag.last = cell;
+			} else if (this._drag?.kind === "rect") {
+				// Outside of the map, the rectangle ends at its edge
+				this._drag.to = this.model.cell_clamped(x, y);
+				this._refresh();
 			}
 			if (cell?.join() !== this._hover?.join()) {
 				this._hover = cell;
@@ -267,8 +265,13 @@ export class Editor {
 			}
 		});
 
-		const release = () => {
-			if (this._drag?.kind === "paint") this.model.end_stroke();
+		const release = (e) => {
+			if (this._drag?.kind === "rect" && e.type === "pointerup") {
+				const { from, to, erase } = this._drag;
+				this.model.begin_stroke();
+				this.model.paint_rect(...from, ...to, erase);
+				this.model.end_stroke();
+			}
 			this._drag = null;
 			this._refresh();
 		};
@@ -294,6 +297,7 @@ export class Editor {
 			else if (command && key === "y") this._act(e, () => this._redo());
 			else if (command && key === "s") this._act(e, () => this.save());
 			else if (command || e.altKey) return;
+			else if (key === "escape" && this._drag) this._act(e, () => { this._drag = null; this._refresh(); });
 			else if (key === "r") this._act(e, () => this._rotate(e.shiftKey ? -90 : 90));
 			else if (key === "b") this._act(e, () => { this._show_boxes = !this._show_boxes; });
 			else if (key === "g") this._act(e, () => { this._show_grid = !this._show_grid; });
@@ -350,7 +354,8 @@ export class Editor {
 		if (this._show_grid && zoom >= GRID_MIN_ZOOM) this._draw_grid(gc, first_col, first_row, end_col, end_row, screen);
 		if (this._show_boxes) this._draw_boxes(gc, first_col, first_row, end_col, end_row);
 		this._draw_start(gc);
-		this._draw_hover(gc, screen);
+		if (this._drag?.kind === "rect") this._draw_rect(gc, screen, first_col, first_row, end_col, end_row);
+		else this._draw_hover(gc, screen);
 	}
 
 	_draw_tile(gc, tile, rotation, x, y, width, height) {
@@ -425,6 +430,33 @@ export class Editor {
 		gc.fill();
 		gc.stroke();
 		gc.restore();
+	}
+
+	/** The rectangle being dragged, with the tile in the hand in every cell, as it will be put */
+	_draw_rect(gc, screen, first_col, first_row, end_col, end_row) {
+		const { from, to, erase } = this._drag;
+		const [col0, row0] = [Math.min(from[0], to[0]), Math.min(from[1], to[1])];
+		const [col1, row1] = [Math.max(from[0], to[0]), Math.max(from[1], to[1])];
+		const { tile } = this.model;
+		const erasing = erase || tile === null;
+		if (!erasing) {
+			gc.globalAlpha = 0.6;
+			// Only the cells which are on the screen: the rectangle may be the whole map
+			for (let col = Math.max(col0, first_col); col <= Math.min(col1, end_col - 1); ++col) {
+				for (let row = Math.max(row0, first_row); row <= Math.min(row1, end_row - 1); ++row) {
+					const [x0, y0, x1, y1] = screen(col, row);
+					this._draw_tile(gc, this.model.level.tiles[tile], this.model.rotation, x0, y0, x1 - x0, y1 - y0);
+				}
+			}
+			gc.globalAlpha = 1;
+		}
+		const [x0, y0] = screen(col0, row0);
+		const [, , x1, y1] = screen(col1, row1);
+		gc.fillStyle = erasing ? "rgba(255, 80, 80, 0.3)" : "rgba(255, 204, 0, 0.12)";
+		gc.fillRect(x0, y0, x1 - x0, y1 - y0);
+		gc.strokeStyle = erasing ? "#f55" : "#fc0";
+		gc.lineWidth = 2;
+		gc.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
 	}
 
 	/** The cell under the mouse, with the tile in the hand as it will be put */
