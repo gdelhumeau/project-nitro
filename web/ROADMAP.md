@@ -15,7 +15,11 @@ Order of work, each step tested and committed on its own:
 The goal is a game in the spirit of Micro Machines (and of the original Nitro):
 top-down, one screen, cars which hit each other.
 
-## 1. Checkpoints
+## 1. Checkpoints (done)
+
+The direction convention is fixed: the course goes to the left of the walk from
+`a` to `b`, y going down (`checkpoint_direction` in `js/Checkpoints.js`, with its
+test). Gates are whole pixels inside the map, on a grid of 5 in the editor.
 
 **Decisions**
 - A checkpoint is a **gate**: a segment between two points of the map, numbered.

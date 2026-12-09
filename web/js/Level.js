@@ -10,6 +10,7 @@
 // **********************************************************************
 
 import { map_point, tile_point, zone_at, zone_error } from "./Zones.js";
+import { checkpoints_error } from "./Checkpoints.js";
 import { CL_VirtualFileSystem, CL_Sprite, child_elements, parse_xml, image_from_bytes, load_image } from "./clanlib.js";
 
 function integer(element, name, default_value) {
@@ -55,6 +56,8 @@ export class Level {
 		this.nb_rows = 0;
 		this.tiles = [];
 		this.warnings = [];
+		/** The gates of the course, in order: [{ a: [x, y], b: [x, y] }], pixels of the map (see Checkpoints.js) */
+		this.checkpoints = [];
 		this._map = [];
 	}
 
@@ -113,6 +116,9 @@ export class Level {
 			};
 		});
 		if (new Set(this.tiles.map(({ id }) => id)).size !== this.tiles.length) throw new Error("Two tiles have the same id");
+		const gates_error = checkpoints_error(data.checkpoints ?? [], data.cols * tileset.tile_width, data.rows * tileset.tile_height);
+		if (gates_error) throw new Error("Checkpoints: " + gates_error);
+		this.checkpoints = (data.checkpoints ?? []).map(({ a, b }) => ({ a: [...a], b: [...b] }));
 		if (data.zones !== undefined) throw new Error("The zones belong to the tiles now, not to the level");
 		if (data.cells.length !== this.nb_rows || data.cells.some((row) => row.length !== this.nb_cols)) {
 			throw new Error("The map is not " + this.nb_cols + " x " + this.nb_rows);
@@ -125,6 +131,23 @@ export class Level {
 			if (tile_index < 0) throw new Error("Invalid map tile " + JSON.stringify(tile_id) + " at " + col + "," + row_index);
 			this.get_map_tile(col, row_index).push({ tile: this.tiles[tile_index], rotation });
 		}));
+	}
+
+	/** Put a gate at a place of the list (the others after it move up by one) */
+	insert_checkpoint(index, gate) {
+		this.checkpoints.splice(index, 0, { a: [...gate.a], b: [...gate.b] });
+	}
+
+	/** Take a gate out of the list and give it back */
+	remove_checkpoint(index) {
+		return this.checkpoints.splice(index, 1)[0];
+	}
+
+	/** Put another gate in place of one; gives back the one which was there */
+	replace_checkpoint(index, gate) {
+		const before = this.checkpoints[index];
+		this.checkpoints[index] = { a: [...gate.a], b: [...gate.b] };
+		return before;
 	}
 
 	/** What is in a cell : [place of the tile in the list, rotation], or null when it is empty (the files say the id of the tile, not its place) */
@@ -278,7 +301,8 @@ export class Level {
 				return top ? [top.tile.id, top.rotation] : null;
 			}));
 		const json = { version: 2, tileset: this.tileset_name, cols: this.nb_cols, rows: this.nb_rows };
-		return { ...json, cells };
+		const checkpoints = this.checkpoints.map(({ a, b }) => ({ a: [...a], b: [...b] }));
+		return { ...json, ...(checkpoints.length ? { checkpoints } : {}), cells };
 	}
 
 	/** Load a level (levels/<name>.json) with its tile set (tilesets/<name>/tileset.json) and the pictures */

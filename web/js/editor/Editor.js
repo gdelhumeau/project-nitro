@@ -15,6 +15,7 @@ import { EditorModel, normalize_tag } from "./EditorModel.js";
 import { level_text, tileset_text } from "../../tools/json_format.mjs";
 import { tile_boxes, tile_polygons } from "../PhysicsEngine.js";
 import { ZONE_TYPES } from "../Zones.js";
+import { checkpoint_direction, checkpoint_middle } from "../Checkpoints.js";
 import { box_from_corners, box_from_wall } from "../Boxes.js";
 
 /** Where the car starts, in pixels of the map (see Car.js) */
@@ -74,6 +75,10 @@ export class Editor {
 		/** The points of the polygon being drawn, and where the mouse is: { points, cursor } or null */
 		this._polygon = null;
 		this._point = null;
+		/** The checkpoints tool (K): the gates are drawn and moved on the map, not the tiles */
+		this._gate_mode = false;
+		/** The gate which is selected (its place in the course), or null */
+		this._gate = null;
 		this._message = "";
 		this._build_page();
 		this._connect();
@@ -115,6 +120,11 @@ export class Editor {
 			button("↻ Rotate", "R", () => this._rotate()),
 			this._inspect_button = button("🔍 Inspect", "I: click a cell to see its tile (Alt+click does it too)", () => this._set_inspecting(!this._inspecting)),
 			button("Boxes", "B: show the collision boxes", () => { this._show_boxes = !this._show_boxes; }),
+			this._gate_button = button("🏁 Checkpoints", "K: draw the gates of the course (drag on the map); the first one is the start line", () => this._set_gate_mode(!this._gate_mode)),
+			this._gate_tools = element("span", { className: "gate-tools" },
+				button("◀", "[: one place earlier in the course", () => this._move_gate(-1)),
+				button("▶", "]: one place later in the course", () => this._move_gate(1)),
+				button("🗑", "Delete: remove the gate", () => this._remove_gate())),
 			this._save_button, this._status);
 
 		this._tag_filter = element("select", { title: "Show only the tiles with this tag", onchange: () => this._fill_palette() });
@@ -232,6 +242,8 @@ export class Editor {
 		this._refresh_props();
 		this._zones_button.classList.toggle("on", this._show_zones);
 		this._inspect_button.classList.toggle("on", this._inspecting);
+		this._gate_button.classList.toggle("on", this._gate_mode);
+		this._gate_tools.style.display = this._gate_mode && this._gate !== null ? "" : "none";
 		this._refresh_inspector();
 		const [col, row] = this._hover ?? [];
 		const cell = this._hover ? model.level.get_cell(col, row) : null;
@@ -241,7 +253,8 @@ export class Editor {
 		const zone = this._point && this._show_zones ? model.level.zone_at(...this._point) : null;
 		if (zone) rect = (rect ? rect + " · " : "") + zone.type;
 		this._status.textContent = [
-			rect || (this._hover ? col + "," + row + (cell ? " (" + model.level.tiles[cell[0]].id + ", " + cell[1] + "°)" : " (empty)") : ""),
+			this._gate_mode ? "Checkpoints: " + model.level.checkpoints.length + (this._gate !== null ? " · gate " + (this._gate + 1) + " selected ([ ] reorder, Delete)" : " · drag to draw a gate, click one to select it") : null,
+			this._gate_mode ? null : rect || (this._hover ? col + "," + row + (cell ? " (" + model.level.tiles[cell[0]].id + ", " + cell[1] + "°)" : " (empty)") : ""),
 			Math.round(model.zoom * 100) + "%",
 			model.modified ? "● not saved" : "",
 			this._message
@@ -438,6 +451,8 @@ export class Editor {
 			const cell = this.model.cell_at(x, y);
 			if (e.button === 1 || e.button === 2 || this._space) {
 				this._drag = { kind: "pan", x, y };
+			} else if (e.button === 0 && this._gate_mode) {
+				this._start_gate_drag(x, y);
 			} else if (e.button === 0 && (e.altKey || this._inspecting)) {
 				if (cell) this._inspect(...cell);
 			} else if (e.button === 0 && cell) {
@@ -454,6 +469,9 @@ export class Editor {
 			if (this._drag?.kind === "pan") {
 				this.model.pan(x - this._drag.x, y - this._drag.y);
 				Object.assign(this._drag, { x, y });
+			} else if (this._drag?.kind === "gate") {
+				this._drag.to = this.model.snap_checkpoint_point(...this.model.map_point(x, y));
+				this._refresh();
 			} else if (this._drag?.kind === "rect") {
 				// Outside of the map, the rectangle ends at its edge
 				this._drag.to = this.model.cell_clamped(x, y);
@@ -473,6 +491,7 @@ export class Editor {
 				this.model.paint_rect(...from, ...to, erase);
 				this.model.end_stroke();
 			}
+			if (this._drag?.kind === "gate" && e.type === "pointerup") this._end_gate_drag();
 			this._drag = null;
 			this._refresh();
 		};
@@ -499,6 +518,9 @@ export class Editor {
 			else if (command && key === "s") this._act(e, () => this.save());
 			else if (command || e.altKey) return;
 			else if (key === "escape" && (this._drag || this._polygon)) this._act(e, () => { this._drag = null; this._polygon = null; this._refresh(); });
+			else if (this._gate_mode && this._gate !== null && (key === "delete" || key === "backspace")) this._act(e, () => this._remove_gate());
+			else if (this._gate_mode && this._gate !== null && (key === "[" || key === "]")) this._act(e, () => this._move_gate(key === "[" ? -1 : 1));
+			else if (key === "k") this._act(e, () => this._set_gate_mode(!this._gate_mode));
 			else if (key === "enter" && this._polygon) this._act(e, () => this._close_polygon());
 			else if (key === "z") this._act(e, () => { this._show_zones = !this._show_zones; });
 			else if (key === "r") this._act(e, () => this._rotate(e.shiftKey ? -90 : 90));
@@ -559,8 +581,136 @@ export class Editor {
 		if (this._show_grid && zoom >= GRID_MIN_ZOOM) this._draw_grid(gc, first_col, first_row, end_col, end_row, screen);
 		if (this._show_boxes) this._draw_boxes(gc, first_col, first_row, end_col, end_row);
 		this._draw_start(gc);
+		this._draw_gates(gc);
 		if (this._drag?.kind === "rect") this._draw_rect(gc, screen, first_col, first_row, end_col, end_row);
-		else this._draw_hover(gc, screen);
+		else if (!this._gate_mode) this._draw_hover(gc, screen);
+	}
+
+	/************************** Checkpoints **************************/
+
+	_set_gate_mode(on) {
+		this._gate_mode = on;
+		this._gate = null;
+		this._drag = null;
+		this._refresh();
+	}
+
+	/** A point of the map, in pixels, as a point of the screen */
+	_screen_point([x, y]) {
+		const { zoom, scroll_x, scroll_y } = this.model;
+		return [(x - scroll_x) * zoom, (y - scroll_y) * zoom];
+	}
+
+	/** What is under a point of the screen: an end of a gate, the middle part of a gate, or nothing; the last gates are on top */
+	_gate_at(x, y) {
+		const near = (p) => Math.hypot(p[0] - x, p[1] - y) <= 9;
+		const gates = this.model.level.checkpoints;
+		for (let i = gates.length - 1; i >= 0; --i) {
+			const [a, b] = [this._screen_point(gates[i].a), this._screen_point(gates[i].b)];
+			if (near(a)) return { index: i, end: "a" };
+			if (near(b)) return { index: i, end: "b" };
+		}
+		for (let i = gates.length - 1; i >= 0; --i) {
+			const [a, b] = [this._screen_point(gates[i].a), this._screen_point(gates[i].b)];
+			const length2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+			const t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / length2));
+			if (Math.hypot(a[0] + t * (b[0] - a[0]) - x, a[1] + t * (b[1] - a[1]) - y) <= 7) return { index: i, end: null };
+		}
+		return null;
+	}
+
+	_start_gate_drag(x, y) {
+		const found = this._gate_at(x, y);
+		const point = this.model.snap_checkpoint_point(...this.model.map_point(x, y));
+		if (found) {
+			this._gate = found.index;
+			const { a, b } = this.model.level.checkpoints[found.index];
+			// An end is moved by itself; the middle moves the whole gate
+			this._drag = { kind: "gate", index: found.index, end: found.end, a: [...a], b: [...b], start: point, to: point };
+		} else {
+			this._gate = null;
+			this._drag = { kind: "gate", index: null, start: point, to: point };
+		}
+		this._refresh();
+	}
+
+	/** The gate being dragged, as it would be if the button was released now: { a, b } */
+	_dragged_gate() {
+		const { index, end, a, b, start, to } = this._drag;
+		if (index === null) return { a: start, b: to };
+		const [dx, dy] = [to[0] - start[0], to[1] - start[1]];
+		const moved = (p) => [p[0] + dx, p[1] + dy];
+		if (end === "a") return { a: moved(a), b };
+		if (end === "b") return { a, b: moved(b) };
+		return { a: moved(a), b: moved(b) };
+	}
+
+	_end_gate_drag() {
+		const { index } = this._drag;
+		const { a, b } = this._dragged_gate();
+		if (index === null) {
+			if (this.model.add_checkpoint(a, b)) this._gate = this.model.level.checkpoints.length - 1;
+		} else {
+			// A whole gate moved off the map, or an end moved onto the other: nothing changes (the model refuses)
+			this.model.move_checkpoint(index, a, b);
+		}
+	}
+
+	_remove_gate() {
+		if (this._gate !== null && this.model.remove_checkpoint(this._gate)) this._gate = null;
+		this._refresh();
+	}
+
+	_move_gate(step) {
+		if (this._gate !== null && this.model.reorder_checkpoint(this._gate, this._gate + step)) this._gate += step;
+		this._refresh();
+	}
+
+	/** The gates of the course: numbered, with an arrow which shows the way (the first is the start line) */
+	_draw_gates(gc) {
+		const gates = this.model.level.checkpoints.map((gate, i) => (this._drag?.kind === "gate" && this._drag.index === i) ? this._dragged_gate() : gate);
+		const preview = this._drag?.kind === "gate" && this._drag.index === null ? [this._dragged_gate()] : [];
+		gc.save();
+		gc.lineCap = "round";
+		[...gates, ...preview].forEach((gate, i) => {
+			const is_preview = i >= gates.length;
+			const selected = this._gate_mode && i === this._gate;
+			const [a, b] = [this._screen_point(gate.a), this._screen_point(gate.b)];
+			const colour = is_preview ? "#fff" : i === 0 ? "#3f6" : selected ? "#fe3" : "#4df";
+			gc.globalAlpha = this._gate_mode ? 1 : 0.7;
+			gc.strokeStyle = "rgba(0, 0, 0, 0.6)";
+			gc.lineWidth = 6;
+			gc.beginPath(); gc.moveTo(...a); gc.lineTo(...b); gc.stroke();
+			gc.strokeStyle = colour;
+			gc.lineWidth = selected ? 4 : 3;
+			gc.setLineDash(is_preview ? [6, 4] : []);
+			gc.beginPath(); gc.moveTo(...a); gc.lineTo(...b); gc.stroke();
+			gc.setLineDash([]);
+			// The way of the course: an arrow from the middle
+			const [mx, my] = this._screen_point(checkpoint_middle(gate));
+			const [dx, dy] = checkpoint_direction(gate);
+			const tip = [mx + dx * 22, my + dy * 22];
+			gc.strokeStyle = colour;
+			gc.lineWidth = 3;
+			gc.beginPath();
+			gc.moveTo(mx, my); gc.lineTo(...tip);
+			gc.moveTo(tip[0] - dx * 8 - dy * 6, tip[1] - dy * 8 + dx * 6); gc.lineTo(...tip); gc.lineTo(tip[0] - dx * 8 + dy * 6, tip[1] - dy * 8 - dx * 6);
+			gc.stroke();
+			if (this._gate_mode) {
+				gc.fillStyle = colour;
+				for (const end of [a, b]) { gc.beginPath(); gc.arc(end[0], end[1], 5, 0, 2 * Math.PI); gc.fill(); }
+			}
+			if (!is_preview) {
+				gc.font = "bold 14px sans-serif";
+				gc.textAlign = "center";
+				gc.textBaseline = "middle";
+				gc.fillStyle = "rgba(0, 0, 0, 0.7)";
+				gc.beginPath(); gc.arc(mx - dx * 14, my - dy * 14, 10, 0, 2 * Math.PI); gc.fill();
+				gc.fillStyle = colour;
+				gc.fillText(String(i + 1), mx - dx * 14, my - dy * 14 + 1);
+			}
+		});
+		gc.restore();
 	}
 
 	/** The zones of the tiles, over them, turned as the tiles are */

@@ -11,13 +11,14 @@
 //
 // **********************************************************************
 
+import { CHECKPOINT_SNAP, MAX_CHECKPOINTS, checkpoint_error } from "../Checkpoints.js";
 import { ZONE_SNAP, zone_at } from "../Zones.js";
 import { box_contains, box_from_corners, box_from_wall, convex_hull, polygon_contains } from "../Boxes.js";
 
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
 
-const kind = (entry) => entry.cells ? "cells" : entry.tags ? "tags" : (entry.boxes || entry.polygons) ? "boxes" : "zones";
+const kind = (entry) => entry.cells ? "cells" : entry.checkpoints ? "checkpoints" : entry.tags ? "tags" : (entry.boxes || entry.polygons) ? "boxes" : "zones";
 
 const same_cell = (a, b) => (a === null || b === null) ? a === b : a[0] === b[0] && a[1] === b[1];
 
@@ -38,8 +39,8 @@ export class EditorModel {
 		this._redo = [];
 		this._stroke = null;
 		// How many changes of each kind there are, and how many there were when it was saved
-		this._revision = { cells: 0, tags: 0, zones: 0, boxes: 0 };
-		this._saved = { cells: 0, tags: 0, zones: 0, boxes: 0 };
+		this._revision = { cells: 0, checkpoints: 0, tags: 0, zones: 0, boxes: 0 };
+		this._saved = { cells: 0, checkpoints: 0, tags: 0, zones: 0, boxes: 0 };
 	}
 
 	/************************** View **************************/
@@ -237,6 +238,52 @@ export class EditorModel {
 		return true;
 	}
 
+	/************************** Checkpoints **************************/
+
+	/** A point of the map, in pixels, on the grid of the gates, inside the map */
+	snap_checkpoint_point(x, y) {
+		const snap = (value, size) => Math.max(0, Math.min(size, Math.round(value / CHECKPOINT_SNAP) * CHECKPOINT_SNAP));
+		return [snap(x, this.level.get_map_width()), snap(y, this.level.get_map_height())];
+	}
+
+	/** Add a gate at the end of the course; false when it has no length or the course is full */
+	add_checkpoint(a, b) {
+		const gate = { a: [...a], b: [...b] };
+		const { checkpoints } = this.level;
+		if (checkpoints.length >= MAX_CHECKPOINTS || checkpoint_error(gate, this.level.get_map_width(), this.level.get_map_height())) return false;
+		const index = checkpoints.length;
+		this.level.insert_checkpoint(index, gate);
+		this._record({ checkpoints: { op: "add", index, gate } });
+		return true;
+	}
+
+	/** Take a gate out of the course (the numbers of the next ones go down by one); false when there is none */
+	remove_checkpoint(index) {
+		if (!this.level.checkpoints[index]) return false;
+		this._record({ checkpoints: { op: "remove", index, gate: this.level.remove_checkpoint(index) } });
+		return true;
+	}
+
+	/** Move the ends of a gate; false when nothing changes or the gate would have no length */
+	move_checkpoint(index, a, b) {
+		const before = this.level.checkpoints[index];
+		const after = { a: [...a], b: [...b] };
+		if (!before || checkpoint_error(after, this.level.get_map_width(), this.level.get_map_height())) return false;
+		if (before.a.join() === after.a.join() && before.b.join() === after.b.join()) return false;
+		this.level.replace_checkpoint(index, after);
+		this._record({ checkpoints: { op: "move", index, before: { a: [...before.a], b: [...before.b] }, after } });
+		return true;
+	}
+
+	/** Give a gate another place in the course (the numbers of the others follow); false when nothing changes */
+	reorder_checkpoint(from, to) {
+		const { checkpoints } = this.level;
+		if (!checkpoints[from] || to < 0 || to >= checkpoints.length || from === to) return false;
+		this.level.insert_checkpoint(to, this.level.remove_checkpoint(from));
+		this._record({ checkpoints: { op: "reorder", from, to } });
+		return true;
+	}
+
 	_record(entry) {
 		this._undo.push(entry);
 		this._redo = [];
@@ -270,6 +317,14 @@ export class EditorModel {
 	_apply(entry, side) {
 		if (entry.cells) {
 			for (const change of entry.cells) this.level.set_cell(change.col, change.row, change[side]);
+		} else if (entry.checkpoints) {
+			const { op, index, gate, before, after, from, to } = entry.checkpoints;
+			if (op === "move") this.level.replace_checkpoint(index, side === "before" ? before : after);
+			else if (op === "reorder") {
+				const [source, target] = side === "before" ? [to, from] : [from, to];
+				this.level.insert_checkpoint(target, this.level.remove_checkpoint(source));
+			} else if ((op === "add") === (side === "before")) this.level.remove_checkpoint(index);
+			else this.level.insert_checkpoint(index, gate);
 		} else if (entry.tags) {
 			this.level.set_tags(entry.tags.index, entry.tags[side]);
 		} else if (entry.polygons) {
@@ -289,14 +344,17 @@ export class EditorModel {
 	}
 
 	/** True when the map is not the one which was saved last */
-	get level_modified() { return this._revision.cells !== this._saved.cells; }
+	get level_modified() { return this._revision.cells !== this._saved.cells || this._revision.checkpoints !== this._saved.checkpoints; }
 
 	/** True when the tags, the zones or the collision boxes of the tiles are not the ones which were saved last */
 	get tileset_modified() { return ["tags", "zones", "boxes"].some((name) => this._revision[name] !== this._saved[name]); }
 
 	get modified() { return this.level_modified || this.tileset_modified; }
 
-	mark_saved() { this._saved.cells = this._revision.cells; }
+	mark_saved() {
+		this._saved.cells = this._revision.cells;
+		this._saved.checkpoints = this._revision.checkpoints;
+	}
 
 	mark_tileset_saved() {
 		this._saved.tags = this._revision.tags;

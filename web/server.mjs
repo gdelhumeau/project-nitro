@@ -15,6 +15,7 @@ import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { level_text, tileset_text } from "./tools/json_format.mjs";
+import { checkpoints_error } from "./js/Checkpoints.js";
 import { zone_error } from "./js/Zones.js";
 
 const TYPES = {
@@ -49,7 +50,7 @@ function read_tileset(root, name) {
 }
 
 export function check_level(root, data) {
-	only_keys(data, ["version", "tileset", "cols", "rows", "cells"], "level");
+	only_keys(data, ["version", "tileset", "cols", "rows", "checkpoints", "cells"], "level");
 	if (data.version !== 2) throw new Refused("Unknown version");
 	if (typeof data.tileset !== "string" || !NAME.test(data.tileset)) throw new Refused("Invalid tile set name");
 	if (!is_integer(data.cols, 1, 2000) || !is_integer(data.rows, 1, 2000)) throw new Refused("Invalid size of map");
@@ -64,6 +65,11 @@ export function check_level(root, data) {
 				throw new Refused("Invalid cell at " + col + "," + row);
 			}
 		}
+	}
+	if (data.checkpoints !== undefined) {
+		const tile = tileset;
+		const error = checkpoints_error(data.checkpoints, data.cols * tile.tile_width, data.rows * tile.tile_height);
+		if (error) throw new Refused(error);
 	}
 	return level_text(data);
 }

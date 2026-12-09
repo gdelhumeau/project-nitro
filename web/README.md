@@ -112,6 +112,12 @@ the tile set it uses.
 * `cells`: one array per row of the map, from top to bottom. A cell is
   `[tile id, rotation in degrees]`, or `null` when empty. The rotation is
   0, 90, 180 or 270.
+* `checkpoints` (optional): the gates of the course, in order, each on a line:
+  `{"a": [x, y], "b": [x, y]}`, whole pixels of the map. A gate is a segment;
+  the first one is the start and finish line; the way of the course is to the
+  left of the walk from `a` to `b` (y going down). At most 100. They belong to
+  the level, not to the tiles. Nothing in the game reads them yet: see
+  [`ROADMAP.md`](ROADMAP.md).
 * A tile can have `zones` (optional), like its collision boxes: rectangles of
   its picture, in pixels (`x`, `y`, `width`, `height`, from the top left), with
   a type: `water`, `oil`, `mud` or `spring`. They are what changes how the car behaves,
@@ -213,6 +219,7 @@ tried as it is on the screen, saved or not.
 | Give or take away a tag of a tile   | right panel, for the tile in the hand: type a tag and Enter, × to remove it |
 | Draw the zones of a tile            | right panel, *Zones*, for the tile in the hand: choose water, oil, mud or spring, then drag a rectangle on the big tile; *erase*, or Shift, removes the zone under the mouse |
 | Draw the collision boxes of a tile  | right panel, *Collisions*: *wall* (drag from one end to the other, with a thickness: any direction), *rectangle*, *polygon* (click the corners, double-click or click the first one to close) or *erase* (or Shift) |
+| Draw the checkpoints (gates)        | K, or *Checkpoints*, then drag on the map: a gate is drawn from one end to the other; drag an end to move it, the middle to move it whole, click one to select it, then Delete removes it and `[` `]` change its place in the course (the numbers follow). The first gate, in green, is the start line; the arrow shows the way. The gates are shown (faintly) when the tool is off |
 | Show the zones on the map           | Z, or *Zones*                                     |
 | Undo, redo                          | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y           |
 | Show the collision boxes, the grid  | B, G                                              |

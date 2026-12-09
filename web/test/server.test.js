@@ -150,3 +150,21 @@ test("the zones of a tile are saved on its line, and a zone which is wrong refus
 	assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), tileset, "the refused ones changed nothing");
 	assert.equal((await put("/save/levels/mine.json", { ...LEVEL, zones })).status, 400, "the level has no zones: they are in the tiles");
 }));
+
+test("the checkpoints of a level are saved when they are right, and refused when they are not", () => with_server(async ({ put, repository }) => {
+	const gate = { a: [10, 0], b: [10, 100] };
+	assert.equal((await put("/save/levels/race.json", { ...LEVEL, checkpoints: [gate, { a: [0, 50], b: [100, 50] }] })).status, 200);
+	const text = readFileSync(join(repository, "resources/levels/race.json"), "utf8");
+	assert.deepEqual(JSON.parse(text).checkpoints, [gate, { a: [0, 50], b: [100, 50] }]);
+	assert.match(text, /\t\t\{"a":\[10,0\],"b":\[10,100\]\},\n/, "a gate takes a line");
+	const refused = async (checkpoints) => (await put("/save/levels/bad.json", { ...LEVEL, checkpoints })).status === 400;
+	assert.ok(await refused("no"), "not a list");
+	assert.ok(await refused([{ a: [0, 0], b: [0, 0] }]), "no length");
+	assert.ok(await refused([{ a: [0, 0], b: [101, 0] }]), "outside of the map (100 x 100 pixels)");
+	assert.ok(await refused([{ a: [0.5, 0], b: [10, 0] }]), "not whole numbers");
+	assert.ok(await refused([{ a: [0, 0], b: [10, 0], c: 1 }]), "unknown field");
+	assert.ok(await refused(Array.from({ length: 101 }, () => gate)), "too many");
+	// Without gates the file is the same as before
+	assert.equal((await put("/save/levels/plain.json", { ...LEVEL, checkpoints: [] })).status, 200);
+	assert.equal("checkpoints" in JSON.parse(readFileSync(join(repository, "resources/levels/plain.json"), "utf8")), false);
+}));
