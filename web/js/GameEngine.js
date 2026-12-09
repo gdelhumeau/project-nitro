@@ -11,6 +11,7 @@
 
 import { CL_System, CL_Sprite, load_image, CL_KEY_F7, CL_KEY_P, CL_KEY_F11, CL_KEY_F } from "./clanlib.js";
 import { KeyboardKey } from "./KeyboardKey.js";
+import { PadMenu } from "./PadMenu.js";
 import { Window } from "./Window.js";
 import { WorldDisplay } from "./WorldDisplay.js";
 import { PhysicsEngine, PIXELS_PER_METRE, TIME_STEP } from "./PhysicsEngine.js";
@@ -152,6 +153,7 @@ export class GameEngine {
 
 	async init(canvas, level_name) {
 		this._window.manage(canvas);
+		this._pad_menu = new PadMenu(this._window.get_ic());
 		// A click on a car (or on its label) in the spectator mode: the screen follows it
 		canvas.addEventListener("pointerdown", (e) => this._click(...this._window.view_point(e.clientX, e.clientY)));
 
@@ -629,6 +631,7 @@ export class GameEngine {
 		this._count_frame(now);
 
 		const ic = this._window.get_ic();
+		ic.update_pad();
 		if (this._key_editor.get(ic)) {
 			if (this._editor.active) this.play();
 			else this.edit();

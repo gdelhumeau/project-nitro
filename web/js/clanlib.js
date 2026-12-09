@@ -189,6 +189,8 @@ export class CL_Sprite {
 /************************************************************************/
 /* Keyboard and joystick                                                */
 /************************************************************************/
+import { load_bindings, read_pad } from "./Gamepad.js";
+
 export const CL_KEY_UP = "ArrowUp";
 export const CL_KEY_DOWN = "ArrowDown";
 export const CL_KEY_LEFT = "ArrowLeft";
@@ -207,21 +209,15 @@ export class CL_InputDevice {
 	constructor() {
 		this.down = new Set();
 		this.pressed = new Set();
+		/** The keys which the gamepad is pushing (see CL_InputContext.update_pad) */
+		this.pad = new Set();
 	}
 
 	press(key) { this.down.add(key); this.pressed.add(key); }
 	release(key) { this.down.delete(key); }
 	release_all() { this.down.clear(); this.pressed.clear(); }
 	end_frame() { this.pressed.clear(); }
-	get_keycode(key) { return this.down.has(key) || this.pressed.has(key); }
-}
-
-/** A gamepad of the browser, seen as a ClanLib joystick */
-export class CL_Joystick {
-
-	constructor(gamepad) { this._gamepad = gamepad; }
-	get_axis(axis) { return this._gamepad.axes[axis] ?? 0; }
-	get_keycode(button) { return this._gamepad.buttons[button]?.pressed ?? false; }
+	get_keycode(key) { return this.down.has(key) || this.pressed.has(key) || this.pad.has(key); }
 }
 
 export class CL_InputContext {
@@ -231,12 +227,45 @@ export class CL_InputContext {
 		this._read_gamepads = read_gamepads;
 		this._stick = 0;
 		this._throttle = 0;
+		/** What each action of the gamepad is (see Gamepad.js), and whether it counts (not while it is being set) */
+		this.bindings = load_bindings();
+		this.pad_enabled = true;
+		this._pad_stick = 0;
+		/** The actions the gamepad asks just now, from 0 to 1 (for the menu) */
+		this.pad_actions = null;
+	}
+
+	/**
+	* Reads the first gamepad: what it asks becomes keys (the keyboard of the game does not know the difference) and the steering
+	* stick. To call once per frame.
+	*/
+	update_pad() {
+		const keys = this.keyboard.pad;
+		keys.clear();
+		this._pad_stick = 0;
+		const pad = this._gamepads()[0];
+		this.pad_actions = pad ? read_pad(this.bindings, pad) : null;
+		if (!pad || !this.pad_enabled) return;
+		const { left, right, gas, brake, fire, item } = this.pad_actions;
+		// A stick steers as far as it is pushed, a button fully (the car turns to the left when the stick is negative)
+		const steer = right - left;
+		const analog = (id) => this.bindings[id].axis !== undefined;
+		if (analog("left") && analog("right")) this._pad_stick = steer;
+		else {
+			if (left > 0) keys.add(CL_KEY_LEFT);
+			if (right > 0) keys.add(CL_KEY_RIGHT);
+		}
+		if (gas > 0) keys.add(CL_KEY_UP);
+		if (brake > 0) keys.add(CL_KEY_DOWN);
+		if (fire > 0) keys.add("Space");
+		if (item > 0) keys.add("KeyX");
 	}
 
 	/** The steering stick of a touch screen, from -1 (left) to 1 (right) */
 	set_stick(value) { this._stick = value; }
 
-	get_stick() { return this._stick; }
+	/** The steering stick of the touch screen, or else the steering of a gamepad */
+	get_stick() { return this._stick || this._pad_stick; }
 
 	/** The other stick, from -1 (full reverse) to 1 (full throttle) */
 	set_throttle(value) { this._throttle = value; }
@@ -249,5 +278,6 @@ export class CL_InputContext {
 
 	get_joystick_count() { return this._gamepads().length; }
 
-	get_joystick() { return new CL_Joystick(this._gamepads()[0]); }
+	/** The gamepad which drives, as the browser gives it (or undefined) */
+	get_pad() { return this._gamepads()[0]; }
 }

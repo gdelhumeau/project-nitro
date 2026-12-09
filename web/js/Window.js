@@ -52,7 +52,7 @@ export class Window {
 			this.shift = e.shiftKey;
 			// Leave the shortcuts of the browser alone, and the fields of the page
 			if (e.metaKey || e.ctrlKey) return;
-			if (e.target instanceof Element && e.target.closest("input, select, textarea")) return;
+			if (e.target instanceof Element && e.target.closest("input, select, textarea, #pad")) return;
 			if (GAME_KEYS.includes(e.code)) e.preventDefault();
 			if (!e.repeat) keyboard.press(key_of(e));
 		});

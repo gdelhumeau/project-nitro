@@ -34,6 +34,7 @@ browser keeps an old file. The level is `riverside`; `?level=kazu` is the old on
 | Reverse      | Down     | Button 0         |
 | Turn         | Left, Right | Left stick    |
 | Fire a rocket | Space   |                  |
+| Gamepad menu | G | a USB gamepad drives as soon as a button is pushed (the browser only shows it then). Menu: click *Change* by an action, then push the button or the stick you want; a row lights up when the controller pushes it (test). Default: stick left/right steers (by degrees), button 1 accelerates, 2 brakes and reverses, 3 fires a rocket, 4 uses the crate weapon. Kept in the browser (`localStorage`); a button taken from another action swaps places with it. `js/Gamepad.js` (rules), `js/PadMenu.js` (menu) |  |
 | Use the weapon of a crate | X | drive into a crate (`?`) to take one weapon at random (one at a time); X uses it. Shockwave: throws the cars within 14 m away, and dazes the dogs and cows. Mine: left behind, goes off on the first car (yours too) after 1 s. Mud bomb: lobbed 24 m ahead, a patch of mud for 14 s. Turbo: 2 s, the engine pushes 2.6 times harder. Harpoon: hooks the nearest car ahead (6 to 45 m, in line) and pulls you to it for 1.8 s; with nobody to hook you keep it. Frag rocket: breaks up into three after 0.8 s. The crate is back after 12 s. The AI uses them at their moment (`Driver.item_wanted`), as often as its character likes (`js/Crates.js`, `js/Weapons.js`) |  |
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |

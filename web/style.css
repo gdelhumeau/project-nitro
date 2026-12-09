@@ -394,3 +394,29 @@ html, body {
     background: #6b5400;
     border-color: #fc0;
 }
+
+/* The menu of the gamepad (G) */
+#pad {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(440px, 92vw);
+    padding: 14px 18px;
+    color: white;
+    background: rgba(10, 10, 10, 0.88);
+    border: 1px solid #666;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+#pad h2 { margin: 0 0 6px; font-size: 18px; }
+#pad .status { margin: 0 0 10px; color: #ccc; font-size: 12px; }
+#pad .note { margin: 10px 0; color: #aaa; font-size: 11px; }
+#pad .row { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 4px; }
+#pad .row .name { flex: 1; }
+#pad .row .value { width: 170px; color: #ffd23a; text-align: right; }
+#pad .row.on { background: #2d6b2d; }
+#pad .row.choosing { background: #6b4a12; }
+#pad .buttons { display: flex; justify-content: space-between; }
+#pad button { font: inherit; padding: 3px 10px; cursor: pointer; }

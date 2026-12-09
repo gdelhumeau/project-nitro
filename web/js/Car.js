@@ -29,7 +29,6 @@ export function steering_lock(speed) {
 // The car starts at 30 m, 30 m (y goes up in the physics world), facing the right of the screen
 const START_POSITION = Vec2(30, -30);
 const START_ANGLE = -Math.PI / 2;
-const SEUIL_SENSIBILITE_JOYSTICK = 0.5;
 const ENGINE_FORCE = 640;
 /** The turbo: the engine pushes this many times harder, even with no gas */
 const BOOST_FACTOR = 2;
@@ -234,19 +233,10 @@ export class Car {
 	/** Car events (inputs) */
 	events(ic) {
 		const keyboard = ic.get_keyboard();
-		let key_left = keyboard.get_keycode(CL_KEY_LEFT);
-		let key_right = keyboard.get_keycode(CL_KEY_RIGHT);
-		let key_up = keyboard.get_keycode(CL_KEY_UP);
-		let key_down = keyboard.get_keycode(CL_KEY_DOWN);
-
-		// MANAGING JOYSTICK
-		if (ic.get_joystick_count() > 0) {
-			const joystick = ic.get_joystick();
-			key_left = key_left || joystick.get_axis(0) < -SEUIL_SENSIBILITE_JOYSTICK;
-			key_right = key_right || joystick.get_axis(0) > SEUIL_SENSIBILITE_JOYSTICK;
-			key_up = key_up || joystick.get_keycode(1);
-			key_down = key_down || joystick.get_keycode(0);
-		}
+		const key_left = keyboard.get_keycode(CL_KEY_LEFT);
+		const key_right = keyboard.get_keycode(CL_KEY_RIGHT);
+		const key_up = keyboard.get_keycode(CL_KEY_UP);
+		const key_down = keyboard.get_keycode(CL_KEY_DOWN);
 
 		// ENGINE : the keys give everything, the stick of a touch screen as much as
 		// it is pushed up (forward) or down (brake, then reverse)

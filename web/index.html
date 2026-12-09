@@ -21,7 +21,14 @@
             <div class="knob"></div>
         </div>
     </div>
-    <p id="help">Arrows drive &middot; Space rocket &middot; X crate weapon &middot; R blow up and respawn &middot; A AI cars &middot; D level &middot; Shift+A autopilot &middot; S spectator (click a car) &middot; <b>N what the AIs see</b> &middot; P physics &middot; E editor &middot; F full screen</p>
+    <div id="pad" hidden role="dialog" aria-label="Gamepad">
+        <h2>Gamepad</h2>
+        <p class="status"></p>
+        <div class="rows"></div>
+        <p class="note">Click <i>Change</i>, then push the button (or move the stick) you want. A row lights up when the controller pushes it: that is the test.</p>
+        <div class="buttons"><button type="button" class="defaults">Defaults</button><button type="button" class="close">Close (G)</button></div>
+    </div>
+    <p id="help">Arrows drive &middot; Space rocket &middot; X crate weapon &middot; R blow up and respawn &middot; A AI cars &middot; D level &middot; Shift+A autopilot &middot; S spectator (click a car) &middot; G gamepad &middot; <b>N what the AIs see</b> &middot; P physics &middot; E editor &middot; F full screen</p>
     <script type="module" src="js/main.js"></script>
 </body>
 </html>

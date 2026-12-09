@@ -123,8 +123,10 @@ test("the throttle stick gives as much as it is pushed", () => {
 
 test("a gamepad drives too", () => {
 	const { engine, car } = new_car();
-	const buttons = [{ pressed: false }, { pressed: true }];
-	car.events(new CL_InputContext(() => [null, { axes: [0], buttons }]));
+	const buttons = [{ pressed: true }, { pressed: false }];
+	const ic = new CL_InputContext(() => [null, { axes: [0], buttons }]);
+	ic.update_pad();
+	car.events(ic);
 	for (let i = 0; i < 80; ++i) engine.step();
 	assert.ok(car.get_position().x > 43);
 });
