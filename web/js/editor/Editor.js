@@ -58,6 +58,9 @@ export class Editor {
 		this._space = false;
 		this._show_boxes = false;
 		this._show_grid = true;
+		/** Inspecting: a click on a cell shows its tile in the panel on the right, and paints nothing (I, or Alt+click) */
+		this._inspecting = false;
+		this._inspected = null;
 		/** The zones of the tiles are shown on the map (Z) */
 		this._show_zones = true;
 		/** The rectangle being drawn on the tile in the hand: { from, to } in pixels of its picture */
@@ -109,6 +112,7 @@ export class Editor {
 			button("Fit", "0: show the whole map", () => this._fit()),
 			this._zones_button = button("▦ Zones", "Z: show the zones of water, oil and mud", () => { this._show_zones = !this._show_zones; }),
 			button("↻ Rotate", "R", () => this._rotate()),
+			this._inspect_button = button("🔍 Inspect", "I: click a cell to see its tile (Alt+click does it too)", () => this._set_inspecting(!this._inspecting)),
 			button("Boxes", "B: show the collision boxes", () => { this._show_boxes = !this._show_boxes; }),
 			this._save_button, this._status);
 
@@ -205,7 +209,7 @@ export class Editor {
 			const choice = element("button", {
 				type: "button", className: "tile",
 				title: tile ? "Tile " + index + (tags.length ? ": " + tags.join(", ") : "") : "Eraser",
-				onclick: () => { this.model.tile = index; this._refresh(); }
+				onclick: () => { this.model.tile = index; this._inspected = null; this._refresh(); }
 			}, canvas);
 			choice.dataset.index = index ?? "";
 			this._tiles.append(choice);
@@ -226,6 +230,7 @@ export class Editor {
 		}
 		this._refresh_props();
 		this._zones_button.classList.toggle("on", this._show_zones);
+		this._inspect_button.classList.toggle("on", this._inspecting);
 		this._refresh_inspector();
 		const [col, row] = this._hover ?? [];
 		const cell = this._hover ? model.level.get_cell(col, row) : null;
@@ -235,7 +240,7 @@ export class Editor {
 		const zone = this._point && this._show_zones ? model.level.zone_at(...this._point) : null;
 		if (zone) rect = (rect ? rect + " · " : "") + zone.type;
 		this._status.textContent = [
-			rect || (this._hover ? col + "," + row + (cell ? " (tile " + cell[0] + ", " + cell[1] + "°)" : " (empty)") : ""),
+			rect || (this._hover ? col + "," + row + (cell ? " (" + model.level.tiles[cell[0]].id + ", " + cell[1] + "°)" : " (empty)") : ""),
 			Math.round(model.zoom * 100) + "%",
 			model.modified ? "● not saved" : "",
 			this._message
@@ -248,7 +253,7 @@ export class Editor {
 		const { model } = this;
 		const none = model.tile === null;
 		this._inspector.classList.toggle("empty", none);
-		this._edit_title.textContent = none ? "Eraser: no tile to edit" : "Tile " + model.tile;
+		this._edit_title.textContent = none ? "Eraser: no tile to edit" : "Tile " + model.level.tiles[model.tile].id + (this._inspected ? " (at " + this._inspected.join(",") + ")" : "");
 		this._zone_choices.style.display = none ? "none" : "";
 		if (none) return;
 		const boxes = this._edit_mode === "boxes";
@@ -268,6 +273,26 @@ export class Editor {
 			}[this._box_tool] + " They turn with the tile on the map (B shows them)."
 			: "Where the tile is water, oil or mud: drag a rectangle on it. The last one drawn wins; zones turn with the tile (Z shows them).";
 		this._draw_zone_canvas();
+	}
+
+	_set_inspecting(on) {
+		this._inspecting = on;
+		if (!on) this._inspected = null;
+		this._refresh();
+	}
+
+	/** Show the tile of a cell in the panel on the right, and where it is in the palette */
+	_inspect(col, row) {
+		this.model.pick(col, row);
+		this._inspected = this.model.tile === null ? null : [col, row];
+		// A filter which hides the tile is taken off, so that the tile can be seen in the palette
+		const tile = this.model.tile === null ? null : this.model.level.tiles[this.model.tile];
+		if (tile && this._tag_filter.value && !(this._tag_filter.value === NO_TAG ? !tile.tags?.length : tile.tags?.includes(this._tag_filter.value))) {
+			this._tag_filter.value = "";
+			this._fill_palette();
+		}
+		this._refresh();
+		this._tiles.querySelector(".tile.selected")?.scrollIntoView({ block: "nearest" });
 	}
 
 	/** The tags of the tile in the hand: they are rebuilt only when the tile or its tags change */
@@ -412,9 +437,8 @@ export class Editor {
 			const cell = this.model.cell_at(x, y);
 			if (e.button === 1 || e.button === 2 || this._space) {
 				this._drag = { kind: "pan", x, y };
-			} else if (e.button === 0 && e.altKey) {
-				if (cell) this.model.pick(...cell);
-				this._refresh();
+			} else if (e.button === 0 && (e.altKey || this._inspecting)) {
+				if (cell) this._inspect(...cell);
 			} else if (e.button === 0 && cell) {
 				// A rectangle from this cell to the one where the button is released
 				this._drag = { kind: "rect", erase: e.shiftKey, from: cell, to: cell };
@@ -479,6 +503,7 @@ export class Editor {
 			else if (key === "r") this._act(e, () => this._rotate(e.shiftKey ? -90 : 90));
 			else if (key === "b") this._act(e, () => { this._show_boxes = !this._show_boxes; });
 			else if (key === "g") this._act(e, () => { this._show_grid = !this._show_grid; });
+			else if (key === "i") this._act(e, () => this._set_inspecting(!this._inspecting));
 			else if (key === "0") this._act(e, () => this._fit());
 			else if (key === "+" || key === "=") this._act(e, () => this._zoom(1.25));
 			else if (key === "-") this._act(e, () => this._zoom(0.8));
@@ -836,10 +861,23 @@ export class Editor {
 
 	/** The cell under the mouse, with the tile in the hand as it will be put */
 	_draw_hover(gc, screen) {
+		if (this._inspected) {
+			// The cell which was clicked: its tile is the one in the panel on the right
+			const [x0, y0, x1, y1] = screen(...this._inspected);
+			gc.strokeStyle = "#4df";
+			gc.lineWidth = 3;
+			gc.strokeRect(x0 + 1.5, y0 + 1.5, x1 - x0 - 3, y1 - y0 - 3);
+		}
 		if (!this._hover || this._drag?.kind === "pan") return;
 		const [col, row] = this._hover;
 		const [x0, y0, x1, y1] = screen(col, row);
 		const { tile } = this.model;
+		if (this._inspecting) {
+			gc.strokeStyle = "#4df";
+			gc.lineWidth = 1;
+			gc.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+			return;
+		}
 		if (tile !== null && !this._drag?.erase) {
 			gc.globalAlpha = 0.6;
 			this._draw_tile(gc, this.model.level.tiles[tile], this.model.rotation, x0, y0, x1 - x0, y1 - y0);

@@ -195,6 +195,7 @@ tried as it is on the screen, saved or not.
 | Do                                  | With                                              |
 |-------------------------------------|---------------------------------------------------|
 | Pick a tile, or the eraser (✕)      | the palette on the left; the list above it shows the tiles with one tag |
+| See the tile of a cell              | I (or *Inspect*), then click the cell: the palette goes to its tile and the panel on the right edits it, with its id; Alt+click does it too without the tool. Nothing is painted while inspecting |
 | Fill a rectangle                    | left click and drag: from the cell where you press to the one where you release; a click is one cell; Esc cancels |
 | Erase a rectangle                   | Shift + drag, or the eraser in the hand           |
 | Take the tile of a cell (pipette)   | Alt + click                                       |
