@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decode_png } from "../tools/png.mjs";
-import { draw_surface_tiles, FIRST_TILE, SIZE, SURFACE_TILES } from "../tools/make_surface_tiles.mjs";
+import { draw_surface_tiles, SIZE, SURFACE_TILES, tile_id } from "../tools/make_surface_tiles.mjs";
 
 const folder = new URL("../../resources/tilesets/default/", import.meta.url);
 const asphalt = decode_png(readFileSync(new URL("tiles/TID_000.png", folder)));
@@ -31,7 +31,7 @@ test("the tiles to put side by side join: the left side goes with the right side
 test("the files of the tile set are what the script draws, with the tags which sort them", () => {
 	const tileset = JSON.parse(readFileSync(new URL("tileset.json", folder), "utf8"));
 	draw_surface_tiles(asphalt).forEach((picture, i) => {
-		const tile = tileset.tiles[FIRST_TILE + i];
+		const tile = tileset.tiles.find(({ id }) => id === tile_id(i));
 		assert.deepEqual(tile.tags, SURFACE_TILES[i].tags);
 		const file = decode_png(readFileSync(new URL(tile.image, folder)));
 		assert.deepEqual([...file.pixels], [...picture.pixels], tile.image);

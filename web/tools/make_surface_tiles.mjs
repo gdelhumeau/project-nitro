@@ -1,5 +1,5 @@
 // Draws the tiles of oil and mud, with a script, and adds them to the tile set
-// `default` (tiles 213 to 216), with the zones of oil and mud which they are. Running it again gives the same files.
+// `default` (the tiles TID_213 to TID_216), with the zones of oil and mud which they are. Running it again gives the same files.
 //
 //   node web/tools/make_surface_tiles.mjs
 //
@@ -14,8 +14,9 @@ import { decode_png, encode_png } from "./png.mjs";
 import { tileset_text } from "./json_format.mjs";
 
 export const SIZE = 50;
-/** The number of the first tile drawn here in the tile set */
+/** The number in the id of the first tile drawn here: TID_213 (the ids stay when the tiles around are removed) */
 export const FIRST_TILE = 213;
+export const tile_id = (i) => "TID_" + String(FIRST_TILE + i).padStart(3, "0");
 
 /** What is drawn: the name of the picture, the tags which sort it in the editor, and what it is for */
 export const SURFACE_TILES = [
@@ -200,17 +201,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const folder = new URL("../../resources/tilesets/default/", import.meta.url);
 	const tileset = JSON.parse(readFileSync(new URL("tileset.json", folder), "utf8"));
 	const asphalt = decode_png(readFileSync(new URL("tiles/TID_000.png", folder)));
-	const names = SURFACE_TILES.map((_, i) => "tiles/TID_" + String(FIRST_TILE + i).padStart(3, "0") + ".png");
-	if (tileset.tiles.length !== FIRST_TILE && tileset.tiles.length !== FIRST_TILE + names.length) {
-		throw new Error("The tile set has " + tileset.tiles.length + " tiles: the tiles of the surfaces are expected from " + FIRST_TILE);
-	}
+	const names = SURFACE_TILES.map((_, i) => "tiles/" + tile_id(i) + ".png");
 	mkdirSync(new URL("tiles/", folder), { recursive: true });
 	draw_surface_tiles(asphalt).forEach((picture, i) => {
 		writeFileSync(new URL(names[i], folder), encode_png(picture));
-		const tile = { image: names[i], tags: SURFACE_TILES[i].tags, zones: SURFACE_TILES[i].zones };
-		if (tileset.tiles[FIRST_TILE + i] && tileset.tiles[FIRST_TILE + i].image !== names[i]) throw new Error("Another tile is at " + (FIRST_TILE + i));
-		tileset.tiles[FIRST_TILE + i] = tile;
-		console.log("tile " + (FIRST_TILE + i) + ": " + SURFACE_TILES[i].what);
+		const tile = { id: tile_id(i), image: names[i], tags: SURFACE_TILES[i].tags, zones: SURFACE_TILES[i].zones };
+		// Already there: it is drawn again in place (what was added to it in the editor is kept)
+		const place = tileset.tiles.findIndex(({ id }) => id === tile.id);
+		if (place >= 0) tileset.tiles[place] = { ...tileset.tiles[place], image: tile.image };
+		else tileset.tiles.push(tile);
+		console.log(tile.id + ": " + SURFACE_TILES[i].what);
 	});
 	writeFileSync(new URL("tileset.json", folder), tileset_text(tileset));
 }

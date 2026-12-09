@@ -86,55 +86,70 @@ the tile set it uses.
 
 ```json
 {
-	"version": 1, "tile_width": 50, "tile_height": 50,
+	"version": 2, "tile_width": 50, "tile_height": 50,
 	"tiles": [
-		{"image": "tiles/TID_075.png", "tags": ["pavement"],
+		{"id": "TID_075", "image": "tiles/TID_075.png", "tags": ["pavement"],
 		 "collision_boxes": [{"x": 25, "y": 3, "width": 50, "height": 5, "angle": 0}]}
 	]
 }
 ```
 ```json
 {
-	"version": 1, "tileset": "default", "cols": 100, "rows": 100,
-	"cells": [ [[75, 90], null, [0, 0]], ... ]
+	"version": 2, "tileset": "default", "cols": 100, "rows": 100,
+	"cells": [ [["TID_075", 90], null, ["TID_000", 0]], ... ]
 }
 ```
 
-* A tile is numbered by its place in `tiles`, from 0. The tags are free words
+* A tile is named by its `id` (letters, digits, `-` and `_`, used once): the
+  levels say the id, never the place of the tile in the list, so a tile can be
+  removed or moved without losing the order of the others. The id of the
+  original tiles is the name of their picture; it is never changed. The tags are free words
   (`grass`, `water`…): the game will read some of them to give an effect to a
   tile. The collision boxes belong to the tile, so every level has them.
 * `cells`: one array per row of the map, from top to bottom. A cell is
-  `[tile number, rotation in degrees]`, or `null` when empty. The rotation is
+  `[tile id, rotation in degrees]`, or `null` when empty. The rotation is
   0, 90, 180 or 270.
 * A tile can have `zones` (optional), like its collision boxes: rectangles of
   its picture, in pixels (`x`, `y`, `width`, `height`, from the top left), with
   a type: `water`, `oil` or `mud`. They are what changes how the car behaves,
-  whatever the colours say (a shore tile is half water: tile 193 has its
+  whatever the colours say (a shore tile is half water: `TID_193` has its
   left 32 pixels). They turn with the tile, and where they overlap the last
   one wins. A level has no zone of its own. See "Zones" below.
 * A collision box is `{x, y, width, height, angle}`: `x`, `y` is its centre in
   the picture (pixels from the top left), `width` and `height` its sides before
   it is turned, and `angle` its turn in degrees, clockwise on the screen, as the
-  rotation of a tile. A wall in biais, like the diagonal of tile 40, is a thin
+  rotation of a tile. A wall in biais, like a diagonal, is a thin
   box with an angle. The angle turns with the tile on the map. (The C++ game
-  ignored the angle; none of the 213 original tiles had one.)
+  ignored the angle; none of the original tiles had one.)
 * A tile can also have `collision_polygons`: `{"points": [[x, y], ...]}` in
   pixels of the picture, from 3 to 12 corners, convex (the editor keeps the
   convex hull of the corners clicked). For a wall which is a triangle, like the
-  grey side of the diagonal tile 40, which a rectangle cannot cover. They turn
+  grey side of the diagonal tile `TID_040`, which a rectangle cannot cover. They turn
   with the tile.
 * Not read by the game: `collision_lines` (ignored, as in the C++ game). They
   are kept so that nothing is lost.
 
-`tools/migrate_to_tileset.mjs` made these files once, from the tile set
-`default.ts` and the levels `kazu.lvl` and `kazu-keph.lvl` of the Java editor
-(`.lvl`: a zip with an XML, where each level carried a copy of its tiles).
-The tiles of `default.ts` keep their numbers (0 to 119); the 93 pictures which
-only the levels had come after. A picture has the same tags and boxes in every
-level: `kazu`, which had no collision box, now has the walls of its tiles.
-The migration turns the rotation 260, which the Java editor wrote when it meant
-270, into 270. The `.lvl` files are still in `resources/levels/`, and the tests
-compare the new files with them.
+These files were made once from the tile set `default.ts` and the levels
+`kazu.lvl` and `kazu-keph.lvl` of the Java editor (`.lvl`: a zip with an XML,
+where each level carried a copy of its tiles), by `tools/migrate_to_tileset.mjs`
+(files of version 1, where a tile was its place in the list). A picture has the
+same tags and boxes in every level: `kazu`, which had no collision box, got the
+walls of its tiles. The migration turns the rotation 260, which the Java editor
+wrote when it meant 270, into 270. Then `tools/migrate_to_ids.mjs` gave every
+tile its id (version 2). The `.lvl` files are still in `resources/levels/`, but
+the JSON files have been edited since, so nothing compares them any more.
+
+### Tiles which are only another tile turned
+
+A cell has a rotation, so a tile which is another one turned by a quarter turn
+(or the same picture twice) is useless. `node web/tools/dedupe_tiles.mjs` finds
+them by their pixels and says what it would do; `--apply` does it: the cells
+which used the copy now use the original with the rotation added, the copy and
+its picture go, and what the copy had which the original had not (tags, zones,
+collision shapes, turned back) goes to the original. When both have zones or
+collision shapes which differ, the copy is kept and the script says so, so
+that nothing is lost: 30 of the 217 tiles were removed on the first run, 4 were
+kept. It does not look at mirrored tiles.
 
 ## Zones
 
