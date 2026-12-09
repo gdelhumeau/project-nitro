@@ -22,12 +22,12 @@ import { Race, facing_angle } from "./Race.js";
 import { draw_spawns, spawn_placement } from "./Spawns.js";
 import { Navigation } from "./Navigation.js";
 import { Driver, SKILLS } from "./Driver.js";
-import { play_bark, play_boing, play_explosion, play_rocket, play_splash } from "./Sound.js";
+import { play_bark, play_moo, play_boing, play_explosion, play_rocket, play_splash } from "./Sound.js";
 import { draw_navigation_grid, draw_way } from "./NavigationView.js";
 import { Effects } from "./Effects.js";
 import { LeaderTracker, pick_car } from "./Leader.js";
 import { ROCKET_RELOAD, Rockets } from "./Rockets.js";
-import { Dogs } from "./Dogs.js";
+import { COW, Dogs } from "./Dogs.js";
 import { respawn_place } from "./Respawn.js";
 
 const RESOURCES = "../resources/";
@@ -118,6 +118,7 @@ export class GameEngine {
 		this._key_fire = new KeyboardKey(["Space"]);
 		this._fire_wanted = false;
 		this._dogs = new Dogs();
+		this._cows = new Dogs([], COW);
 		this._rockets = new Rockets();
 		this._reload = new Map();
 		/** The explosions and the returns of the cars, and the cars which are out: { car, time, to, ghost, on_back } */
@@ -172,6 +173,7 @@ export class GameEngine {
 
 		this._level = level;
 		this._dogs = new Dogs(level.dogs);
+		this._cows = new Dogs(level.cows, COW);
 		this._place_player();
 		this._start_race();
 		this._set_rivals(RIVALS.length);
@@ -464,15 +466,19 @@ export class GameEngine {
 	_dogs_step(dt) {
 		// A dog which sets off barks, and one which is hit yelps; the nearer to the car on the screen, the louder
 		const loud = (at) => { const c = (this._followed ?? this._car).get_position(); return Math.max(0, 1 - Math.hypot(at.x - c.x, at.y - c.y) / DOG_HEARING); };
-		for (const at of this._dogs.update(dt)) play_bark(loud(at));
+		// The cows moo, the same way
+		const cry = (herd, volume, kind) => (herd === this._cows ? play_moo(volume) : play_bark(volume, kind));
+		for (const herd of [this._dogs, this._cows]) for (const at of herd.update(dt)) cry(herd, loud(at));
 		const bodies = this._entries().map((entry) => entry.car).filter((car) => !this._is_out(car) && !car.hidden).map((car) => {
 			const { x, y } = car.get_position();
 			const heading = { x: -Math.sin(car.get_angle()), y: Math.cos(car.get_angle()) };
 			return { car, points: [-1.6, 0, 1.6].map((d) => ({ x: x + heading.x * d, y: y + heading.y * d })) };
 		});
-		for (const { car, x, y } of this._dogs.hits(bodies)) {
-			car.throw_from(x, y);
-			play_bark(Math.max(0.5, loud({ x, y })), "yelp");
+		for (const herd of [this._dogs, this._cows]) {
+			for (const { car, x, y } of herd.hits(bodies)) {
+				car.throw_from(x, y);
+				cry(herd, Math.max(0.5, loud({ x, y })), "yelp");
+			}
 		}
 	}
 
@@ -480,14 +486,15 @@ export class GameEngine {
 	_rockets_step(dt) {
 		for (const [car, time] of this._reload) this._reload.set(car, Math.max(0, time - dt));
 		const cars = this._entries().map((entry) => entry.car).filter((car) => !this._is_out(car) && !car.hidden);
-		const events = this._rockets.update(dt, cars, (from, to) => this._physics_engine.wall_between(from, to), this._dogs.targets());
+		const events = this._rockets.update(dt, cars, (from, to) => this._physics_engine.wall_between(from, to), [...this._dogs.targets(), ...this._cows.targets()]);
 		for (const event of events) {
 			if (event.type === "car") this._wreck_car(event.car);
 			else if (event.type === "target") {
-				// A dog: it blows up, and comes back later
-				this._dogs.blow_up(event.ref);
-				this._effects.explode(event.x * PIXELS_PER_METRE, -event.y * PIXELS_PER_METRE, 0.6);
-				play_bark(0.8, "yelp");
+				// A dog or a cow: it blows up, and comes back later
+				const cow = this._cows.dogs.includes(event.ref);
+				(cow ? this._cows : this._dogs).blow_up(event.ref);
+				this._effects.explode(event.x * PIXELS_PER_METRE, -event.y * PIXELS_PER_METRE, cow ? 1 : 0.6);
+				if (cow) play_moo(0.9); else play_bark(0.8, "yelp");
 			}
 			else this._effects.explode(event.x * PIXELS_PER_METRE, -event.y * PIXELS_PER_METRE, 0.45);
 		}
@@ -784,7 +791,7 @@ export class GameEngine {
 		}
 		this._world_display.draw(gc, this._window.width, this._window.height);
 		this._draw_splashes(gc);
-		this._dogs.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y, performance.now() / 1000);
+		for (const herd of [this._dogs, this._cows]) herd.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y, performance.now() / 1000);
 		this._rockets.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		this._effects.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		this._draw_names(gc);

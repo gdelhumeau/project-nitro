@@ -20,16 +20,19 @@ export const DOG_DAZE = 1.2;
 export const DOG_GONE = 8;
 /** The size of a dog for a car: the radius of the circle (m) */
 export const DOG_RADIUS = 0.9;
+/** The two kinds of animal: the dog trots; the cow walks slowly, stays long in the middle of the road, and is big (radius in m for the car, the scale of the picture) */
+export const DOG = { name: "dog", speed: DOG_SPEED, wait: DOG_WAIT, radius: DOG_RADIUS, scale: 0.5 };
+export const COW = { name: "cow", speed: 1.4, wait: 4, radius: 2.1, scale: 0.9 };
 /** The picture of a dog is drawn for 10 px to the metre at this scale: about 2 m from the nose to the tail, 1.3 m for the body */
 const DRAW_SCALE = 0.5;
 
 /** Why the dogs are wrong, or null. A dog is { a: [x, y], b: [x, y] }: the two ends of its way, in whole pixels of the map */
-export function dogs_error(dogs, map_width, map_height) {
-	if (!Array.isArray(dogs)) return "dogs is a list";
-	if (dogs.length > MAX_DOGS) return "more than " + MAX_DOGS + " dogs";
+export function dogs_error(dogs, map_width, map_height, what_they_are = "dog") {
+	if (!Array.isArray(dogs)) return what_they_are + "s is a list";
+	if (dogs.length > MAX_DOGS) return "more than " + MAX_DOGS + " " + what_they_are + "s";
 	for (const [i, dog] of dogs.entries()) {
-		const what = "dog " + (i + 1) + ": ";
-		if (typeof dog !== "object" || dog === null || Array.isArray(dog)) return what + "a dog is an object";
+		const what = what_they_are + " " + (i + 1) + ": ";
+		if (typeof dog !== "object" || dog === null || Array.isArray(dog)) return what + "a " + what_they_are + " is an object";
 		for (const key of Object.keys(dog)) if (!["a", "b"].includes(key)) return what + "unknown field " + key;
 		for (const end of [dog.a, dog.b]) {
 			if (!Array.isArray(end) || end.length !== 2 || !Number.isInteger(end[0]) || !Number.isInteger(end[1])
@@ -43,10 +46,11 @@ export function dogs_error(dogs, map_width, map_height) {
 export class Dogs {
 
 	/** list: the dogs of the level, [{ a, b }] in pixels of the map. Each starts at another moment of its way. */
-	constructor(list = []) {
+	constructor(list = [], kind = DOG) {
+		this.kind = kind;
 		this.dogs = list.map(({ a, b }, i) => {
 			const length = Math.hypot(b[0] - a[0], b[1] - a[1]) / PIXELS_PER_METRE;
-			const trip = length / DOG_SPEED + DOG_WAIT;
+			const trip = length / kind.speed + kind.wait;
 			return { a, b, length, trip, time: (i * 1.7) % (2 * trip), daze: 0, gone: 0, was_moving: false };
 		});
 	}
@@ -56,7 +60,7 @@ export class Dogs {
 		const { a, b, length, trip } = dog;
 		const t = dog.time % (2 * trip);
 		const [leg, back] = t < trip ? [t, false] : [t - trip, true];
-		const walk = Math.max(0, Math.min(1, (leg - DOG_WAIT / 2) / (length / DOG_SPEED)));
+		const walk = Math.max(0, Math.min(1, (leg - this.kind.wait / 2) / (length / this.kind.speed)));
 		const along = back ? 1 - walk : walk;
 		const moving = walk > 0 && walk < 1;
 		const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
@@ -91,7 +95,7 @@ export class Dogs {
 			if (dog.daze > 0 || dog.gone > 0) continue;
 			const there = this.position(dog);
 			for (const { car, points } of bodies) {
-				if (points.some((p) => Math.hypot(p.x - there.x, p.y - there.y) < DOG_RADIUS)) {
+				if (points.some((p) => Math.hypot(p.x - there.x, p.y - there.y) < this.kind.radius)) {
 					dog.daze = DOG_DAZE;
 					hits.push({ car, x: there.x, y: there.y });
 					break;
@@ -103,7 +107,7 @@ export class Dogs {
 
 	/** The dogs a rocket can hit, as circles of the physics world: [{ x, y, radius, ref }] */
 	targets() {
-		return this.dogs.filter((dog) => dog.gone <= 0).map((dog) => ({ ...this.position(dog), radius: DOG_RADIUS + 0.4, ref: dog }));
+		return this.dogs.filter((dog) => dog.gone <= 0).map((dog) => ({ ...this.position(dog), radius: this.kind.radius + 0.4, ref: dog }));
 	}
 
 	/** A rocket blew the dog up: it is gone for a while, then comes back from where it started */
@@ -112,6 +116,49 @@ export class Dogs {
 		dog.time = 0;
 		dog.daze = 0;
 		dog.was_moving = false;
+	}
+
+	/** A cow from above: white with black patches, a pink nose, little horns, legs which move slowly, a tail. Same units as the dog. */
+	_draw_cow(gc, dazed, moving, now) {
+		const step = moving ? Math.sin(now * 5) * 3 : 0;
+		gc.fillStyle = "#2a1a0a";
+		for (const [lx, ly, s] of [[10, -9, 1], [10, 9, -1], [-10, -9, -1], [-10, 9, 1]]) gc.fillRect(lx - 3 + s * step, ly - 2, 7, 4);
+		gc.fillStyle = "rgba(0, 0, 0, 0.3)";
+		gc.beginPath();
+		gc.ellipse(2, 3, 22, 12, 0, 0, 2 * Math.PI);
+		gc.fill();
+		gc.strokeStyle = "#222";
+		gc.lineWidth = 2;
+		gc.fillStyle = dazed ? "#ffe8e8" : "#f6f6f0";
+		gc.beginPath();
+		gc.ellipse(0, 0, 20, 11, 0, 0, 2 * Math.PI);
+		gc.fill();
+		gc.stroke();
+		gc.fillStyle = "#222";
+		for (const [px, py, rx, ry] of [[-8, -3, 6, 4], [4, 4, 5, 4], [-2, -7, 3, 2]]) {
+			gc.beginPath();
+			gc.ellipse(px, py, rx, ry, 0.4, 0, 2 * Math.PI);
+			gc.fill();
+		}
+		gc.fillStyle = dazed ? "#ffe8e8" : "#f6f6f0";
+		gc.beginPath();
+		gc.ellipse(22, 0, 8, 6.5, 0, 0, 2 * Math.PI);
+		gc.fill();
+		gc.stroke();
+		gc.fillStyle = "#f0a0b0";
+		gc.beginPath();
+		gc.ellipse(28, 0, 3, 4, 0, 0, 2 * Math.PI);
+		gc.fill();
+		gc.fillStyle = "#e8e0b0";
+		gc.fillRect(19, -9, 3, 3); gc.fillRect(19, 6, 3, 3);
+		gc.fillStyle = "#222";
+		gc.fillRect(24, -4, 2, 2); gc.fillRect(24, 2, 2, 2);
+		gc.strokeStyle = "#222";
+		gc.lineWidth = 2;
+		gc.beginPath();
+		gc.moveTo(-19, 0);
+		gc.lineTo(-27, Math.sin(now * 2) * 4);
+		gc.stroke();
 	}
 
 	/** The dogs, drawn from above: a brown body, a head, a tail, legs which move when it trots */
@@ -123,7 +170,8 @@ export class Dogs {
 			gc.save();
 			gc.translate(x - scroll_x, y - scroll_y);
 			gc.rotate(dazed ? angle + dog.daze * 14 : angle);
-			gc.scale(DRAW_SCALE, DRAW_SCALE);
+			gc.scale(this.kind.scale, this.kind.scale);
+			if (this.kind === COW) { this._draw_cow(gc, dazed, moving, now); gc.restore(); continue; }
 			gc.lineJoin = "round";
 			// A shadow, so that it stands out of the ground
 			gc.fillStyle = "rgba(0, 0, 0, 0.3)";

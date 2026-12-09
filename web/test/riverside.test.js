@@ -143,3 +143,20 @@ test("a rocket blows up a dog, which comes back later from where it started", as
 	for (let i = 0; i < (DOG_GONE + 0.5) / 0.05; ++i) dogs.update(0.05);
 	assert.equal(dogs.targets().length, 1, "back");
 });
+
+test("the cows are slower and bigger than the dogs, and a cow too is thrown at by a car as by a spring", async () => {
+	const { COW, DOG } = await import("../js/Dogs.js");
+	assert.ok(COW.speed < DOG.speed / 2 && COW.radius > 2 * DOG.radius && COW.scale > DOG.scale);
+	const { level } = load();
+	assert.ok(level.cows.length >= 3, "riverside has cows");
+	assert.equal(level.to_json().cows.length, level.cows.length, "and keeps them");
+	const cows = new Dogs([{ a: [0, 0], b: [200, 0] }], COW);
+	const cow = cows.dogs[0];
+	cows.update(0.05);
+	const there = cows.position(cow);
+	assert.equal(cows.hits([{ car: "a", points: [{ x: there.x + 1.8, y: there.y }] }]).length, 1, "a car hits it from 1.8 m (a dog would not be touched)");
+	const waits = [];
+	for (let i = 0; i < 40 / 0.05; ++i) { cows.update(0.05); waits.push(cows.state(cow).moving); }
+	assert.ok(waits.filter(Boolean).length * 0.05 > 25, "it spends most of its time walking across the road, slowly");
+	assert.match(dogs_error([{ a: [0, 0], b: [0, 0] }], 100, 100, "cow"), /cow 1: a and b are the same point/);
+});

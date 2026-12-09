@@ -195,12 +195,19 @@ const dogs = [
 	{ a: [line(XL) - REACH, px(33)], b: [line(XL) + REACH, px(33)] }
 ];
 
+/** The cows: slow and big, they cross the road and stay long in the middle of it (a road is 150 px from its line to its edge) */
+const cows = [
+	{ a: [px(38), line(YT) - REACH], b: [px(38), line(YT) + REACH] },
+	{ a: [line(XR) + REACH, px(11)], b: [line(XR) - REACH, px(11)] },
+	{ a: [line(XL) - REACH, px(35)], b: [line(XL) + REACH, px(35)] }
+];
+
 export function riverside() {
 	const round = ([x, y]) => [Math.round(x), Math.round(y)];
 	return {
 		version: 2, tileset: "default", cols: COLS, rows: ROWS,
 		checkpoints: checkpoints.map(({ a, b }) => ({ a: round(a), b: round(b) })), spawns,
-		dogs: dogs.map(({ a, b }) => ({ a: round(a), b: round(b) })), cells
+		dogs: dogs.map(({ a, b }) => ({ a: round(a), b: round(b) })), cows: cows.map(({ a, b }) => ({ a: round(a), b: round(b) })), cells
 	};
 }
 

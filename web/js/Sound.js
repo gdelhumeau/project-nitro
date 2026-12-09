@@ -76,6 +76,36 @@ export function play_bark(volume = 1, kind = "bark") {
 	}
 }
 
+/** Mooo: a low long note which rises a little then sags, with a slow wobble, through a mouth. volume: 0 to 1 */
+export function play_moo(volume = 1) {
+	const ac = audio();
+	if (!ac || volume <= 0.02) return;
+	const now = ac.currentTime;
+	const oscillator = ac.createOscillator();
+	oscillator.type = "sawtooth";
+	oscillator.frequency.setValueAtTime(95, now);
+	oscillator.frequency.linearRampToValueAtTime(125, now + 0.35);
+	oscillator.frequency.linearRampToValueAtTime(80, now + 1.3);
+	const wobble = ac.createOscillator();
+	wobble.frequency.value = 6;
+	const depth = ac.createGain();
+	depth.gain.value = 5;
+	wobble.connect(depth).connect(oscillator.frequency);
+	const mouth = ac.createBiquadFilter();
+	mouth.type = "bandpass";
+	mouth.Q.value = 3;
+	mouth.frequency.setValueAtTime(350, now);
+	mouth.frequency.linearRampToValueAtTime(700, now + 0.5);
+	mouth.frequency.linearRampToValueAtTime(300, now + 1.3);
+	const gain = ac.createGain();
+	gain.gain.setValueAtTime(0.0001, now);
+	gain.gain.exponentialRampToValueAtTime(0.9 * volume, now + 0.12);
+	gain.gain.setValueAtTime(0.9 * volume, now + 0.9);
+	gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+	oscillator.connect(mouth).connect(gain).connect(ac.destination);
+	for (const node of [oscillator, wobble]) { node.start(now); node.stop(now + 1.5); }
+}
+
 /** Boom: a burst of noise which gets duller, over a low thump which falls */
 export function play_explosion() {
 	const ac = audio();

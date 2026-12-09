@@ -52,7 +52,7 @@ function read_tileset(root, name) {
 }
 
 export function check_level(root, data) {
-	only_keys(data, ["version", "tileset", "cols", "rows", "checkpoints", "spawns", "dogs", "cells"], "level");
+	only_keys(data, ["version", "tileset", "cols", "rows", "checkpoints", "spawns", "dogs", "cows", "cells"], "level");
 	if (data.version !== 2) throw new Refused("Unknown version");
 	if (typeof data.tileset !== "string" || !NAME.test(data.tileset)) throw new Refused("Invalid tile set name");
 	if (!is_integer(data.cols, 1, 2000) || !is_integer(data.rows, 1, 2000)) throw new Refused("Invalid size of map");
@@ -79,6 +79,10 @@ export function check_level(root, data) {
 	}
 	if (data.dogs !== undefined) {
 		const error = dogs_error(data.dogs, data.cols * tileset.tile_width, data.rows * tileset.tile_height);
+		if (error) throw new Refused(error);
+	}
+	if (data.cows !== undefined) {
+		const error = dogs_error(data.cows, data.cols * tileset.tile_width, data.rows * tileset.tile_height, "cow");
 		if (error) throw new Refused(error);
 	}
 	return level_text(data);

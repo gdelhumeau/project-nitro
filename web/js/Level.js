@@ -64,6 +64,8 @@ export class Level {
 		this.spawns = [];
 		/** The dogs which cross the road: [{ a: [x, y], b: [x, y] }] in pixels of the map */
 		this.dogs = [];
+		/** The cows, the same way: [{ a, b }]: slow, big, they stay long on the road */
+		this.cows = [];
 		this._map = [];
 	}
 
@@ -131,6 +133,9 @@ export class Level {
 		const walkers_error = dogs_error(data.dogs ?? [], data.cols * tileset.tile_width, data.rows * tileset.tile_height);
 		if (walkers_error) throw new Error("Dogs: " + walkers_error);
 		this.dogs = (data.dogs ?? []).map(({ a, b }) => ({ a: [...a], b: [...b] }));
+		const herd_error = dogs_error(data.cows ?? [], data.cols * tileset.tile_width, data.rows * tileset.tile_height, "cow");
+		if (herd_error) throw new Error("Cows: " + herd_error);
+		this.cows = (data.cows ?? []).map(({ a, b }) => ({ a: [...a], b: [...b] }));
 		if (data.zones !== undefined) throw new Error("The zones belong to the tiles now, not to the level");
 		if (data.cells.length !== this.nb_rows || data.cells.some((row) => row.length !== this.nb_cols)) {
 			throw new Error("The map is not " + this.nb_cols + " x " + this.nb_rows);
@@ -332,7 +337,8 @@ export class Level {
 		const checkpoints = this.checkpoints.map(({ a, b }) => ({ a: [...a], b: [...b] }));
 		const spawns = this.spawns.map((spawn) => ({ ...spawn }));
 		const dogs = this.dogs.map(({ a, b }) => ({ a: [...a], b: [...b] }));
-		return { ...json, ...(checkpoints.length ? { checkpoints } : {}), ...(spawns.length ? { spawns } : {}), ...(dogs.length ? { dogs } : {}), cells };
+		const cows = this.cows.map(({ a, b }) => ({ a: [...a], b: [...b] }));
+		return { ...json, ...(checkpoints.length ? { checkpoints } : {}), ...(spawns.length ? { spawns } : {}), ...(dogs.length ? { dogs } : {}), ...(cows.length ? { cows } : {}), cells };
 	}
 
 	/** Load a level (levels/<name>.json) with its tile set (tilesets/<name>/tileset.json) and the pictures */

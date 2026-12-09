@@ -145,6 +145,10 @@ the tile set it uses.
   way than the others. A car which touches one (middle, nose or tail) is thrown away
   from it as by a spring (`Car.throw_from`), and the dog is dazed for 1.2 s
   (`js/Dogs.js`). A rocket (Space) which hits a dog blows it up: it is gone for 8 s, then starts again from its first end. A dog barks when it sets off across the road and yelps when it is hit (`play_bark`, louder the nearer it is to the car on the screen). At most 30. There is no tool for them in the editor yet: write them in the file.
+* `cows` (optional): the same format as `dogs`, for cows: big (a car touches one from 2.1 m), slow
+  (1.4 m/s, so about 27 s to cross the road), and they wait 4 s at each end. A car which hits one
+  is thrown away like with a dog; a rocket blows it up (8 s). It moos (`play_moo`) when it sets off.
+
 * A tile can have `zones` (optional), like its collision boxes: rectangles of
   its picture, in pixels (`x`, `y`, `width`, `height`, from the top left), with
   a type: `water`, `oil`, `mud` or `spring`. They are what changes how the car behaves,
