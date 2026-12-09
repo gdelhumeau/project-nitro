@@ -12,7 +12,7 @@
 import { GameEngine } from "./GameEngine.js";
 
 const asked = new URLSearchParams(location.search).get("level");
-const level_name = /^[\w-]+$/.test(asked ?? "") ? asked : "kazu-keph";
+const level_name = /^[\w-]+$/.test(asked ?? "") ? asked : "kazu";
 
 const game = new GameEngine();
 game.init(document.getElementById("game"), level_name)

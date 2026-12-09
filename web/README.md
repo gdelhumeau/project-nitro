@@ -22,8 +22,8 @@ The C++ sources are on the `old-school-cpp` branch.
 
 Then open <http://localhost:8080/web/>. A server is needed: browsers don't load
 modules from `file://`. After a change, force the reload (Cmd+Shift+R) if the
-browser keeps an old file. `?level=kazu` chooses another level of
-`resources/levels`.
+browser keeps an old file. The level is `kazu` (named after Raphaël's nickname);
+`?level=kazu-keph` chooses another level of `resources/levels`.
 
 | Action       | Keys     | Gamepad          |
 |--------------|----------|------------------|
