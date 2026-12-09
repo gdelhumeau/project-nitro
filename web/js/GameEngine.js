@@ -32,8 +32,16 @@ const MAX_DELTA_TIME = 100;
 /** Seconds without a fall after one: a level which puts the start in the water gives a splash a second, not 80 */
 const FALL_PAUSE = 1;
 
-/** The leader of the screen changes when another car is this far ahead (progress, in px) for this long (s) */
-const LEADER_MARGIN = 60;
+/** A car of the AI which has not gone on by this much (progress, in gates) in this many seconds is put back on the road, as the player can with R */
+const STALL_TIME = 6;
+const STALL_PROGRESS = 0.04;
+
+/** The time between the cars on the grid and the start (s), and how long GO! stays on the screen */
+const COUNTDOWN = 3;
+const GO_TIME = 0.8;
+
+/** The leader of the screen changes when another car is this far ahead (progress, in gates) for this long (s) */
+const LEADER_MARGIN = 0.08;
 const LEADER_DELAY = 0.8;
 
 /**
@@ -90,6 +98,9 @@ export class GameEngine {
 		this._challenger = { index: 0, since: 0 };
 		/** The cars of the AI which are in the race: { name, car, race, driver, px, fall_pause } */
 		this._rivals = [];
+		/** Seconds before the start (the cars hold still), and then since the start while GO! shows */
+		this._countdown = 0;
+		this._go = 0;
 		/** Their cars, made once, by name */
 		this._rival_cars = new Map();
 		this._skill = "normal";
@@ -296,6 +307,7 @@ export class GameEngine {
 		else this._car.reset();
 		this._start_race();
 		this._fall_pause = 0;
+		this._countdown = COUNTDOWN;
 		for (const { name, file, position, angle } of grid.rivals) {
 			if (!this._rival_cars.has(name)) {
 				const car = new Car();
@@ -312,7 +324,7 @@ export class GameEngine {
 			car.clear_tracks();
 			this._physics_engine.add_car(car);
 			const race = new Race(this._level.checkpoints);
-			this._rivals.push({ name, car, race, driver: this._new_driver(race, car), px: this._point_of(car), fall_pause: 0 });
+			this._rivals.push({ name, car, race, driver: this._new_driver(race, car), px: this._point_of(car), fall_pause: 0, stall: { time: 0, progress: race.progress(this._point_of(car)) } });
 		}
 		this._show_cars();
 	}
@@ -331,6 +343,18 @@ export class GameEngine {
 			const here = this._point_of(car);
 			race.update(rival.px, here);
 			rival.px = here;
+			// Not going on for a while (a jam, a dead end): back on the road, still, facing the way of the course
+			rival.stall.time += TIME_STEP;
+			if (this._countdown > 0) rival.stall.time = 0;
+			if (rival.stall.time >= STALL_TIME) {
+				const progress = race.progress(here);
+				if (progress - rival.stall.progress < STALL_PROGRESS && race.active) {
+					const { x, y, direction } = race.recovery();
+					car.reset({ x: x / PIXELS_PER_METRE, y: -y / PIXELS_PER_METRE }, facing_angle(direction));
+					rival.px = this._point_of(car);
+				}
+				rival.stall = { time: 0, progress: race.progress(rival.px) };
+			}
 			if (car.is_in_water() && rival.fall_pause === 0) {
 				const at = car.recover();
 				rival.fall_pause = FALL_PAUSE;
@@ -420,8 +444,16 @@ export class GameEngine {
 		this._splashes = this._splashes.filter(({ age }) => age < SPLASH_DURATION);
 		this._pending_time += elapsed / 1000;
 		while (this._pending_time >= TIME_STEP) {
-			if (this._pilot) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
-			this._rivals_controls();
+			if (this._countdown > 0) {
+				// On the grid: every car holds still until the start
+				for (const { car } of this._entries()) car.drive({ gas: 0, brake: 1, steering: 0 });
+				this._countdown -= TIME_STEP;
+				if (this._countdown <= 0) this._go = GO_TIME;
+			} else {
+				this._go = Math.max(0, this._go - TIME_STEP);
+				if (this._pilot) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
+				this._rivals_controls();
+			}
 			this._physics_engine.step();
 			this._rivals_after_step();
 			this._fall_pause = Math.max(0, this._fall_pause - TIME_STEP);
@@ -511,6 +543,18 @@ export class GameEngine {
 		for (const { name, race } of this._rivals) {
 			gc.fillText(name + ": lap " + (race.lap + 1) + " · gate " + (race.next + 1), 10, y);
 			y += 20;
+		}
+		if (this._countdown > 0 || this._go > 0) {
+			gc.font = "bold 120px Verdana, sans-serif";
+			gc.textAlign = "center";
+			gc.textBaseline = "middle";
+			gc.lineWidth = 8;
+			gc.strokeStyle = "black";
+			const text = this._countdown > 0 ? String(Math.ceil(this._countdown)) : "GO!";
+			gc.strokeText(text, this._window.width / 2, this._window.height / 3);
+			gc.fillStyle = this._countdown > 0 ? "#fe3" : "#3f6";
+			gc.fillText(text, this._window.width / 2, this._window.height / 3);
+			gc.textAlign = "start";
 		}
 		this._window.display();
 	}

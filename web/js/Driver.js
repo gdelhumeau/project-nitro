@@ -46,6 +46,8 @@ const CAR_WIDTH = 6;
 const AVOID_STEER = 1.3;
 /** A car which is slowing down for the one in front keeps this gap (m) */
 const GAP = 7;
+/** Each driver follows the way a little to one side (at most this far, in m), so that they do not all aim at the same line */
+const LANE_WIDTH = 2.4;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const turn_between = (a, b) => Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
@@ -66,11 +68,31 @@ export class Driver {
 		this._others = () => [];
 		/** To pass on one side or the other when a car is right in front: each driver has its own */
 		this._side = random() < 0.5 ? 1 : -1;
+		/** How far to the left of the way (m, negative: to the right) the driver keeps; it is always the same */
+		this.lane = (random() * 2 - 1) * LANE_WIDTH;
 		/** How many times the driver has been stuck and backed up */
 		this.stuck_count = 0;
 		this._error = 0;
 		/** What it decided last, to see it in the tests and on the screen */
 		this.target = null;
+	}
+
+	/**
+	* The point of the way, moved to the side by the lane of the driver: less when there is no room there (a wall, the water),
+	* none when there is none: in a narrow road all the cars aim at the middle.
+	*/
+	_in_lane(way, index) {
+		const point = way[index];
+		const before = way[Math.max(0, index - 1)];
+		const after = way[Math.min(way.length - 1, index + 1)];
+		const length = Math.hypot(after.x - before.x, after.y - before.y);
+		if (length === 0) return point;
+		const left = { x: -(after.y - before.y) / length, y: (after.x - before.x) / length };
+		for (let share = 1; share > 0.2; share -= 0.4) {
+			const moved = { x: point.x + left.x * this.lane * share, y: point.y + left.y * this.lane * share };
+			if (this._navigation.open(moved.x, moved.y)) return moved;
+		}
+		return point;
 	}
 
 	/** The cars the driver has to keep away from: a function which gives them (not its own) */
@@ -86,7 +108,7 @@ export class Driver {
 		if (way.length < 2) return { gas: 0.3, brake: 0, steering: 0 };
 
 		// Where to aim: the point of the way which is `look` metres ahead
-		const target = way[Math.min(way.length - 1, Math.round(look / STEP))];
+		const target = this._in_lane(way, Math.min(way.length - 1, Math.round(look / STEP)));
 		this.target = target;
 		const heading = { x: -Math.sin(car.get_angle()), y: Math.cos(car.get_angle()) };
 		let error = turn_between(heading, { x: target.x - x, y: target.y - y });

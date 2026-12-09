@@ -171,3 +171,28 @@ test("a fast car behind a slow one goes round it or follows it, and does not pus
 	assert.ok(aware.touching < alone.touching / 3 && aware.touching < 1.5, "looking, they touch for " + aware.touching + " s against " + alone.touching);
 	assert.ok(aware.fast > 80, "and the fast one is still going: it is at " + aware.fast + " m");
 });
+
+test("each driver follows the way a little to one side, always the same side, never into a wall", () => {
+	const level = ring_level();
+	const engine = new PhysicsEngine();
+	engine.init_level(level);
+	const navigation = new Navigation(engine, level);
+	const car = new Car();
+	car.init({ set_alpha() {}, draw() {} });
+	car.init_physics(engine, { position: { x: 30, y: -25 }, angle: -Math.PI / 2 });
+	const aim = (lane) => {
+		const driver = new Driver(navigation, new Race(level.checkpoints), "normal", seeded(1));
+		driver.lane = lane;
+		driver.controls(car, TIME_STEP);
+		return driver.target;
+	};
+	const [middle, left, right] = [aim(0), aim(2), aim(-2)];
+	// The car goes to the right of the map: its left is the top of the map (y up in the world)
+	assert.ok(left.y > middle.y + 1 && right.y < middle.y - 1, "left " + left.y + ", middle " + middle.y + ", right " + right.y);
+	assert.deepEqual(aim(2), left, "always the same");
+	// Very far to the side: not in the wall, the aim comes back towards the middle
+	const far = aim(40);
+	assert.ok(navigation.open(far.x, far.y), "the aim is on the road");
+	const drivers = Array.from({ length: 20 }, (_, i) => new Driver(navigation, new Race(level.checkpoints), "normal", seeded(i + 1)).lane);
+	assert.ok(Math.max(...drivers) - Math.min(...drivers) > 2, "the drivers do not all have the same lane");
+});
