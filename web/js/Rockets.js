@@ -14,7 +14,7 @@ import { PIXELS_PER_METRE } from "./PhysicsEngine.js";
 /** The speed of a rocket, more than the car which fires it (m/s); how far it goes (m); the time before a car can fire again (s) */
 export const ROCKET_SPEED = 70;
 export const ROCKET_RANGE = 110;
-export const ROCKET_RELOAD = 2.5;
+export const ROCKET_RELOAD = 5;
 /** A rocket starts this far in front of the middle of the car (m), and does not hit the car which fired it for a moment (s) */
 export const ROCKET_MUZZLE = 3.3;
 const OWN_CAR_SAFE_TIME = 0.3;
