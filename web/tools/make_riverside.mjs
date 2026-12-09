@@ -1,4 +1,4 @@
-// Draws the level `riverside`, with a script: wide roads (8 tiles, 40 m), a figure of eight with a
+// Draws the level `riverside`, with a script: wide roads (10 tiles, 50 m), a figure of eight with a
 // crossroads, two bridges over a river, forests, mud, oil, arrows, a start grid, gates, and dogs.
 //
 //   node web/tools/make_riverside.mjs
@@ -9,12 +9,12 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { level_text } from "./json_format.mjs";
 
-const [COLS, ROWS, T] = [68, 54, 50];
-/** The middle lines of the roads, in tiles: a road is 8 tiles wide, 4 on each side of the line, which is the edge of tile c */
-const [BEFORE, AFTER] = [4, 3];
-const [XL, XM, XR, YT, YM, YB] = [10, 34, 58, 8, 26, 44];
+const [COLS, ROWS, T] = [100, 80, 50];
+/** The middle lines of the roads, in tiles: a road is 10 tiles wide, 5 on each side of the line, which is the edge of tile c */
+const [BEFORE, AFTER] = [5, 4];
+const [XL, XM, XR, YT, YM, YB] = [14, 50, 86, 12, 40, 68];
 /** The river: its columns */
-const [RIVER_FROM, RIVER_TO] = [22, 26];
+const [RIVER_FROM, RIVER_TO] = [31, 36];
 const id = (n) => "TID_" + String(n).padStart(3, "0");
 
 let seed = 11;
@@ -48,7 +48,7 @@ const is_road = (x, y) => road.has(x + "," + y);
 const near_road = (x, y, d) => { for (let i = -d; i <= d; ++i) for (let j = -d; j <= d; ++j) if (is_road(x + i, y + j)) return true; return false; };
 
 /** Soft corners: the outer corner of each bend is cut at 45 degrees (the tile 136 is half road, half brick kerb, along a diagonal) */
-const CUT = 5;
+const CUT = 8;
 for (const [i, { from: [vx, vy], to }] of segments.entries()) {
 	const before = segments[(i + path.length - 1) % path.length];
 	const d_in = [sign(vx - before.from[0]), sign(vy - before.from[1])];
@@ -65,7 +65,7 @@ for (const [i, { from: [vx, vy], to }] of segments.entries()) {
 }
 
 /** The forests: trees in two big woods and a strip, never near the roads (the trunks are walls) */
-const wood = (x, y) => (x < 22 && y < 21) || (x >= 38 && y >= 31 && y < 51) || (x >= 38 && y < 5) || (x >= 29 && x < 33 && y > 30 && y < 41) || (x < 22 && y > 30 && y < 41 && x > 14);
+const wood = (x, y) => (x < 30 && y < 30) || (x >= 58 && y >= 48 && y < 76) || (x >= 58 && y < 7) || (x >= 40 && x < 44 && y > 46 && y < 60) || (x < 30 && y > 47 && y < 58 && x > 21);
 for (let y = 2; y < ROWS - 2; ++y) for (let x = 2; x < COLS - 2; ++x) {
 	if (get(x, y) === id(91) || is_road(x, y) || near_road(x, y, 2) || !wood(x, y) || x >= RIVER_FROM - 1 && x <= RIVER_TO + 1) continue;
 	if (random() < 0.8) put(x, y, random() < 0.6 ? pick([85, 86, 88, 89]) : pick([83, 84, 87, 90]));
@@ -82,8 +82,8 @@ const dogs_at = [];
 for (const { from: [x1, y1], to: [x2, y2] } of segments) {
 	const [dx, dy] = [sign(x2 - x1), sign(y2 - y1)];
 	for (let [x, y] = [x1, y1]; ; [x, y] = [x + dx, y + dy]) {
-		const corner = Math.min(Math.abs(x - x1) + Math.abs(y - y1), Math.abs(x - x2) + Math.abs(y - y2)) < 5;
-		const at_cross = Math.abs(x - XM) <= 6 && Math.abs(y - YM) <= 6;
+		const corner = Math.min(Math.abs(x - x1) + Math.abs(y - y1), Math.abs(x - x2) + Math.abs(y - y2)) < 8;
+		const at_cross = Math.abs(x - XM) <= 7 && Math.abs(y - YM) <= 7;
 		const on_bridge = dy === 0 && x >= RIVER_FROM - 1 && x <= RIVER_TO + 1;
 		if (!corner && !at_cross && !on_bridge) put(x, y, 2, dx === 0 ? 90 : 0);
 		if (x === x2 && y === y2) break;
@@ -109,12 +109,12 @@ for (const [i, { from: [x1, y1], to: [x2, y2] }] of segments.entries()) {
 	const sides = d[0] === 0 ? [[-3, 0], [2, 0]] : [[0, -3], [0, 2]];
 	for (let k = 8; k < length - 6; k += 6) {
 		const [x, y] = [x1 + d[0] * k, y1 + d[1] * k];
-		if (Math.abs(x - XM) <= 7 && Math.abs(y - YM) <= 7 || x >= RIVER_FROM - 2 && x <= RIVER_TO + 2 && d[1] === 0) continue;
-		if (i === 0 && x < 19) continue;
+		if (Math.abs(x - XM) <= 8 && Math.abs(y - YM) <= 8 || x >= RIVER_FROM - 2 && x <= RIVER_TO + 2 && d[1] === 0) continue;
+		if (i === 0 && x < 28) continue;
 		for (const [sx, sy] of sides) if (get(x + sx, y + sy) === id(0)) put(x + sx, y + sy, ARROW[d.join()]);
 	}
 	// Before the corner
-	const [tx, ty] = [x2 - d[0] * 7, y2 - d[1] * 7];
+	const [tx, ty] = [x2 - d[0] * 9, y2 - d[1] * 9];
 	for (const [sx, sy] of sides) if (get(tx + sx, ty + sy) === id(0)) put(tx + sx, ty + sy, turning(d, next), ROTATION[d.join()]);
 }
 
@@ -131,22 +131,22 @@ for (const y of [YM, YB]) {
 }
 
 /** Mud on the outer side of the right-hand bend, oil on the way back (more of both below, with springs and water) */
-for (let y = 13; y <= 21; ++y) for (const x of [XR + 1, XR + 2]) put(x, y, (x + y) % 3 === 1 ? 214 : 213);
-for (const x of [14, 15, 16]) for (const y of [YB - 1, YB]) put(x, y, 216);
+for (let y = 19; y <= 29; ++y) for (const x of [XR + 1, XR + 2, XR + 3]) put(x, y, (x + y) % 3 === 1 ? 214 : 213);
+for (const x of [20, 21, 22]) for (const y of [YB - 1, YB]) put(x, y, 216);
 
 /** Chaos: springs, oil, mud, water and stones on the road, each on one side or in the middle, never across the whole road (the AI drives round them) */
 const patch = (x, y, w, h, tile, rotation = 0) => { for (let i = 0; i < w; ++i) for (let j = 0; j < h; ++j) put(x + i, y + j, typeof tile === "function" ? tile(i, j) : tile, rotation); };
 const hazards = [
-	// the road to the east: rows 23 to 28
-	[40, 24, 1, 1, 217], [48, 27, 1, 1, 217], [37, 26, 3, 3, 215], [52, 23, 3, 3, (i, j) => ((i + j) % 2 ? 214 : 213)],
-	// the top road: rows 5 to 10
-	[44, 9, 1, 1, 217], [50, 6, 3, 3, 215], [40, 5, 2, 2, 91], [54, 8, 1, 1, 217],
-	// the road down the middle: columns 31 to 36
-	[32, 20, 1, 1, 217], [34, 31, 3, 3, 215], [31, 40, 2, 3, (i, j) => ((i + j) % 2 ? 214 : 213)], [35, 12, 2, 2, 91], [36, 28 + 7, 1, 1, 217],
-	// the road to the west at the bottom: rows 41 to 46, from x = 10 to 34 (the bridge is at 22 to 26)
-	[30, 42, 1, 1, 217], [29, 44, 3, 2, 215], [18, 43, 2, 2, 91], [14, 45, 1, 1, 217],
-	// the road up on the left: columns 7 to 12
-	[11, 37, 1, 1, 217], [10, 29, 3, 3, 215], [7, 33, 2, 3, (i, j) => ((i + j) % 2 ? 214 : 213)], [8, 40, 1, 1, 217]
+	// the road to the east: rows 35 to 44
+	[58, 37, 1, 1, 217], [66, 38, 3, 3, 215], [76, 41, 3, 3, (i, j) => ((i + j) % 2 ? 214 : 213)],
+	// the top road: rows 7 to 16
+	[64, 13, 1, 1, 217], [58, 8, 2, 2, 91],
+	// the road down the middle: columns 45 to 54
+	[49, 52, 3, 3, 215], [52, 60, 2, 2, 91],
+	// the road to the west at the bottom: rows 63 to 72, from x = 14 to 50 (the bridge is at 31 to 36)
+	[40, 65, 1, 1, 217], [27, 64, 2, 2, 91],
+	// the road up on the left: columns 9 to 18
+	[12, 46, 3, 3, 215], [10, 56, 3, 3, (i, j) => ((i + j) % 2 ? 214 : 213)]
 ];
 for (const [x, y, w, h, tile] of hazards) patch(x, y, w, h, tile);
 
@@ -167,48 +167,42 @@ for (const [x, y, tile, rotation] of fences) put(x, y, tile, rotation);
 const px = (tile) => (tile + 0.5) * T;
 /** The middle line of a road, in pixels */
 const line = (c) => c * T;
-const spawns = [[830, 1190], [830, 1410], [760, 1300], [690, 1190], [690, 1410], [620, 1300], [550, 1190], [550, 1410], [480, 1300], [480, 1410]].map(([x, y]) => ({ x, y, angle: 0 }));
-const gate_at = ([x, y], d, half = 200) => {
+const spawns = [[1180, 1900], [1180, 2100], [1050, 1900], [1050, 2100], [920, 1900], [920, 2100]].map(([x, y]) => ({ x, y, angle: 0 }));
+const gate_at = ([x, y], d, half = 270) => {
 	const r = [-d[1], d[0]];
 	return { a: [x - r[0] * half, y - r[1] * half], b: [x + r[0] * half, y + r[1] * half] };
 };
 const checkpoints = [
-	gate_at([900, line(YM)], [1, 0]),
-	gate_at([px(46), line(YM)], [1, 0]),
-	gate_at([line(XR), px(17)], [0, -1]),
-	gate_at([px(46), line(YT)], [-1, 0]),
-	gate_at([line(XM), px(15)], [0, 1]),
-	gate_at([line(XM), px(37)], [0, 1]),
-	gate_at([px(16), line(YB)], [-1, 0]),
-	gate_at([line(XL), px(35)], [0, -1])
+	gate_at([1280, line(YM)], [1, 0]),
+	gate_at([px(70), line(YM)], [1, 0]),
+	gate_at([line(XR), px(24)], [0, -1]),
+	gate_at([px(68), line(YT)], [-1, 0]),
+	gate_at([line(XM), px(24)], [0, 1]),
+	gate_at([line(XM), px(56)], [0, 1]),
+	gate_at([px(24), line(YB)], [-1, 0]),
+	gate_at([line(XL), px(54)], [0, -1])
 ];
 
 /** The dogs: they cross the road to and fro, from one verge to the other (a road is 200 px from its line to its edge) */
 const REACH = 250;
 const dogs = [
-	{ a: [px(44), line(YM) - REACH], b: [px(44), line(YM) + REACH] },
-	{ a: [px(50), line(YM) + REACH], b: [px(50), line(YM) - REACH] },
-	{ a: [px(46), line(YT) - REACH], b: [px(46), line(YT) + REACH] },
-	{ a: [line(XM) - REACH, px(36)], b: [line(XM) + REACH, px(36)] },
-	{ a: [line(XM) - REACH, px(18)], b: [line(XM) + REACH, px(18)] },
-	{ a: [px(15), line(YB) - REACH], b: [px(15), line(YB) + REACH] },
-	{ a: [line(XL) - REACH, px(33)], b: [line(XL) + REACH, px(33)] }
+	{ a: [px(60), line(YM) - REACH], b: [px(60), line(YM) + REACH] },
+	{ a: [px(72), line(YT) - REACH], b: [px(72), line(YT) + REACH] },
+	{ a: [line(XL) - REACH, px(56)], b: [line(XL) + REACH, px(56)] }
 ];
 
 /** The cows: slow and big, they cross the road and stay long in the middle of it (a road is 150 px from its line to its edge) */
 const cows = [
-	{ a: [px(38), line(YT) - REACH], b: [px(38), line(YT) + REACH] },
-	{ a: [line(XR) + REACH, px(11)], b: [line(XR) - REACH, px(11)] },
-	{ a: [line(XL) - REACH, px(35)], b: [line(XL) + REACH, px(35)] }
+	{ a: [line(XM) - REACH, px(62)], b: [line(XM) + REACH, px(62)] }
 ];
 
-/** The crates: in rows across the road (four of them, 9 m apart, so that there is one for everybody), after the start, the bends and the bridges */
-const across = (x, y, vertical) => [-135, -45, 45, 135].map((k) => (vertical ? { x: Math.round(x + k), y: Math.round(y) } : { x: Math.round(x), y: Math.round(y + k) }));
+/** The crates: in rows across the road (four of them, 10 m apart, so that there is one for everybody), after the start, the bends and the bridges */
+const across = (x, y, vertical) => [-150, -50, 50, 150].map((k) => (vertical ? { x: Math.round(x + k), y: Math.round(y) } : { x: Math.round(x), y: Math.round(y + k) }));
 const crates = [
-	...across(px(30), line(YM), false), ...across(px(55), line(YM), false),
-	...across(line(XR), px(20), true), ...across(px(46), line(YT), false),
-	...across(line(XM), px(22) - 50, true), ...across(line(XM), px(34), true),
-	...across(px(30), line(YB), false), ...across(line(XL), px(30), true)
+	...across(px(62), line(YM), false), ...across(line(XR), px(30), true),
+	...across(px(70), line(YT), false), ...across(line(XM), px(28), true),
+	...across(line(XM), px(56), true), ...across(px(42), line(YB), false),
+	...across(line(XL), px(52), true)
 ];
 
 export function riverside() {

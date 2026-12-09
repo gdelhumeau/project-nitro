@@ -19,9 +19,9 @@ import { steering_lock } from "./Car.js";
 
 /** The levels of difficulty: what the driver aims at, and how well it does it */
 export const SKILLS = {
-	easy: { top_speed: 22, bend: 16, look: 1, noise: 0.25 },
-	normal: { top_speed: 29, bend: 11, look: 1, noise: 0.1 },
-	hard: { top_speed: 37, bend: 7, look: 1, noise: 0 }
+	easy: { top_speed: 28, bend: 16, look: 1, noise: 0.25 },
+	normal: { top_speed: 38, bend: 11, look: 1, noise: 0.1 },
+	hard: { top_speed: 48, bend: 7, look: 1, noise: 0 }
 };
 
 /**
@@ -61,7 +61,7 @@ const DECELERATION = 45;
 /** The car turns with a radius of about 10 m whatever its speed (the steering is at its end): a bend tighter than this is slow */
 const SLOWEST = 10;
 /** A car which is slower than this (m/s) with the gas down for this long (s) is stuck: it backs up for REVERSE_TIME */
-const STUCK_SPEED = 1.5;
+const STUCK_SPEED = 3;
 const STUCK_TIME = 1.2;
 const REVERSE_TIME = 1.1;
 /** The other cars: one which is ahead within this distance (m) plus a part of the speed, and within this width on each side, is in the way */

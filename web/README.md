@@ -205,7 +205,7 @@ what they do. Each wheel looks at the zone under it. A level which has its own
 |-------|----------------------------------------------------------------------------|-----------------|
 | water | the middle of the car is in it: *plouf*, rings on the water, and the car goes back where it was about 2 seconds earlier, still. A pause of a second between two falls. | `SafePlaces.js`, `Car.recover` |
 | oil   | the car really slides: a wheel on it keeps 99.95 % of its sideways speed, and with every wheel on it the car coasts (almost no damping), the engine and the brakes bite at 30 %, and the turning is not slowed. As in the original game, a car which comes in faster than 10 m/s is set spinning (the way it steers, a full kick at 40 m/s): a 360° and more while it slides; a slow car just slides. No tracks | `OIL_*` in `js/Car.js` |
-| spring | a pad: the car which touches it with any wheel is thrown away from its middle at 34 m/s (or 1.2 times its speed) and spins; *boing*. A pause of 0.4 s before it can throw again | `SPRING_*` in `js/Car.js` |
+| spring | a pad: the car which touches it with any wheel is thrown away from its middle at 45 m/s (or 1.2 times its speed) and spins; *boing*. A pause of 0.4 s before it can throw again | `SPRING_*` in `js/Car.js` |
 | mud   | a wheel in it is pulled back by 9 N for each m/s of its speed: the car is slow (a third of its top speed) but moves. Each wheel leaves brown tracks, and keeps the mud: it goes on leaving fainter brown tracks, one every half metre, for about 18 m of road | `MUD_DRAG`, `MUD_CARRY_DISTANCE` in `js/Car.js` |
 
 The values were chosen with the tests, not on the track: they are to be tuned by
@@ -322,12 +322,12 @@ the undo button. The port is `PORT=8081 ./start_server.sh`.
 
 `?level=riverside`: a level drawn by a script (`node web/tools/make_riverside.mjs`, which also
 has the numbers to change; `test/riverside.test.js` checks that the file is what the script
-draws). Roads 8 tiles (40 m) wide (the original game has wide roads and a slow car: the car tops out at 40 m/s), with the outer corner of each bend cut at 45 degrees; a
+draws). Roads 10 tiles (50 m) wide on a map of 100 x 80 tiles (the car tops out at 55 m/s), with the outer corner of each bend cut at 45 degrees; a
 figure of eight with a crossroads in the middle (stop lines, brick corners); a river with two
 bridges (ramps, walls on both sides); two woods; mud on the outer side of a bend and oil
 on the way back; arrows (straight ones along the straights, one which turns before each
-bend); fences along the roads so that the cars and the AI stay on them; ten places on the start grid; eight
-gates; seven dogs. The AI goes round it (tested, with no fall in the river).
+bend); fences along the roads so that the cars and the AI stay on them; six places on the start grid (five rivals); eight
+gates; three dogs, a cow, 28 crates. The AI goes round it (tested, with no fall in the river).
 
 Chaos on `riverside`: springs (the target tiles), oil, mud and ponds on the road, always on one side
 or in the middle, never across the whole width. Oil is much slicker now: a car which comes in

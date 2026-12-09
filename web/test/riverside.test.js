@@ -31,8 +31,8 @@ test("the file of riverside is what the script draws", () => {
 test("riverside has its gates, its places on the grid, and its dogs", () => {
 	const { level } = load();
 	assert.ok(level.checkpoints.length >= 6);
-	assert.equal(level.spawns.length, 10);
-	assert.ok(level.dogs.length >= 5);
+	assert.equal(level.spawns.length, 6);
+	assert.ok(level.dogs.length >= 3);
 	assert.equal(level.to_json().dogs.length, level.dogs.length, "the dogs are kept when the level is saved");
 });
 
@@ -126,9 +126,9 @@ test("a rocket blows up a dog, which comes back later from where it started", as
 	const { engine } = load();
 	const shooter = new Car();
 	shooter.init({ set_alpha() {}, draw() {} });
-	shooter.init_physics(engine, { position: { x: 60, y: -130 }, angle: -Math.PI / 2 });
+	shooter.init_physics(engine, { position: { x: 300, y: -190 }, angle: -Math.PI / 2 });
 	engine.add_car(shooter);
-	const dogs = new Dogs([{ a: [800, 1300], b: [800, 1300 + 200] }]);
+	const dogs = new Dogs([{ a: [3200, 1900], b: [3200, 1900 + 200] }]);
 	dogs.dogs[0].time = 0;
 	const at = dogs.position(dogs.dogs[0]);
 	const rockets = new Rockets();
@@ -148,7 +148,7 @@ test("the cows are slower and bigger than the dogs, and a cow too is thrown at b
 	const { COW, DOG } = await import("../js/Dogs.js");
 	assert.ok(COW.speed < DOG.speed / 2 && COW.radius > 2 * DOG.radius && COW.scale > DOG.scale);
 	const { level } = load();
-	assert.ok(level.cows.length >= 3, "riverside has cows");
+	assert.ok(level.cows.length >= 1, "riverside has cows");
 	assert.equal(level.to_json().cows.length, level.cows.length, "and keeps them");
 	const cows = new Dogs([{ a: [0, 0], b: [200, 0] }], COW);
 	const cow = cows.dogs[0];

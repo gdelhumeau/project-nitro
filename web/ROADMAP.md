@@ -103,7 +103,7 @@ decided while writing it:
   ahead, brakes so as to be at the speed that every bend of the 45 m ahead allows,
   and backs up when it has not moved for 1.2 s. Its mistakes (a wandering aim) come
   from a random function which can be given, to make it the same every time.
-- Three levels (`SKILLS`): easy, normal, hard (top speed 22, 29, 37 m/s; the car itself tops out at 40 m/s, 144 km/h, as the original looks on screen: it was 82 m/s before).
+- Three levels (`SKILLS`): easy, normal, hard (top speed 28, 38, 48 m/s; the car itself tops out at about 55 m/s, 200 km/h: it was 82 m/s, then 40, which felt too slow).
 - Not done: it does not know about the other cars (step 4), nor does it go round
   the oil or the mud other than through their cost.
 - A gate which can only be crossed into a dead end (as gate 3 of `kazu`, which sends
