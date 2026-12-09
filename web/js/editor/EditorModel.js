@@ -11,8 +11,12 @@
 //
 // **********************************************************************
 
+import { ZONE_SNAP } from "../Zones.js";
+
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
+
+const kind = (entry) => entry.cells ? "cells" : entry.tags ? "tags" : "zones";
 
 const same_cell = (a, b) => (a === null || b === null) ? a === b : a[0] === b[0] && a[1] === b[1];
 
@@ -27,12 +31,14 @@ export class EditorModel {
 		/** The tile in the hand : its number, or null to erase */
 		this.tile = 0;
 		this.rotation = 0;
+		/** The type of the zones which are drawn: water, oil, mud; null to erase them */
+		this.zone_type = "water";
 		this._undo = [];
 		this._redo = [];
 		this._stroke = null;
 		// How many changes of each kind there are, and how many there were when it was saved
-		this._revision = { cells: 0, tags: 0 };
-		this._saved = { cells: 0, tags: 0 };
+		this._revision = { cells: 0, tags: 0, zones: 0 };
+		this._saved = { cells: 0, tags: 0, zones: 0 };
 	}
 
 	/************************** View **************************/
@@ -152,50 +158,91 @@ export class EditorModel {
 		return true;
 	}
 
+	/************************** Zones **************************/
+
+	/** The point of the map, in pixels, under a point of the screen: kept in the map, on the grid of the zones */
+	snap_point(screen_x, screen_y) {
+		const [x, y] = this.map_point(screen_x, screen_y);
+		const snap = (value, size) => Math.max(0, Math.min(size, Math.round(value / ZONE_SNAP) * ZONE_SNAP));
+		return [snap(x, this.level.get_map_width()), snap(y, this.level.get_map_height())];
+	}
+
+	/** Draw a zone of the type in the hand between two points of the map; false when it would be empty */
+	add_zone(from, to) {
+		const x = Math.min(from[0], to[0]);
+		const y = Math.min(from[1], to[1]);
+		const width = Math.abs(to[0] - from[0]);
+		const height = Math.abs(to[1] - from[1]);
+		if (!this.zone_type || width === 0 || height === 0) return false;
+		const zone = { type: this.zone_type, x, y, width, height };
+		this._record({ zones: { op: "add", index: this.level.add_zone(zone), zone } });
+		return true;
+	}
+
+	/** Erase the zone at a point of the map (the one which is seen: the last painted); false when there is none */
+	remove_zone_at(x, y) {
+		const zone = this.level.zone_at(x, y);
+		if (!zone) return false;
+		const index = this.level.zones.indexOf(zone);
+		this._record({ zones: { op: "remove", index, zone: this.level.remove_zone(index) } });
+		return true;
+	}
+
 	_record(entry) {
 		this._undo.push(entry);
 		this._redo = [];
-		++this._revision[entry.cells ? "cells" : "tags"];
+		++this._revision[kind(entry)];
 	}
 
 	can_undo() { return this._undo.length > 0; }
 
 	can_redo() { return this._redo.length > 0; }
 
-	/** Takes back the last change: returns what it was ("cells" or "tags"), or false when there is none */
+	/** Takes back the last change: returns what it was ("cells", "tags" or "zones"), or false when there is none */
 	undo() {
 		const entry = this._undo.pop();
 		if (!entry) return false;
 		this._apply(entry, "before");
 		this._redo.push(entry);
-		--this._revision[entry.cells ? "cells" : "tags"];
-		return entry.cells ? "cells" : "tags";
+		--this._revision[kind(entry)];
+		return kind(entry);
 	}
 
-	/** Does again what was undone: returns what it was ("cells" or "tags"), or false when there is none */
+	/** Does again what was undone: returns what it was ("cells", "tags" or "zones"), or false when there is none */
 	redo() {
 		const entry = this._redo.pop();
 		if (!entry) return false;
 		this._apply(entry, "after");
 		this._undo.push(entry);
-		++this._revision[entry.cells ? "cells" : "tags"];
-		return entry.cells ? "cells" : "tags";
+		++this._revision[kind(entry)];
+		return kind(entry);
 	}
 
 	_apply(entry, side) {
-		if (entry.cells) for (const change of entry.cells) this.level.set_cell(change.col, change.row, change[side]);
-		else this.level.set_tags(entry.tags.index, entry.tags[side]);
+		if (entry.cells) {
+			for (const change of entry.cells) this.level.set_cell(change.col, change.row, change[side]);
+		} else if (entry.tags) {
+			this.level.set_tags(entry.tags.index, entry.tags[side]);
+		} else {
+			// Taking back the adding of a zone removes it, taking back its erasing puts it back
+			const { op, index, zone } = entry.zones;
+			if ((op === "add") === (side === "before")) this.level.remove_zone(index);
+			else this.level.insert_zone(index, zone);
+		}
 	}
 
-	/** True when the map is not the one which was saved last */
-	get level_modified() { return this._revision.cells !== this._saved.cells; }
+	/** True when the map (cells and zones) is not the one which was saved last */
+	get level_modified() { return this._revision.cells !== this._saved.cells || this._revision.zones !== this._saved.zones; }
 
 	/** True when the tags are not the ones which were saved last */
 	get tileset_modified() { return this._revision.tags !== this._saved.tags; }
 
 	get modified() { return this.level_modified || this.tileset_modified; }
 
-	mark_saved() { this._saved.cells = this._revision.cells; }
+	mark_saved() {
+		this._saved.cells = this._revision.cells;
+		this._saved.zones = this._revision.zones;
+	}
 
 	mark_tileset_saved() { this._saved.tags = this._revision.tags; }
 }

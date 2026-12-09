@@ -137,6 +137,7 @@ tried as it is on the screen, saved or not.
 | Move the map                        | right or middle button and drag, Space and drag, arrows |
 | Show the whole map                  | 0, or *Fit*                                       |
 | Give or take away a tag of a tile   | the box under the palette, for the tile in the hand: type a tag and Enter, × to remove it |
+| Draw the zones of water, oil and mud | Z (or *Zones*), then a type and a rectangle; the eraser, or Shift, removes the zone under the mouse |
 | Undo, redo                          | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y           |
 | Show the collision boxes, the grid  | B, G                                              |
 | Save                                | Ctrl/Cmd+S, or *Save*                             |
@@ -147,8 +148,8 @@ The yellow arrow is where the car starts. A rectangle is one step of the history
 the level is downloaded instead, to be put there by hand. The page asks before
 it is closed with unsaved changes. The tags belong to the tiles, so they are
 written in `tileset.json`, and *Save* writes it too, when a tag has changed. A
-tag is lower case letters, digits, - and _; `water`, `oil`, `mud` and `bonus` are
-suggested, but the game doesn't read any tag yet. Undo and redo take tags back as
+tag is lower case letters, digits, - and _; some are
+suggested, but they only sort the tiles in the palette: the game doesn't read them, the effects come from the zones. Undo and redo take tags back as
 well as cells. The mouse is the only way to edit for now, not the touch screen.
 
 The logic (view, painting, history) is in `js/editor/EditorModel.js` and has its

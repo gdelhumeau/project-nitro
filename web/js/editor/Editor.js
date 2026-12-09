@@ -14,14 +14,21 @@
 import { EditorModel, normalize_tag } from "./EditorModel.js";
 import { level_text, tileset_text } from "../../tools/json_format.mjs";
 import { tile_boxes } from "../PhysicsEngine.js";
+import { ZONE_TYPES } from "../Zones.js";
 
 /** Where the car starts, in pixels of the map (see Car.js) */
 const START = [300, 300];
 const GRID_MIN_ZOOM = 0.4;
 const PALETTE_TILE = 40;
 const NO_TAG = "(no tag)";
-/** The types of tiles the game knows or will know: suggested when a tag is typed */
-const KNOWN_TAGS = ["water", "oil", "mud", "bonus"];
+/** How the zones are shown: the fill and the outline */
+const ZONE_COLORS = {
+	water: ["rgba(40, 110, 255, 0.40)", "#6af"],
+	oil: ["rgba(20, 0, 30, 0.55)", "#c6f"],
+	mud: ["rgba(140, 85, 30, 0.55)", "#d96"]
+};
+/** Suggested when a tag is typed. Tags only sort the tiles in the palette: the effects come from the zones. */
+const KNOWN_TAGS = ["grass", "pavement", "water", "road", "tree", "arrows"];
 /** What the tools hide of the canvas: the bar on top, the palette on the left (see style.css) */
 const COVERED = { left: 214, top: 42 };
 
@@ -48,6 +55,9 @@ export class Editor {
 		this._space = false;
 		this._show_boxes = false;
 		this._show_grid = true;
+		/** "tiles": the mouse paints tiles; "zones": it draws the zones of water, oil and mud */
+		this._mode = "tiles";
+		this._point = null;
 		this._message = "";
 		this._build_page();
 		this._connect();
@@ -85,6 +95,7 @@ export class Editor {
 			button("▶ Play", "E: try the level", () => this._on_play()),
 			this._undo_button, this._redo_button,
 			button("Fit", "0: show the whole map", () => this._fit()),
+			this._mode_button = button("▦ Zones", "Z: draw the zones of water, oil and mud", () => this._set_mode(this._mode === "tiles" ? "zones" : "tiles")),
 			button("↻ Rotate", "R", () => this._rotate()),
 			button("Boxes", "B: show the collision boxes", () => { this._show_boxes = !this._show_boxes; }),
 			this._save_button, this._status);
@@ -104,12 +115,27 @@ export class Editor {
 		this._known_tags = element("datalist", { id: "editor-known-tags" });
 		this._props = element("div", { id: "editor-props" }, this._tag_title, this._tag_list,
 			element("div", { className: "add" }, this._tag_input, button("Add", "Enter", () => this._add_tag())), this._known_tags);
-		this._palette = element("div", { id: "editor-palette" }, this._tag_filter, this._tiles, this._props);
+		this._zone_choices = element("div", { id: "editor-zones" }, element("strong", { textContent: "Zones" }),
+			...[...ZONE_TYPES, null].map((type) => {
+				const choice = element("button", { type: "button", className: "zone " + (type ?? "erase"), textContent: type ?? "erase",
+					title: type ? "Draw " + type + ": drag a rectangle" : "Click a zone to remove it (Shift does it too)",
+					onclick: () => { this.model.zone_type = type; this._refresh(); } });
+				choice.dataset.type = type ?? "";
+				return choice;
+			}),
+			element("p", { textContent: "Drag a rectangle on the map. Zones go over tiles and over each other, the last one wins. Z goes back to the tiles." }));
+		this._palette = element("div", { id: "editor-palette" }, this._tag_filter, this._tiles, this._props, this._zone_choices);
 		this._root = element("div", { id: "editor" }, bar, this._palette);
 		document.body.append(this._root);
 
 		this._fill_tag_lists();
 		this._fill_palette();
+	}
+
+	_set_mode(mode) {
+		this._mode = mode;
+		this._drag = null;
+		this._refresh();
 	}
 
 	/** The list to filter the palette, and the tags suggested when one is typed: the tags in use, and the known types */
@@ -171,11 +197,22 @@ export class Editor {
 			choice.firstChild.style.transform = selected && model.tile !== null ? "rotate(" + model.rotation + "deg)" : "";
 		}
 		this._refresh_props();
+		this._palette.classList.toggle("zones", this._mode === "zones");
+		this._mode_button.classList.toggle("on", this._mode === "zones");
+		for (const choice of this._zone_choices.querySelectorAll("button")) {
+			choice.classList.toggle("selected", choice.dataset.type === String(model.zone_type ?? ""));
+		}
 		const [col, row] = this._hover ?? [];
 		const cell = this._hover ? model.level.get_cell(col, row) : null;
-		const rect = this._drag?.kind === "rect"
+		let rect = this._drag?.kind === "rect"
 			? (Math.abs(this._drag.to[0] - this._drag.from[0]) + 1) + " x " + (Math.abs(this._drag.to[1] - this._drag.from[1]) + 1) + " cells"
 			: "";
+		if (this._drag?.kind === "zone") {
+			rect = Math.abs(this._drag.to[0] - this._drag.from[0]) + " x " + Math.abs(this._drag.to[1] - this._drag.from[1]) + " px";
+		} else if (this._mode === "zones" && this._point) {
+			const zone = model.level.zone_at(...this._point);
+			rect = "zone: " + (zone ? zone.type : "none");
+		}
 		this._status.textContent = [
 			rect || (this._hover ? col + "," + row + (cell ? " (tile " + cell[0] + ", " + cell[1] + "°)" : " (empty)") : ""),
 			Math.round(model.zoom * 100) + "%",
@@ -327,6 +364,15 @@ export class Editor {
 			const cell = this.model.cell_at(x, y);
 			if (e.button === 1 || e.button === 2 || this._space) {
 				this._drag = { kind: "pan", x, y };
+			} else if (e.button === 0 && this._mode === "zones") {
+				const point = this.model.snap_point(x, y);
+				if (e.shiftKey || this.model.zone_type === null) {
+					// The eraser takes the zone which is seen under the mouse, not a snapped point
+					this.model.remove_zone_at(...this.model.map_point(x, y));
+				} else {
+					this._drag = { kind: "zone", from: point, to: point };
+				}
+				this._refresh();
 			} else if (e.button === 0 && e.altKey) {
 				if (cell) this.model.pick(...cell);
 				this._refresh();
@@ -344,12 +390,16 @@ export class Editor {
 			if (this._drag?.kind === "pan") {
 				this.model.pan(x - this._drag.x, y - this._drag.y);
 				Object.assign(this._drag, { x, y });
+			} else if (this._drag?.kind === "zone") {
+				this._drag.to = this.model.snap_point(x, y);
+				this._refresh();
 			} else if (this._drag?.kind === "rect") {
 				// Outside of the map, the rectangle ends at its edge
 				this._drag.to = this.model.cell_clamped(x, y);
 				this._refresh();
 			}
-			if (cell?.join() !== this._hover?.join()) {
+			this._point = this.model.cell_at(x, y) ? this.model.map_point(x, y) : null;
+			if (cell?.join() !== this._hover?.join() || this._mode === "zones") {
 				this._hover = cell;
 				this._refresh();
 			}
@@ -362,6 +412,7 @@ export class Editor {
 				this.model.paint_rect(...from, ...to, erase);
 				this.model.end_stroke();
 			}
+			if (this._drag?.kind === "zone" && e.type === "pointerup") this.model.add_zone(this._drag.from, this._drag.to);
 			this._drag = null;
 			this._refresh();
 		};
@@ -388,6 +439,7 @@ export class Editor {
 			else if (command && key === "s") this._act(e, () => this.save());
 			else if (command || e.altKey) return;
 			else if (key === "escape" && this._drag) this._act(e, () => { this._drag = null; this._refresh(); });
+			else if (key === "z") this._act(e, () => this._set_mode(this._mode === "tiles" ? "zones" : "tiles"));
 			else if (key === "r") this._act(e, () => this._rotate(e.shiftKey ? -90 : 90));
 			else if (key === "b") this._act(e, () => { this._show_boxes = !this._show_boxes; });
 			else if (key === "g") this._act(e, () => { this._show_grid = !this._show_grid; });
@@ -441,11 +493,82 @@ export class Editor {
 			}
 		}
 
+		this._draw_zones(gc);
 		if (this._show_grid && zoom >= GRID_MIN_ZOOM) this._draw_grid(gc, first_col, first_row, end_col, end_row, screen);
 		if (this._show_boxes) this._draw_boxes(gc, first_col, first_row, end_col, end_row);
 		this._draw_start(gc);
-		if (this._drag?.kind === "rect") this._draw_rect(gc, screen, first_col, first_row, end_col, end_row);
+		if (this._drag?.kind === "zone") this._draw_zone_drag(gc);
+		else if (this._mode === "zones") this._draw_zone_cursor(gc);
+		else if (this._drag?.kind === "rect") this._draw_rect(gc, screen, first_col, first_row, end_col, end_row);
 		else this._draw_hover(gc, screen);
+	}
+
+	/** The zones, over the tiles: strong when they are being drawn, light otherwise */
+	_draw_zones(gc) {
+		const { level, zoom, scroll_x, scroll_y } = this.model;
+		const editing = this._mode === "zones";
+		for (const { type, x, y, width, height } of level.zones) {
+			const [fill, outline] = ZONE_COLORS[type];
+			const rect = [(x - scroll_x) * zoom, (y - scroll_y) * zoom, width * zoom, height * zoom];
+			gc.globalAlpha = editing ? 1 : 0.55;
+			gc.fillStyle = fill;
+			gc.fillRect(...rect);
+			gc.strokeStyle = outline;
+			gc.lineWidth = editing ? 2 : 1;
+			gc.strokeRect(rect[0] + 0.5, rect[1] + 0.5, rect[2] - 1, rect[3] - 1);
+			gc.globalAlpha = 1;
+			if (editing && rect[2] > 50 && rect[3] > 18) {
+				gc.fillStyle = "white";
+				gc.font = "12px Verdana, sans-serif";
+				gc.textBaseline = "top";
+				gc.fillText(type, rect[0] + 4, rect[1] + 3);
+			}
+		}
+	}
+
+	/** The rectangle of the zone being drawn, on the grid of the zones */
+	_draw_zone_drag(gc) {
+		const { zoom, scroll_x, scroll_y, zone_type } = this.model;
+		const { from, to } = this._drag;
+		const rect = [(Math.min(from[0], to[0]) - scroll_x) * zoom, (Math.min(from[1], to[1]) - scroll_y) * zoom,
+			Math.abs(to[0] - from[0]) * zoom, Math.abs(to[1] - from[1]) * zoom];
+		const [fill, outline] = ZONE_COLORS[zone_type];
+		gc.fillStyle = fill;
+		gc.fillRect(...rect);
+		gc.strokeStyle = outline;
+		gc.lineWidth = 2;
+		gc.setLineDash([6, 4]);
+		gc.strokeRect(rect[0] + 1, rect[1] + 1, rect[2] - 2, rect[3] - 2);
+		gc.setLineDash([]);
+	}
+
+	/** A cross where the zone starts, or the zone which would be erased */
+	_draw_zone_cursor(gc) {
+		if (!this._point || this._drag?.kind === "pan") return;
+		const { zoom, scroll_x, scroll_y, zone_type } = this.model;
+		const erasing = zone_type === null;
+		const zone = erasing ? this.model.level.zone_at(...this._point) : null;
+		if (zone) {
+			gc.strokeStyle = "#f55";
+			gc.lineWidth = 3;
+			gc.strokeRect((zone.x - scroll_x) * zoom, (zone.y - scroll_y) * zoom, zone.width * zoom, zone.height * zoom);
+		}
+		if (erasing) return;
+		const [x, y] = this.model.snap_point(...this._window_point_of(this._point));
+		gc.strokeStyle = ZONE_COLORS[zone_type][1];
+		gc.lineWidth = 1;
+		gc.beginPath();
+		gc.moveTo((x - scroll_x) * zoom - 8, (y - scroll_y) * zoom);
+		gc.lineTo((x - scroll_x) * zoom + 8, (y - scroll_y) * zoom);
+		gc.moveTo((x - scroll_x) * zoom, (y - scroll_y) * zoom - 8);
+		gc.lineTo((x - scroll_x) * zoom, (y - scroll_y) * zoom + 8);
+		gc.stroke();
+	}
+
+	/** The point of the screen of a point of the map */
+	_window_point_of([x, y]) {
+		const { zoom, scroll_x, scroll_y } = this.model;
+		return [(x - scroll_x) * zoom, (y - scroll_y) * zoom];
 	}
 
 	_draw_tile(gc, tile, rotation, x, y, width, height) {

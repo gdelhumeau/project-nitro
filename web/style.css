@@ -294,3 +294,44 @@ html, body {
     border: 1px solid #666;
     border-radius: 4px;
 }
+
+/* Zones mode: the palette shows the types of zones instead of the tiles */
+#editor-zones {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#editor-palette.zones > select, #editor-palette.zones > .tiles, #editor-palette.zones > #editor-props {
+    display: none !important;
+}
+
+#editor-palette.zones > #editor-zones {
+    display: flex;
+}
+
+#editor-zones p {
+    margin: 4px 0 0;
+    opacity: 0.75;
+    line-height: 1.35;
+}
+
+#editor button.zone {
+    text-align: left;
+    padding: 8px 10px;
+    border-left-width: 8px;
+}
+
+#editor button.zone.water { border-left-color: #6af; }
+#editor button.zone.oil { border-left-color: #c6f; }
+#editor button.zone.mud { border-left-color: #d96; }
+#editor button.zone.erase { border-left-color: #f55; }
+
+#editor button.zone.selected {
+    outline: 2px solid #fc0;
+}
+
+#editor-bar button.on {
+    background: #6b5400;
+    border-color: #fc0;
+}

@@ -269,3 +269,59 @@ test("a tag is lower case letters, digits, - and _", () => {
 	assert.equal(normalize_tag("mud_2-b"), "mud_2-b");
 	for (const wrong of ["", "  ", "two words", "a/b", "é", "<b>"]) assert.equal(normalize_tag(wrong), null, JSON.stringify(wrong));
 });
+
+test("a point of the screen is put on the grid of the zones, inside the map", () => {
+	const m = model();
+	assert.deepEqual(m.snap_point(12, 13), [10, 15]);
+	assert.deepEqual(m.snap_point(-40, 9999), [0, 150], "the map is 200 x 150 pixels");
+	assert.deepEqual(m.snap_point(5000, 7), [200, 5]);
+	m.zoom = 2;
+	m.scroll_x = 100;
+	assert.deepEqual(m.snap_point(10, 0), [105, 0], "10 pixels of the screen are 5 of the map, from 100");
+});
+
+test("a zone is drawn between two points, whichever way, with the type in the hand, and undone", () => {
+	const m = model();
+	m.zone_type = "oil";
+	assert.equal(m.add_zone([60, 40], [10, 5]), true);
+	assert.deepEqual(m.level.zones, [{ type: "oil", x: 10, y: 5, width: 50, height: 35 }]);
+	assert.equal(m.add_zone([10, 10], [10, 90]), false, "no width: no zone");
+	m.zone_type = null;
+	assert.equal(m.add_zone([0, 0], [50, 50]), false, "the eraser draws nothing");
+	assert.equal(m.undo(), "zones");
+	assert.deepEqual(m.level.zones, []);
+	assert.equal(m.redo(), "zones");
+	assert.equal(m.level.zones.length, 1);
+});
+
+test("erasing takes the zone which is seen, and an undo puts it back at its place", () => {
+	const m = model();
+	m.zone_type = "water";
+	m.add_zone([0, 0], [100, 100]);
+	m.zone_type = "mud";
+	m.add_zone([50, 50], [150, 150]);
+	m.zone_type = "oil";
+	m.add_zone([0, 0], [20, 20]);
+	assert.equal(m.remove_zone_at(60, 60), true, "the mud is over the water here");
+	assert.deepEqual(m.level.zones.map((z) => z.type), ["water", "oil"]);
+	assert.equal(m.remove_zone_at(190, 10), false, "nothing there");
+	m.undo();
+	assert.deepEqual(m.level.zones.map((z) => z.type), ["water", "mud", "oil"]);
+	m.redo();
+	m.undo();
+	m.undo();
+	assert.deepEqual(m.level.zones.map((z) => z.type), ["water", "mud"], "the oil, drawn last, goes first");
+});
+
+test("the zones are part of the level: it is modified until they are saved", () => {
+	const m = model();
+	m.zone_type = "water";
+	m.add_zone([0, 0], [50, 50]);
+	assert.deepEqual([m.level_modified, m.tileset_modified], [true, false]);
+	m.mark_saved();
+	assert.equal(m.modified, false);
+	m.undo();
+	assert.equal(m.level_modified, true);
+	m.redo();
+	assert.equal(m.level_modified, false, "back to the saved level");
+});
