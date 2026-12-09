@@ -19,7 +19,7 @@ import { PIXELS_PER_METRE } from "./PhysicsEngine.js";
 import { checkpoint_direction } from "./Checkpoints.js";
 
 /** Size of a cell of the grid, in metres */
-const CELL = 1;
+export const CELL = 1;
 /** Rasterising the walls: a point every so many metres on them (a wall is at least 0.2 m thick) */
 const SAMPLE = 0.2;
 /** The car is about 5 m long and 4.6 m wide with its wheels: nearer than this to a wall, it can't be */

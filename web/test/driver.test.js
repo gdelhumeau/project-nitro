@@ -196,3 +196,24 @@ test("each driver follows the way a little to one side, always the same side, ne
 	const drivers = Array.from({ length: 20 }, (_, i) => new Driver(navigation, new Race(level.checkpoints), "normal", seeded(i + 1)).lane);
 	assert.ok(Math.max(...drivers) - Math.min(...drivers) > 2, "the drivers do not all have the same lane");
 });
+
+test("the view of the navigation: red for what nobody crosses, yellow to orange for what costs, nothing for a free road", async () => {
+	const { cell_colour, draw_navigation_grid, draw_way } = await import("../js/NavigationView.js");
+	assert.match(cell_colour(0), /^rgba\(255, 0, 0/);
+	assert.equal(cell_colour(1), null);
+	assert.notEqual(cell_colour(2), cell_colour(6), "the more it costs, the darker");
+	const level = ring_level();
+	const engine = new PhysicsEngine();
+	engine.init_level(level);
+	const navigation = new Navigation(engine, level);
+	const calls = [];
+	const gc = new Proxy({}, { get: (_, name) => (...args) => { calls.push([name, ...args]); }, set: () => true });
+	draw_navigation_grid(gc, navigation, 0, 0, 100, 100);
+	const rects = calls.filter(([name]) => name === "fillRect");
+	assert.ok(rects.length > 10 && rects.length <= 100, "only the cells which are seen: " + rects.length);
+	assert.ok(rects.every(([, x, y, w, h]) => x >= 0 && y >= 0 && w === 10 && h === 10), "cells of 1 m = 10 px");
+	calls.length = 0;
+	draw_way(gc, { x: 1, y: -1 }, [{ x: 2, y: -1 }, { x: 3, y: -1 }], "#fff", 0, 0);
+	assert.equal(calls.filter(([name]) => name === "lineTo").length, 2);
+	assert.deepEqual(calls.find(([name]) => name === "moveTo"), ["moveTo", 10, 10]);
+});

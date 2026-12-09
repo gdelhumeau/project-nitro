@@ -37,6 +37,7 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Full screen  | F, F11   |                  |
 | Back to the last gate | R |                 |
 | Spectator: four cars of the AI (yours too), the screen glides from one to another | S (again to leave); 1-9 and 0 choose a car (yellow, then the colours in the order of the grid), L follows the leader, C the next car | the leader changes only when another car is clearly ahead for a moment |
+| Show what the drivers know | N: the grid of navigation (1 m cells: red for walls, water and springs; yellow to orange for the edges, the mud and the oil, which they avoid) and the way each car sees ahead to its next gate | |
 | Nine cars driven by an AI start with you | A: they leave the grid, or come back (the race begins again). D: easy, normal, hard | needs checkpoints; see ROADMAP.md. The screen says your place |
 | The AI drives your car | Shift+A (again to take it back) | from where the car is; the red car is not needed |
 

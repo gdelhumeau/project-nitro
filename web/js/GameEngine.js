@@ -23,6 +23,7 @@ import { draw_spawns, spawn_placement } from "./Spawns.js";
 import { Navigation } from "./Navigation.js";
 import { Driver, SKILLS } from "./Driver.js";
 import { play_boing, play_splash } from "./Sound.js";
+import { draw_navigation_grid, draw_way } from "./NavigationView.js";
 
 const RESOURCES = "../resources/";
 
@@ -73,6 +74,9 @@ export class GameEngine {
 		this._show_physics = false;
 		// F7 as in the C++ game, and letters, handier on a Mac
 		this._key_physics = new KeyboardKey([CL_KEY_F7, CL_KEY_P]);
+		/** N: show what the drivers know: the grid of navigation (red: walls and water, orange: edges and rough ground) and the way each car sees ahead */
+		this._key_navigation = new KeyboardKey(["KeyN"]);
+		this._show_navigation = false;
 		this._key_fullscreen = new KeyboardKey([CL_KEY_F11, CL_KEY_F]);
 		this._key_editor = new KeyboardKey(["KeyE"]);
 		/** R: the car goes back to the last gate it crossed */
@@ -253,6 +257,22 @@ export class GameEngine {
 	_toggle_pilot() {
 		if (this._pilot) this._pilot = null;
 		else if (this._race.active) this._pilot = this._new_driver(this._race, this._car);
+	}
+
+	/** The grid of navigation over the map, and for each car of the race the way it sees ahead to its next gate */
+	_draw_navigation(gc) {
+		const { scroll_x, scroll_y } = this._world_display;
+		const navigation = this._get_navigation();
+		draw_navigation_grid(gc, navigation, scroll_x, scroll_y, this._window.width, this._window.height);
+		for (const { car, race } of this._entries()) {
+			if (!race.active) continue;
+			const field = navigation.field(race.next);
+			if (!field) continue;
+			const { x, y } = car.get_position();
+			// The colour of each car is the one of its paint, roughly: the player's is white
+			const colour = car === this._car ? "#fff" : "hsl(" + (this._rivals.findIndex((rival) => rival.car === car) * 40) + ", 100%, 60%)";
+			draw_way(gc, { x, y }, navigation.way(field, x, y, 3, 16), colour, scroll_x, scroll_y);
+		}
 	}
 
 	/** Where the car is on the map, in pixels (y going down) */
@@ -436,6 +456,7 @@ export class GameEngine {
 		if (!this._pilot) this._car.events(ic);
 		if (this._key_back.get(ic)) this.put_back();
 		if (this._key_physics.get(ic)) this._show_physics = !this._show_physics;
+		if (this._key_navigation.get(ic)) this._show_navigation = !this._show_navigation;
 		if (this._key_fullscreen.get(ic)) this._window.toggle_fullscreen();
 		this._window.end_frame();
 
@@ -512,6 +533,7 @@ export class GameEngine {
 		if (this._show_physics) {
 			this._physics_engine.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		}
+		if (this._show_navigation) this._draw_navigation(gc);
 		// Debug information : framerate and speed
 		gc.font = "20px Verdana, sans-serif";
 		gc.fillStyle = "red";
