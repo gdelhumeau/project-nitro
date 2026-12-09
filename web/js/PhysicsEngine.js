@@ -47,6 +47,7 @@ export class PhysicsEngine {
 	constructor() {
 		this._world = new World({ gravity: Vec2(0, 0), allowSleep: false });
 		this._boxes = [];
+		this._level_bodies = [];
 		this._p_car = null;
 	}
 
@@ -62,11 +63,24 @@ export class PhysicsEngine {
 	_add_static_box(x, y, half_width, half_height, angle) {
 		const body = this._world.createBody({ position: Vec2(x, y), angle });
 		body.createFixture({ shape: new Box(half_width, half_height) });
+		this._level_bodies.push(body);
 		return body;
 	}
 
-	/** The four walls around the map and the boxes of its tiles */
+	/** Remove the walls and the boxes of the level, and nothing else (the car stays) */
+	clear_level() {
+		for (const body of this._level_bodies) this._world.destroyBody(body);
+		const removed = new Set(this._level_bodies);
+		this._boxes = this._boxes.filter(({ body }) => !removed.has(body));
+		this._level_bodies = [];
+	}
+
+	/**
+	* The four walls around the map and the boxes of its tiles. It can be called
+	* again after the level has been edited : what it built before is removed first.
+	*/
 	init_level(level) {
+		this.clear_level();
 		const width = level.get_map_width() / 10;
 		const height = level.get_map_height() / 10;
 		this._add_static_box(width / 2, 0, width, 0.1, 0);

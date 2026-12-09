@@ -4,6 +4,7 @@ import { CL_InputContext, CL_KEY_UP, CL_KEY_DOWN, CL_KEY_LEFT, CL_KEY_RIGHT } fr
 import { PhysicsEngine, tile_boxes } from "../js/PhysicsEngine.js";
 import { Car } from "../js/Car.js";
 import { scroll_axis } from "../js/WorldDisplay.js";
+import { Level } from "../js/Level.js";
 import { load_level } from "./helpers.js";
 
 const close = (actual, expected, tolerance = 1e-6) =>
@@ -165,4 +166,76 @@ test("the scrolling keeps the car near the middle, inside the map", () => {
 	close(scroll_axis(800, 100, 500, 5000), 160);
 	assert.equal(scroll_axis(800, 100, 100, 5000), 0);
 	assert.equal(scroll_axis(800, 4190, 600, 5000), 4200);
+});
+
+// A map of 10 x 10 tiles (the car starts at 30 m, 30 m): tile 1 is a solid block, tile 0 is nothing
+function small_level(solid_cells = []) {
+	const level = new Level();
+	const cells = Array.from({ length: 10 }, () => Array.from({ length: 10 }, () => [0, 0]));
+	for (const [col, row] of solid_cells) cells[row][col] = [1, 0];
+	level.load_json(
+		{ version: 1, tileset: "t", cols: 10, rows: 10, cells },
+		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" },
+			{ image: "b.png", collision_boxes: [{ x: 25, y: 25, width: 50, height: 50, angle: 0 }] }] });
+	return level;
+}
+
+/** Put a tile in a cell, or nothing when `tile` is 0 */
+function edit(level, col, row, tile) {
+	const [cell] = level.get_map_tile(col, row);
+	cell.tile = level.tiles[tile];
+}
+
+const WALL_ACROSS_THE_CAR = [[8, 5], [8, 6]];
+
+test("a level is built again without keeping the boxes of the old one", () => {
+	const { engine } = new_car(small_level(WALL_ACROSS_THE_CAR));
+	const level = small_level(WALL_ACROSS_THE_CAR);
+	const bodies = engine.get_world().getBodyCount();
+	engine.init_level(level);
+	engine.init_level(level);
+	assert.equal(engine.get_world().getBodyCount(), bodies);
+	assert.equal(new_car(small_level()).engine.get_world().getBodyCount(), bodies - 2);
+});
+
+test("the debug view shows the boxes of the new level, and the car", () => {
+	const { engine } = new_car(small_level(WALL_ACROSS_THE_CAR));
+	const count = (color) => engine._boxes.filter((box) => box.color === color).length;
+	assert.deepEqual([count("blue"), count("red")], [2, 5]);
+	engine.init_level(small_level([[8, 5]]));
+	assert.deepEqual([count("blue"), count("red")], [1, 5]);
+});
+
+test("a tile removed from the level stops blocking the car once the level is built again", () => {
+	const level = small_level(WALL_ACROSS_THE_CAR);
+	const { engine, car, drive } = new_car(level);
+	drive(5, CL_KEY_UP);
+	assert.ok(car.get_position().x < 40, "the wall stops the car at " + car.get_position().x);
+	for (const [col, row] of WALL_ACROSS_THE_CAR) edit(level, col, row, 0);
+	engine.init_level(level);
+	drive(5, CL_KEY_UP);
+	assert.ok(car.get_position().x > 45, "the car went on to " + car.get_position().x);
+});
+
+test("a tile added to the level blocks the car once the level is built again", () => {
+	const level = small_level();
+	const { engine, car, drive } = new_car(level);
+	for (const [col, row] of WALL_ACROSS_THE_CAR) edit(level, col, row, 1);
+	engine.init_level(level);
+	drive(5, CL_KEY_UP);
+	assert.ok(car.get_position().x < 40, "the car is at " + car.get_position().x);
+});
+
+test("the car is put back at its start, still, with its wheels", () => {
+	const { car, drive } = new_car(small_level());
+	drive(2, CL_KEY_UP, CL_KEY_LEFT);
+	assert.ok(Math.hypot(car.get_position().x - 30, car.get_position().y + 30) > 5, "the car moved");
+	car.reset();
+	close(car.get_position().x, 30);
+	close(car.get_position().y, -30);
+	close(car.get_angle(), -Math.PI / 2);
+	close(car.get_speed(), 0);
+	drive(1, CL_KEY_UP);
+	assert.ok(car.get_position().x > 40, "it drives again from the start: " + car.get_position().x);
+	close(car.get_position().y, -30, 1);
 });

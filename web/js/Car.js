@@ -15,6 +15,9 @@ import { TireTrack, TireTrackManager } from "./TireTrack.js";
 
 /** 20 degrees in the C++ game, which turned too wide in the browser */
 export const WHEEL_MAX_ROTATION = 22 * Math.PI / 180;
+// The car starts at 30 m, 30 m (y goes up in the physics world), facing the right of the screen
+const START_POSITION = Vec2(30, -30);
+const START_ANGLE = -Math.PI / 2;
 const SEUIL_SENSIBILITE_JOYSTICK = 0.5;
 const ENGINE_FORCE = 700;
 const BRAKE_FORCE = 500;
@@ -48,7 +51,7 @@ export class Car {
 
 		// CAR BODY
 		const body = world.createBody({
-			type: "dynamic", position: Vec2(30, -30), angle: -Math.PI / 2,
+			type: "dynamic", position: Vec2.clone(START_POSITION), angle: START_ANGLE,
 			angularDamping: 1, linearDamping: 1
 		});
 		body.createFixture({ shape: new Box(1.7, 2.5), density: 1, friction: 1 });
@@ -56,10 +59,12 @@ export class Car {
 		this._p_body = body;
 
 		// WHEELS
+		this._wheels = [];
 		const wheel = (x, y, half_width) => {
 			const result = world.createBody({
-				type: "dynamic", position: Vec2.clone(body.getWorldPoint(Vec2(x, y))), angle: -Math.PI / 2
+				type: "dynamic", position: Vec2.clone(body.getWorldPoint(Vec2(x, y))), angle: START_ANGLE
 			});
+			this._wheels.push({ body: result, offset: Vec2(x, y) });
 			result.createFixture({ shape: new Box(half_width, 0.5), density: 1 });
 			physics_engine.add_box(result, half_width, 0.5, "red");
 			return result;
@@ -83,6 +88,17 @@ export class Car {
 		rear(this._p_wheel_rear_left);
 		this._p_wheel_rear_right = wheel(2.0, -1.6, 0.3);
 		rear(this._p_wheel_rear_right);
+	}
+
+	/** Back to the start : still, with the wheels at their place */
+	reset() {
+		this._p_body.setTransform(Vec2.clone(START_POSITION), START_ANGLE);
+		const bodies = [this._p_body, ...this._wheels.map(({ body }) => body)];
+		for (const body of bodies) {
+			body.setLinearVelocity(Vec2(0, 0));
+			body.setAngularVelocity(0);
+		}
+		for (const { body, offset } of this._wheels) body.setTransform(this._p_body.getWorldPoint(offset), START_ANGLE);
 	}
 
 	get_position() { return this._p_body.getPosition(); }
