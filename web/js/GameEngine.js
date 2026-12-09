@@ -22,7 +22,7 @@ import { Race, facing_angle } from "./Race.js";
 import { draw_spawns, spawn_placement } from "./Spawns.js";
 import { Navigation } from "./Navigation.js";
 import { Driver, SKILLS } from "./Driver.js";
-import { play_boing, play_explosion, play_rocket, play_splash } from "./Sound.js";
+import { play_bark, play_boing, play_explosion, play_rocket, play_splash } from "./Sound.js";
 import { draw_navigation_grid, draw_way } from "./NavigationView.js";
 import { Effects } from "./Effects.js";
 import { LeaderTracker, pick_car } from "./Leader.js";
@@ -44,6 +44,8 @@ const STALL_PROGRESS = 0.04;
 
 /** The time between the cars on the grid and the start (s), and how long GO! stays on the screen */
 /** How far above the middle of a car its label is, in pixels */
+/** A dog is heard up to this far from the car on the screen (m) */
+const DOG_HEARING = 70;
 const LABEL_HEIGHT = 40;
 
 /** A car which is put back blows up, is out for this long (s), then comes back, a little transparent for a while (s) */
@@ -456,13 +458,18 @@ export class GameEngine {
 
 	/** The dogs trot; a car which touches one (the middle, the nose or the tail) is thrown away as by a spring */
 	_dogs_step(dt) {
-		this._dogs.update(dt);
+		// A dog which sets off barks, and one which is hit yelps; the nearer to the car on the screen, the louder
+		const loud = (at) => { const c = (this._followed ?? this._car).get_position(); return Math.max(0, 1 - Math.hypot(at.x - c.x, at.y - c.y) / DOG_HEARING); };
+		for (const at of this._dogs.update(dt)) play_bark(loud(at));
 		const bodies = this._entries().map((entry) => entry.car).filter((car) => !this._is_out(car) && !car.hidden).map((car) => {
 			const { x, y } = car.get_position();
 			const heading = { x: -Math.sin(car.get_angle()), y: Math.cos(car.get_angle()) };
 			return { car, points: [-1.6, 0, 1.6].map((d) => ({ x: x + heading.x * d, y: y + heading.y * d })) };
 		});
-		for (const { car, x, y } of this._dogs.hits(bodies)) car.throw_from(x, y);
+		for (const { car, x, y } of this._dogs.hits(bodies)) {
+			car.throw_from(x, y);
+			play_bark(Math.max(0.5, loud({ x, y })), "yelp");
+		}
 	}
 
 	/** The rockets fly: one which hits a car makes it blow up (as R does), one which hits a wall makes a small explosion */

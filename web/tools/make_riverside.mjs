@@ -130,12 +130,28 @@ for (const y of [YM, YB]) {
 	}
 }
 
-/** Mud on the outer side of the right-hand bend, oil on the way back */
+/** Mud on the outer side of the right-hand bend, oil on the way back (more of both below, with springs and water) */
 for (let y = 13; y <= 21; ++y) for (const x of [XR + 1, XR + 2]) put(x, y, (x + y) % 3 === 1 ? 214 : 213);
 for (const x of [14, 15, 16]) for (const y of [YB - 1, YB]) put(x, y, 216);
 
+/** Chaos: springs, oil, mud, water and stones on the road, each on one side or in the middle, never across the whole road (the AI drives round them) */
+const patch = (x, y, w, h, tile, rotation = 0) => { for (let i = 0; i < w; ++i) for (let j = 0; j < h; ++j) put(x + i, y + j, typeof tile === "function" ? tile(i, j) : tile, rotation); };
+const hazards = [
+	// the road to the east: rows 23 to 28
+	[40, 24, 1, 1, 217], [48, 27, 1, 1, 217], [37, 26, 3, 3, 215], [52, 23, 3, 3, (i, j) => ((i + j) % 2 ? 214 : 213)],
+	// the top road: rows 5 to 10
+	[44, 9, 1, 1, 217], [50, 6, 3, 3, 215], [40, 5, 2, 2, 91], [54, 8, 1, 1, 217],
+	// the road down the middle: columns 31 to 36
+	[32, 20, 1, 1, 217], [34, 31, 3, 3, 215], [31, 40, 2, 3, (i, j) => ((i + j) % 2 ? 214 : 213)], [35, 12, 2, 2, 91], [36, 28 + 7, 1, 1, 217],
+	// the road to the west at the bottom: rows 41 to 46, from x = 10 to 34 (the bridge is at 22 to 26)
+	[30, 42, 1, 1, 217], [29, 44, 3, 2, 215], [18, 43, 2, 2, 91], [14, 45, 1, 1, 217],
+	// the road up on the left: columns 7 to 12
+	[11, 37, 1, 1, 217], [10, 29, 3, 3, 215], [7, 33, 2, 3, (i, j) => ((i + j) % 2 ? 214 : 213)], [8, 40, 1, 1, 217]
+];
+for (const [x, y, w, h, tile] of hazards) patch(x, y, w, h, tile);
+
 /** Fences along the roads, on the grass: they keep the cars (and the AI) on the road. 075 is a fence along the top of its tile, 076 along the top and the right. */
-const OPEN = new Set([0, 2, 3, 4, 145, 146, 147, 134, 141, 136, 133, 195, 196, 96, 216, 213, 214].map(id));
+const OPEN = new Set([0, 2, 3, 4, 145, 146, 147, 134, 141, 136, 133, 195, 196, 96, 216, 213, 214, 215, 217, 91].map(id));
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // top, right, bottom, left: the rotation of the fence is 90 degrees times the place
 const fences = [];
 for (let y = 0; y < ROWS; ++y) for (let x = 0; x < COLS; ++x) {

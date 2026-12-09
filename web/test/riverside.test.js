@@ -77,8 +77,9 @@ test("the cars of the AI go round riverside: bridges, crossroads and dogs", () =
 		}
 	}
 	const progress = cars.map(({ race, last }) => race.progress(last));
-	assert.ok(Math.max(...progress) > 4, "the first car went through at least 4 gates in 70 s: " + progress.map((p) => p.toFixed(1)));
-	assert.deepEqual(cars.map(({ falls }) => falls), [0, 0, 0, 0], "no car fell in the river");
+	assert.ok(Math.max(...progress) > 4, "the first car went through at least 4 gates in 70 s, with all the traps: " + progress.map((p) => p.toFixed(1)));
+	// The road is full of springs, oil and ponds on purpose: a car is sometimes thrown into the water, but not all the time
+	assert.ok(cars.reduce((sum, { falls }) => sum + falls, 0) <= 6, "falls: " + cars.map(({ falls }) => falls));
 });
 
 test("a dog goes to and fro across the road, waits at each end, and a car which touches it is thrown away", () => {
@@ -110,4 +111,11 @@ test("the dogs of a level are checked: whole pixels of the map, two different en
 	assert.match(dogs_error([{ a: [0, 0], b: [500, 0] }], 100, 100), /pixels of the map/);
 	assert.match(dogs_error([{ a: [0, 0.5], b: [5, 0] }], 100, 100), /whole pixels/);
 	assert.match(dogs_error([{ a: [0, 0], b: [5, 0], speed: 3 }], 100, 100), /unknown field/);
+});
+
+test("a dog barks each time it sets off across the road", () => {
+	const dogs = new Dogs([{ a: [0, 0], b: [200, 0] }]);
+	let barks = 0;
+	for (let i = 0; i < 30 / 0.05; ++i) barks += dogs.update(0.05).length;
+	assert.ok(barks >= 4 && barks <= 6, "barks in 30 s: " + barks);
 });

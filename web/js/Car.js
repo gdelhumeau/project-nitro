@@ -47,10 +47,12 @@ const OIL_TRACTION = 0.3;
 * and a car which comes in fast gets a kick (rad/s, in full at 40 m/s) which makes it go round, 360 degrees
 * and more, while it slides. A car which comes in slowly (under 10 m/s) just slides: no spin.
 */
-const OIL_SPIN_FROM = 10;
-const OIL_SPIN_FULL = 40;
+const OIL_SPIN_FROM = 4;
+const OIL_SPIN_FULL = 25;
 const OIL_ANGULAR_DAMPING = 0.05;
-const OIL_SPIN = 7;
+const OIL_SPIN = 12;
+/** The tires stay slick this long after they leave the oil (s), as the oil is on them */
+const OIL_SLICK_TIME = 0.9;
 /** Spring: the car is thrown away from it, at this speed (m/s) at least or 1.2 times its own, and it can be thrown again after a moment */
 const SPRING_SPEED = 55;
 const SPRING_PAUSE = 0.4;
@@ -75,6 +77,8 @@ export class Car {
 		this._wheel_rotation = 0;
 		this._turn = 0;
 		this._is_turning = false;
+		/** How long the tires are still slick from the oil (s) */
+		this._slick = 0;
 		/** How much the rear wheels slide, 0 to 1 (see drive) */
 		this._drift = 0;
 		this.tire_tracks_fl = new TireTrackManager();
@@ -274,6 +278,7 @@ export class Car {
 		this._p_body.setLinearDamping(1 - (1 - OIL_DAMPING) * oil);
 		this._p_body.setAngularDamping(1 - (1 - OIL_ANGULAR_DAMPING) * oil);
 		this._spin_on_oil(oil >= 0.5);
+		this._slick = oil >= 0.5 ? OIL_SLICK_TIME : Math.max(0, this._slick - delta_time);
 		const force = Vec2(0, (this._traction - this._brake) * (1 - (1 - OIL_TRACTION) * oil));
 		const front_wheels = [this._p_wheel_front_left, this._p_wheel_front_right];
 
@@ -298,7 +303,7 @@ export class Car {
 			}
 			this._dirty_wheel(i, body, surface === "mud", delta_time, tracks[i]);
 			// TIRE GRIP
-			this._kill_orthogonal_velocity(body, delta_time, tracks[i], surface === "oil", i >= 2 ? this._drift : 0);
+			this._kill_orthogonal_velocity(body, delta_time, tracks[i], surface === "oil" || this._slick > 0, i >= 2 ? this._drift : 0);
 		});
 		this._check_spring(delta_time);
 		this._in_water = this._engine.surface_at(this._p_body.getPosition()) === "water";

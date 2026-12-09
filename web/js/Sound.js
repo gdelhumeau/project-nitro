@@ -45,6 +45,37 @@ export function play_boing() {
 	for (const node of [oscillator, vibrato]) { node.start(now); node.stop(now + 0.6); }
 }
 
+/**
+* Woof: a short rough bark, a pitch which drops, through a mouth (a band filter). kind "yelp" is higher and shorter (a dog which was hit).
+* volume: 0 to 1, from how near the dog is.
+*/
+export function play_bark(volume = 1, kind = "bark") {
+	const ac = audio();
+	if (!ac || volume <= 0.02) return;
+	const now = ac.currentTime;
+	const [from, to, length] = kind === "yelp" ? [900, 500, 0.22] : [320, 170, 0.16];
+	const barks = kind === "yelp" ? 1 : 2;
+	for (let i = 0; i < barks; ++i) {
+		const start = now + i * 0.22;
+		const oscillator = ac.createOscillator();
+		oscillator.type = "sawtooth";
+		oscillator.frequency.setValueAtTime(from * (1 + 0.1 * i), start);
+		oscillator.frequency.exponentialRampToValueAtTime(to, start + length);
+		const mouth = ac.createBiquadFilter();
+		mouth.type = "bandpass";
+		mouth.frequency.setValueAtTime(900, start);
+		mouth.frequency.exponentialRampToValueAtTime(500, start + length);
+		mouth.Q.value = 2;
+		const gain = ac.createGain();
+		gain.gain.setValueAtTime(0.0001, start);
+		gain.gain.exponentialRampToValueAtTime(0.5 * volume, start + 0.015);
+		gain.gain.exponentialRampToValueAtTime(0.001, start + length);
+		oscillator.connect(mouth).connect(gain).connect(ac.destination);
+		oscillator.start(start);
+		oscillator.stop(start + length + 0.05);
+	}
+}
+
 /** Boom: a burst of noise which gets duller, over a low thump which falls */
 export function play_explosion() {
 	const ac = audio();

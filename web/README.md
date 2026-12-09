@@ -25,7 +25,7 @@ What comes next (checkpoints, an AI, several cars) is specified in
 
 Then open <http://localhost:8080/web/>. A server is needed: browsers don't load
 modules from `file://`. After a change, force the reload (Cmd+Shift+R) if the
-browser keeps an old file. The level is `kazu` (named after Raphaël's nickname);
+browser keeps an old file. The level is `riverside`; `?level=kazu` is the old one (named after Raphaël's nickname) and
 `?level=kazu-keph` chooses another level of `resources/levels`.
 
 | Action       | Keys     | Gamepad          |
@@ -144,7 +144,7 @@ the tile set it uses.
   A dog trots at 5 m/s, waits 1.5 s at each end, and starts at another moment of its
   way than the others. A car which touches one (middle, nose or tail) is thrown away
   from it as by a spring (`Car.throw_from`), and the dog is dazed for 1.2 s
-  (`js/Dogs.js`). At most 30. There is no tool for them in the editor yet: write them in the file.
+  (`js/Dogs.js`). A dog barks when it sets off across the road and yelps when it is hit (`play_bark`, louder the nearer it is to the car on the screen). At most 30. There is no tool for them in the editor yet: write them in the file.
 * A tile can have `zones` (optional), like its collision boxes: rectangles of
   its picture, in pixels (`x`, `y`, `width`, `height`, from the top left), with
   a type: `water`, `oil`, `mud` or `spring`. They are what changes how the car behaves,
@@ -322,3 +322,9 @@ bridges (ramps, walls on both sides); two woods; mud on the outer side of a bend
 on the way back; arrows (straight ones along the straights, one which turns before each
 bend); fences along the roads so that the cars and the AI stay on them; ten places on the start grid; eight
 gates; seven dogs. The AI goes round it (tested, with no fall in the river).
+
+Chaos on `riverside`: springs (the target tiles), oil, mud and ponds on the road, always on one side
+or in the middle, never across the whole width. Oil is much slicker now: a car which comes in
+over 4 m/s is kicked into a spin (12 rad/s, in full from 25 m/s), and the tires stay slick for
+0.9 s after they leave it. A car is sometimes thrown into the water by a spring: the test
+accepts a few falls.

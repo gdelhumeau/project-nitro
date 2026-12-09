@@ -43,7 +43,7 @@ export class Dogs {
 		this.dogs = list.map(({ a, b }, i) => {
 			const length = Math.hypot(b[0] - a[0], b[1] - a[1]) / PIXELS_PER_METRE;
 			const trip = length / DOG_SPEED + DOG_WAIT;
-			return { a, b, length, trip, time: (i * 1.7) % (2 * trip), daze: 0, hit_from: null };
+			return { a, b, length, trip, time: (i * 1.7) % (2 * trip), daze: 0, was_moving: false };
 		});
 	}
 
@@ -66,12 +66,17 @@ export class Dogs {
 		return { x: x / PIXELS_PER_METRE, y: -y / PIXELS_PER_METRE };
 	}
 
-	/** The dogs go on for dt seconds (a dazed one stays where it is) */
+	/** The dogs go on for dt seconds (a dazed one stays where it is). Gives the dogs which bark: each one which starts to cross, [{ x, y }] (physics world) */
 	update(dt) {
+		const barks = [];
 		for (const dog of this.dogs) {
 			if (dog.daze > 0) dog.daze = Math.max(0, dog.daze - dt);
 			else dog.time += dt;
+			const { moving } = this.state(dog);
+			if (moving && !dog.was_moving) barks.push(this.position(dog));
+			dog.was_moving = moving;
 		}
+		return barks;
 	}
 
 	/** Which dogs does a car touch? The car is a point and a circle around it: cars = [{ car, x, y }] (metres), radius in metres */
