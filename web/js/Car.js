@@ -167,6 +167,9 @@ export class Car {
 
 	get_speed() { return this._p_body.getLinearVelocity().length(); }
 
+	/** How fast the car turns, in radians a second, anticlockwise */
+	get_angular_velocity() { return this._p_body.getAngularVelocity(); }
+
 	/** Car events (inputs) */
 	events(ic) {
 		const keyboard = ic.get_keyboard();
@@ -187,16 +190,29 @@ export class Car {
 		// ENGINE : the keys give everything, the stick of a touch screen as much as
 		// it is pushed up (forward) or down (brake, then reverse)
 		const throttle = ic.get_throttle();
-		this._traction = ENGINE_FORCE * (key_up ? 1 : Math.max(0, throttle));
-		this._brake = BRAKE_FORCE * (key_down ? 1 : Math.max(0, -throttle));
-
 		// TURNING : the keys turn fully, the stick of a touch screen as far as it
 		// is pushed. 1 is full left.
 		let steering = -ic.get_stick();
 		if (key_left) steering = 1;
 		else if (key_right) steering = -1;
-		this._wheel_rotation = steering * WHEEL_MAX_ROTATION;
-		this._is_turning = steering !== 0;
+		this.drive({
+			gas: key_up ? 1 : Math.max(0, throttle),
+			brake: key_down ? 1 : Math.max(0, -throttle),
+			steering
+		});
+	}
+
+	/**
+	* The controls, from a keyboard or a stick (see events) or from a driver which is not a person (see
+	* Driver.js): gas and brake from 0 to 1 (the brake backs the car up once it is still), steering from -1
+	* (full right) to 1 (full left).
+	*/
+	drive({ gas = 0, brake = 0, steering = 0 }) {
+		this._traction = ENGINE_FORCE * Math.max(0, Math.min(1, gas));
+		this._brake = BRAKE_FORCE * Math.max(0, Math.min(1, brake));
+		const turn = Math.max(-1, Math.min(1, steering));
+		this._wheel_rotation = turn * WHEEL_MAX_ROTATION;
+		this._is_turning = turn !== 0;
 	}
 
 	update_physics(delta_time) {

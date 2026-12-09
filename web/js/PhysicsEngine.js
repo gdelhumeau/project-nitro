@@ -90,6 +90,9 @@ export class PhysicsEngine {
 
 	get_world() { return this._world; }
 
+	/** The static bodies of the level: its walls (a driver looks at them to find its way) */
+	level_bodies() { return this._level_bodies; }
+
 	/** Remember a box, to show it in the debug view */
 	add_box(body, half_width, half_height, color) {
 		this._boxes.push({ body, half_width, half_height, color });

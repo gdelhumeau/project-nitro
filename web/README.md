@@ -36,6 +36,7 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 | Back to the last gate | R |                 |
+| An AI drives the car | A (again to take it back), D: easy, normal, hard | needs checkpoints; see ROADMAP.md |
 
 On a touch screen, there are two sticks, as on the transmitter of a radio
 controlled car. The left thumb steers: the further from the centre, the more the

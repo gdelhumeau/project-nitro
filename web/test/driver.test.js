@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Level } from "../js/Level.js";
+import { PhysicsEngine, TIME_STEP } from "../js/PhysicsEngine.js";
+import { Car } from "../js/Car.js";
+import { Navigation } from "../js/Navigation.js";
+import { Race, facing_angle } from "../js/Race.js";
+import { Driver } from "../js/Driver.js";
+
+// A map of 40 x 30 tiles (200 x 150 m): a block of walls in the middle, and a road of 40 m all around it.
+// The gates are on the road, clockwise, the first on the top (the car starts before it, facing east).
+const GATES = [
+	{ a: [1000, 100], b: [1000, 400] },
+	{ a: [1700, 750], b: [1400, 750] },
+	{ a: [1000, 1400], b: [1000, 1100] },
+	{ a: [100, 750], b: [600, 750] }
+];
+
+function ring_level({ water = false } = {}) {
+	const cells = Array.from({ length: 30 }, (_, row) => Array.from({ length: 40 }, (_, col) => {
+		if (col >= 12 && col < 28 && row >= 8 && row < 22) return ["WALL", 0];
+		if (water && col >= 14 && col < 26 && row >= 24 && row < 28) return ["WATER", 0];
+		return null;
+	}));
+	const level = new Level();
+	level.load_json({ version: 2, tileset: "t", cols: 40, rows: 30, cells, checkpoints: GATES }, {
+		version: 2, tile_width: 50, tile_height: 50,
+		tiles: [{ id: "EMPTY", image: "a" },
+			{ id: "WALL", image: "w", collision_boxes: [{ x: 25, y: 25, width: 50, height: 50, angle: 0 }] },
+			{ id: "WATER", image: "x", zones: [{ type: "water", x: 0, y: 0, width: 50, height: 50 }] }]
+	});
+	return level;
+}
+
+/** A random number generator which always gives the same numbers: the drivers make the same mistakes every time */
+function seeded(seed) {
+	let state = seed;
+	return () => (state = (state * 1664525 + 1013904223) >>> 0) / 4294967296;
+}
+
+/** Drives a car round the level with a driver; gives what happened */
+function run(level, { skill = "normal", seconds = 90, start = { x: 70, y: -25 }, angle = -Math.PI / 2 } = {}) {
+	const engine = new PhysicsEngine();
+	const car = new Car();
+	car.init({ set_alpha() {}, draw() {} });
+	car.init_physics(engine);
+	engine.init_level(level);
+	engine.set_car(car);
+	car.reset(start, angle);
+	const race = new Race(level.checkpoints);
+	const driver = new Driver(new Navigation(engine, level), race, skill, seeded(7));
+	const point = () => [car.get_position().x * 10, -car.get_position().y * 10];
+	let last = point();
+	const result = { falls: 0, lap_time: null, gates: [], time: 0 };
+	for (let i = 0; i < seconds / TIME_STEP; ++i) {
+		car.drive(driver.controls(car, TIME_STEP));
+		engine.step();
+		result.time = (i + 1) * TIME_STEP;
+		const here = point();
+		if (race.update(last, here)) {
+			result.gates.push(+result.time.toFixed(1));
+			if (race.lap === 1 && result.lap_time === null) { result.lap_time = result.time; break; }
+		}
+		last = here;
+		if (car.is_in_water()) { ++result.falls; car.recover(); last = point(); }
+	}
+	return { ...result, race, car };
+}
+
+test("a driver goes round a road with a block in the middle, and does a lap", () => {
+	const { lap_time, falls } = run(ring_level());
+	assert.ok(lap_time !== null, "it did not do a lap in 90 s");
+	assert.ok(lap_time < 60, "a lap in " + lap_time + " s");
+	assert.equal(falls, 0);
+});
+
+test("a driver which starts facing a wall backs up and finds its way", () => {
+	// On the top of the block, facing south, in the wall
+	const { gates, time } = run(ring_level(), { start: { x: 100, y: -37 }, angle: 0 + Math.PI, seconds: 60 });
+	assert.ok(gates.length >= 1, "it was stuck: " + JSON.stringify(gates) + " after " + time + " s");
+});
+
+test("a driver goes round the water, not into it", () => {
+	const { falls, lap_time } = run(ring_level({ water: true }));
+	assert.equal(falls, 0);
+	assert.ok(lap_time !== null, "and it does its lap");
+});
+
+test("the levels of difficulty give different times: hard is faster than easy", () => {
+	const easy = run(ring_level(), { skill: "easy", seconds: 120 }).lap_time;
+	const hard = run(ring_level(), { skill: "hard" }).lap_time;
+	assert.ok(easy !== null && hard !== null, "both do a lap: " + easy + " " + hard);
+	assert.ok(hard < easy * 0.9, "hard " + hard + " s, easy " + easy + " s");
+});
+
+test("the controls of a driver are those of a player: gas and brake from 0 to 1, steering from -1 to 1", () => {
+	const level = ring_level();
+	const engine = new PhysicsEngine();
+	const car = new Car();
+	car.init({ set_alpha() {}, draw() {} });
+	car.init_physics(engine);
+	engine.init_level(level);
+	car.reset({ x: 70, y: -25 }, -Math.PI / 2);
+	const driver = new Driver(new Navigation(engine, level), new Race(level.checkpoints));
+	for (let i = 0; i < 400; ++i) {
+		const { gas, brake, steering } = driver.controls(car, TIME_STEP);
+		assert.ok(gas >= 0 && gas <= 1 && brake >= 0 && brake <= 1 && steering >= -1 && steering <= 1, JSON.stringify({ gas, brake, steering }));
+		car.drive({ gas, brake, steering });
+		engine.step();
+	}
+	assert.ok(facing_angle([1, 0]) !== undefined);
+});
