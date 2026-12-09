@@ -25,6 +25,7 @@ import { Driver, SKILLS } from "./Driver.js";
 import { play_boing, play_explosion, play_splash } from "./Sound.js";
 import { draw_navigation_grid, draw_way } from "./NavigationView.js";
 import { Effects } from "./Effects.js";
+import { LeaderTracker } from "./Leader.js";
 import { respawn_place } from "./Respawn.js";
 
 const RESOURCES = "../resources/";
@@ -46,10 +47,6 @@ const GHOST_TIME = 1.0;
 
 const COUNTDOWN = 3;
 const GO_TIME = 0.8;
-
-/** The leader of the screen changes when another car is this far ahead (progress, in gates) for this long (s) */
-const LEADER_MARGIN = 0.08;
-const LEADER_DELAY = 0.8;
 
 /**
 * The cars of the AI, in the order they come: their name, the file of the car, and (for a level which has no starting
@@ -105,7 +102,7 @@ export class GameEngine {
 		this._followed = null;
 		/** The leader as the screen sees it: it changes only when another car has been clearly ahead for a moment */
 		this._leader = 0;
-		this._challenger = { index: 0, since: 0 };
+		this._leaders = new LeaderTracker();
 		/** The cars of the AI which are in the race: { name, car, race, driver, px, fall_pause } */
 		this._rivals = [];
 		/** The explosions and the returns of the cars, and the cars which are out: { car, time, to, ghost, on_back } */
@@ -225,24 +222,16 @@ export class GameEngine {
 		this._pilot = this._new_driver(this._race, this._car);
 		this._spectator = true;
 		this._follow = "leader";
+		this._leaders.reset();
 		this._leader = 0;
 		this._world_display.set_smooth(true);
 		this._update_followed();
 	}
 
-	/** The index of the car which has gone furthest, as the screen sees it (not changing at every overtaking) */
+	/** The index of the car which leads, as the screen sees it (see Leader.js) */
 	_update_leader() {
-		const entries = this._entries();
-		const progress = entries.map(({ car, race }) => race.progress(this._point_of(car)));
-		let best = 0;
-		progress.forEach((value, i) => { if (value > progress[best]) best = i; });
-		const now = performance.now() / 1000;
-		if (best === this._leader || progress[best] < progress[this._leader] + LEADER_MARGIN) {
-			this._challenger = { index: this._leader, since: now };
-		} else {
-			if (this._challenger.index !== best) this._challenger = { index: best, since: now };
-			if (now - this._challenger.since >= LEADER_DELAY) this._leader = best;
-		}
+		const progress = this._entries().map(({ car, race }) => race.progress(this._point_of(car)));
+		this._leader = this._leaders.update(progress, performance.now() / 1000);
 	}
 
 	/** The car of the screen is chosen again (a leader, or the one asked for) */
@@ -554,25 +543,27 @@ export class GameEngine {
 		this._draw();
 	}
 
-	/** The name of each car of the AI, small and pale, over the car (the player's one too when the AI drives it) */
+	/** The name of each car of the AI and its character, small and pale, on the car (the player's one too when the AI drives it) */
 	_draw_names(gc) {
 		const { scroll_x, scroll_y } = this._world_display;
 		const named = this._pilot ? this._entries() : this._rivals;
 		gc.save();
-		gc.font = "12px Verdana, sans-serif";
+		gc.font = "11px Verdana, sans-serif";
 		gc.textAlign = "center";
 		gc.textBaseline = "middle";
 		gc.lineJoin = "round";
 		gc.lineWidth = 3;
-		gc.globalAlpha = 0.65;
-		for (const { name, car } of named) {
+		gc.globalAlpha = 0.6;
+		for (const { name, car, driver } of named) {
 			if (car.hidden) continue;
 			const { x, y } = car.get_position();
-			const [sx, sy] = [x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y - 32];
+			// On the car, in its middle: the name and the character next to it
+			const [sx, sy] = [x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y];
+			const text = driver ? name + " · " + driver.personality.label : name;
 			gc.strokeStyle = "rgba(0, 0, 0, 0.8)";
-			gc.strokeText(name, sx, sy);
+			gc.strokeText(text, sx, sy);
 			gc.fillStyle = "#fff";
-			gc.fillText(name, sx, sy);
+			gc.fillText(text, sx, sy);
 		}
 		gc.restore();
 	}
