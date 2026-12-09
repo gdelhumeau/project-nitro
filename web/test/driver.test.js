@@ -39,7 +39,7 @@ function seeded(seed) {
 }
 
 /** Drives a car round the level with a driver; gives what happened */
-function run(level, { skill = "normal", seconds = 90, start = { x: 70, y: -25 }, angle = -Math.PI / 2 } = {}) {
+function run(level, { skill = "normal", character = "balanced", seconds = 90, start = { x: 70, y: -25 }, angle = -Math.PI / 2 } = {}) {
 	const engine = new PhysicsEngine();
 	const car = new Car();
 	car.init({ set_alpha() {}, draw() {} });
@@ -48,7 +48,7 @@ function run(level, { skill = "normal", seconds = 90, start = { x: 70, y: -25 },
 	engine.set_car(car);
 	car.reset(start, angle);
 	const race = new Race(level.checkpoints);
-	const driver = new Driver(new Navigation(engine, level), race, skill, seeded(7));
+	const driver = new Driver(new Navigation(engine, level), race, skill, seeded(7), character);
 	const point = () => [car.get_position().x * 10, -car.get_position().y * 10];
 	let last = point();
 	const result = { falls: 0, lap_time: null, gates: [], time: 0 };
@@ -141,7 +141,7 @@ test("four cars at once: they hit each other, and all of them still do a lap", (
 });
 
 /** Two cars in the same lane of the ring road, a fast one behind a slow one: how long they touch, and who is ahead after a while */
-function follow(avoid) {
+function follow(avoid, character = "balanced") {
 	const level = ring_level();
 	const engine = new PhysicsEngine();
 	engine.init_level(level);
@@ -151,7 +151,7 @@ function follow(avoid) {
 		car.init({ set_alpha() {}, draw() {} });
 		car.init_physics(engine, { position: { x, y: -25 }, angle: -Math.PI / 2 });
 		engine.add_car(car);
-		return { car, driver: new Driver(navigation, new Race(level.checkpoints), skill, seeded(seed)) };
+		return { car, driver: new Driver(navigation, new Race(level.checkpoints), skill, seeded(seed), skill === "hard" ? character : "balanced") };
 	});
 	if (avoid) for (const racer of racers) racer.driver.set_others(() => racers.filter((other) => other !== racer).map(({ car }) => car));
 	let touching = 0;
@@ -237,4 +237,23 @@ test("a car which blew up comes back 10 to 17 m ahead on the way, looking along 
 	assert.ok(heading[0] * way[0] + heading[1] * way[1] > 0, "looking ahead");
 	assert.equal(respawn_place(navigation, race, -50, -50), null, "outside of the map");
 	assert.equal(respawn_place(navigation, new Race([]), from.x, from.y), null, "no course");
+});
+
+test("each character changes the driving: the numbers are complete, and the way of driving follows them", async () => {
+	const { PERSONALITIES } = await import("../js/Driver.js");
+	const keys = Object.keys(PERSONALITIES.balanced).sort();
+	for (const [name, character] of Object.entries(PERSONALITIES)) {
+		assert.deepEqual(Object.keys(character).sort(), keys, name);
+		assert.ok(character.label.length > 0);
+	}
+	assert.equal(new Set(Object.values(PERSONALITIES).map(({ label }) => label)).size, Object.keys(PERSONALITIES).length, "each has its own name");
+	// Fast and brave against slow and careful, on the same road
+	const racer = run(ring_level(), { character: "racer" }).lap_time;
+	const careful = run(ring_level(), { character: "careful", seconds: 120 }).lap_time;
+	assert.ok(racer !== null && careful !== null, "both do a lap: " + racer + " " + careful);
+	assert.ok(racer < careful * 0.85, "racer " + racer + " s, careful " + careful + " s");
+	// Behind a slow car: the bully goes into it, the others keep away
+	const touching = Object.fromEntries(["balanced", "careful", "bully"].map((name) => [name, follow(true, name).touching]));
+	assert.ok(touching.bully > 3, "bully touches for " + touching.bully + " s");
+	assert.ok(touching.bully > 2 * touching.careful && touching.bully > 2 * touching.balanced, JSON.stringify(touching));
 });

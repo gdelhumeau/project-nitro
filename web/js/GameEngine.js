@@ -57,15 +57,15 @@ const LEADER_DELAY = 0.8;
 * A level with starting places gives a place to each car, by chance.
 */
 const RIVALS = [
-	{ name: "Red", file: "RedF1", start: { x: 30, y: -37 } },
-	{ name: "Blue", file: "BlueF1", start: { x: 20, y: -30 } },
-	{ name: "Green", file: "GreenF1", start: { x: 20, y: -37 } },
-	{ name: "Purple", file: "PurpleF1" },
-	{ name: "Pink", file: "PinkF1" },
-	{ name: "Orange", file: "OrangeF1" },
-	{ name: "Light blue", file: "LightBlueF1" },
-	{ name: "Black", file: "BlackF1" },
-	{ name: "Grey", file: "GreyF1" }
+	{ name: "Red", file: "RedF1", character: "hothead", start: { x: 30, y: -37 } },
+	{ name: "Blue", file: "BlueF1", character: "racer", start: { x: 20, y: -30 } },
+	{ name: "Green", file: "GreenF1", character: "careful", start: { x: 20, y: -37 } },
+	{ name: "Purple", file: "PurpleF1", character: "cornerking" },
+	{ name: "Pink", file: "PinkF1", character: "bully" },
+	{ name: "Orange", file: "OrangeF1", character: "steady" },
+	{ name: "Light blue", file: "LightBlueF1", character: "drafter" },
+	{ name: "Black", file: "BlackF1", character: "latebraker" },
+	{ name: "Grey", file: "GreyF1", character: "wanderer" }
 ];
 
 /** How long the rings of a splash last, in seconds */
@@ -191,8 +191,8 @@ export class GameEngine {
 	}
 
 	/** A driver for a car: it keeps away from all the other cars of the race, the player's included */
-	_new_driver(race, car) {
-		const driver = new Driver(this._get_navigation(), race, SKILLS[this._skill]);
+	_new_driver(race, car, character = "balanced") {
+		const driver = new Driver(this._get_navigation(), race, SKILLS[this._skill], Math.random, character);
 		driver.set_others(() => this._entries().map((entry) => entry.car).filter((other) => other !== car));
 		return driver;
 	}
@@ -339,7 +339,7 @@ export class GameEngine {
 		this._start_race();
 		this._fall_pause = 0;
 		this._countdown = COUNTDOWN;
-		for (const { name, file, position, angle } of grid.rivals) {
+		for (const { name, file, position, angle, character } of grid.rivals) {
 			if (!this._rival_cars.has(name)) {
 				const car = new Car();
 				car.init(this._trace_sprite);
@@ -355,7 +355,7 @@ export class GameEngine {
 			car.clear_tracks();
 			this._physics_engine.add_car(car);
 			const race = new Race(this._level.checkpoints);
-			this._rivals.push({ name, car, race, driver: this._new_driver(race, car), px: this._point_of(car), fall_pause: 0, stall: { time: 0, progress: race.progress(this._point_of(car)) } });
+			this._rivals.push({ name, car, race, driver: this._new_driver(race, car, character), px: this._point_of(car), fall_pause: 0, stall: { time: 0, progress: race.progress(this._point_of(car)) } });
 		}
 		this._show_cars();
 	}
@@ -627,8 +627,8 @@ export class GameEngine {
 			y += 30;
 		}
 		gc.font = "14px Verdana, sans-serif";
-		for (const { name, race } of this._rivals) {
-			gc.fillText(name + ": lap " + (race.lap + 1) + " · gate " + (race.next + 1), 10, y);
+		for (const { name, race, driver } of this._rivals) {
+			gc.fillText(name + " (" + driver.personality.label + "): lap " + (race.lap + 1) + " · gate " + (race.next + 1), 10, y);
 			y += 20;
 		}
 		if (this._countdown > 0 || this._go > 0) {

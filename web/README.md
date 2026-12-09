@@ -214,6 +214,24 @@ in the script. The other tiles, water included, are the original graphics,
 untouched. The tags `oil`, `mud` and `spring` only sort these tiles in the editor: what
 the car does comes from the zones.
 
+## The characters of the AI
+
+Each colour is driven with its own character (`PERSONALITIES` in `js/Driver.js`), on top of the level of D
+(easy, normal, hard); the screen shows it after the name. Each character is a few numbers
+(top speed, braking in bends, braking distance, wandering, distance from the line, keeping away from cars, gap behind a car, wish to hit).
+
+| Car | Character | What it does |
+|---|---|---|
+| Red | Hothead | quick, wanders, hardly moves away from cars, bumps the ones next to it |
+| Blue | Racer | the fastest: brave in bends, brakes late, clean line |
+| Green | Careful | slow, brakes early, keeps a long gap and moves away from everybody |
+| Purple | Corner king | not so fast on the straight, very fast in the bends |
+| Pink | Bully | does not move away and does not slow behind a car: it goes into it |
+| Orange | Steady | no mistakes, always on the line |
+| Light blue | Drafter | sticks to the car in front, almost on its bumper |
+| Black | Late braker | fast, brakes very late |
+| Grey | Wanderer | its aim wanders, far from the line: unpredictable |
+
 ## The coloured cars
 
 `resources/cars/RedF1.cres`, `BlueF1.cres`, `GreenF1.cres`, `PurpleF1`, `PinkF1`, `OrangeF1`, `LightBlueF1`, `BlackF1` and `GreyF1` (and their folders) are

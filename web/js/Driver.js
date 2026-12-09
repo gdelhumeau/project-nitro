@@ -23,6 +23,26 @@ export const SKILLS = {
 	hard: { top_speed: 50, bend: 7, look: 1, noise: 0 }
 };
 
+/**
+* The characters of the drivers: each number changes one thing of the driving, 1 being the usual (the skill is the level
+* of the driver, the character is its way). top: its top speed; corners: how much it slows down for a bend (less is
+* braver); braking: how hard it brakes (more is later); noise: how much its aim wanders; lane: how far from the line it
+* keeps; avoid: how much it moves away from the cars in its way (0: it does not); gap: the distance it keeps behind
+* a car in front (0: on its bumper); ram: 0 to 1, how much it goes towards a car which is next to it, to hit it.
+*/
+export const PERSONALITIES = {
+	balanced: { label: "Balanced", top: 1, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0 },
+	hothead: { label: "Hothead", top: 1.05, corners: 0.9, braking: 1, noise: 1.6, lane: 1, avoid: 0.25, gap: 0.5, ram: 0.6 },
+	racer: { label: "Racer", top: 1.1, corners: 0.8, braking: 1.2, noise: 0.5, lane: 0.6, avoid: 0.9, gap: 0.8, ram: 0 },
+	careful: { label: "Careful", top: 0.85, corners: 1.35, braking: 0.9, noise: 0.3, lane: 1.2, avoid: 1.3, gap: 1.6, ram: 0 },
+	cornerking: { label: "Corner king", top: 0.92, corners: 0.5, braking: 1.1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0 },
+	bully: { label: "Bully", top: 0.97, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 0, gap: 0.2, ram: 1 },
+	steady: { label: "Steady", top: 1, corners: 1, braking: 1, noise: 0, lane: 0, avoid: 1, gap: 1, ram: 0 },
+	drafter: { label: "Drafter", top: 1.04, corners: 1, braking: 1, noise: 0.8, lane: 0.4, avoid: 0.4, gap: 0.25, ram: 0 },
+	latebraker: { label: "Late braker", top: 1.08, corners: 0.9, braking: 1.7, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0 },
+	wanderer: { label: "Wanderer", top: 1, corners: 1, braking: 1, noise: 3.2, lane: 2, avoid: 1, gap: 1, ram: 0 }
+};
+
 /** Distance between the points of the way which are looked at, in metres, and how many of them */
 const STEP = 3;
 const POINTS = 16;
@@ -60,7 +80,8 @@ export class Driver {
 	* navigation : a Navigation of the level; race : the Race of this car (which gate is next);
 	* skill : a level of SKILLS, or its own numbers; random : where its mistakes come from (a seeded one makes a driver which is always the same)
 	*/
-	constructor(navigation, race, skill = SKILLS.normal, random = Math.random) {
+	constructor(navigation, race, skill = SKILLS.normal, random = Math.random, personality = "balanced") {
+		this.personality = typeof personality === "string" ? PERSONALITIES[personality] : personality;
 		this._random = random;
 		this._navigation = navigation;
 		this._race = race;
@@ -71,7 +92,7 @@ export class Driver {
 		/** To pass on one side or the other when a car is right in front: each driver has its own */
 		this._side = random() < 0.5 ? 1 : -1;
 		/** How far to the left of the way (m, negative: to the right) the driver keeps; it is always the same */
-		this.lane = (random() * 2 - 1) * LANE_WIDTH;
+		this.lane = (random() * 2 - 1) * LANE_WIDTH * this.personality.lane;
 		/** How many times the driver has been stuck and backed up */
 		this.stuck_count = 0;
 		this._error = 0;
@@ -116,7 +137,7 @@ export class Driver {
 		let error = turn_between(heading, { x: target.x - x, y: target.y - y });
 		// A driver which is not perfect: its aim wanders, a little
 		this._error += (this._random() - 0.5) * 0.2 - this._error * 0.05;
-		error += this._error * this.skill.noise;
+		error += this._error * this.skill.noise * this.personality.noise;
 
 		// Stuck: the gas is down and nothing moves, so back up, turning the other way, then try again
 		if (this._reverse_for > 0) {
@@ -136,17 +157,19 @@ export class Driver {
 		const steering = clamp((error * STEER_GAIN - car.get_angular_velocity() * SPIN_DAMPING + steer) / steering_lock(speed), -1, 1);
 
 		// How fast it can go now so as to take every bend of the way ahead at the speed it allows
-		let allowed = this.skill.top_speed;
+		const { top, corners, braking } = this.personality;
+		const top_speed = this.skill.top_speed * top;
+		let allowed = top_speed;
 		let distance = 0;
 		for (let i = 2; i < way.length - 1; ++i) {
 			distance += STEP;
 			const bend = Math.abs(turn_between({ x: way[i - 1].x - way[i - 2].x, y: way[i - 1].y - way[i - 2].y }, { x: way[i + 1].x - way[i].x, y: way[i + 1].y - way[i].y }));
 			const curvature = bend / (3 * STEP);
-			const limit = Math.max(SLOWEST, this.skill.top_speed / (1 + this.skill.bend * curvature));
-			allowed = Math.min(allowed, Math.sqrt(limit * limit + 2 * DECELERATION * distance));
+			const limit = Math.max(SLOWEST, top_speed / (1 + this.skill.bend * corners * curvature));
+			allowed = Math.min(allowed, Math.sqrt(limit * limit + 2 * DECELERATION * braking * distance));
 		}
 		// The bend it is in now counts too
-		allowed = Math.min(allowed, this.skill.top_speed * (1 - 0.5 * Math.min(1, Math.abs(error))), speed_limit);
+		allowed = Math.min(allowed, top_speed * (1 - 0.5 * Math.min(1, Math.abs(error))), speed_limit);
 		if (speed > allowed + 1) return { gas: 0, brake: clamp((speed - allowed) / 6, 0.2, 1), steering };
 		return { gas: speed < allowed ? 1 : 0.3, brake: 0, steering };
 	}
@@ -161,6 +184,7 @@ export class Driver {
 		const range = CAR_RANGE + CAR_RANGE_PER_SPEED * speed;
 		let steer = 0;
 		let speed_limit = Infinity;
+		const { avoid, gap, ram } = this.personality;
 		for (const other of this._others()) {
 			const there = other.get_position();
 			const [dx, dy] = [there.x - x, there.y - y];
@@ -172,12 +196,14 @@ export class Driver {
 			// Not into a wall or the water: if there is no room that side, the other side, and if there is none, straight on
 			const room = (way) => this._navigation.open(x + left.x * way * CAR_WIDTH + heading.x * 3, y + left.y * way * CAR_WIDTH + heading.y * 3);
 			if (!room(away)) away = room(-away) ? -away : 0;
-			steer += away * AVOID_STEER * near * (1 - Math.abs(side) / CAR_WIDTH * 0.5);
+			steer += away * AVOID_STEER * near * (1 - Math.abs(side) / CAR_WIDTH * 0.5) * avoid;
+			// A car which likes contact goes towards the one next to it
+			if (ram > 0 && ahead < 10 && Math.abs(side) > 0.5 && Math.abs(side) < 4) steer += Math.sign(side) * ram * 0.6 * (1 - Math.max(0, ahead) / 10);
 			// In front and in the way: no faster than it is, a little more when far
-			if (ahead > 0 && Math.abs(side) < CAR_WIDTH * 0.6) {
+			if (ahead > 0 && Math.abs(side) < CAR_WIDTH * 0.6 && ram < 0.5) {
 				const v = other.get_velocity();
 				const its_speed = Math.max(0, v.x * heading.x + v.y * heading.y);
-				speed_limit = Math.min(speed_limit, its_speed + Math.max(0, ahead - GAP) * 1.5 + 3);
+				speed_limit = Math.min(speed_limit, its_speed + Math.max(0, ahead - GAP * gap) * 1.5 + 3);
 			}
 		}
 		return { steer: clamp(steer, -1, 1), speed_limit };
