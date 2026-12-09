@@ -1,5 +1,5 @@
 // Draws the tiles of oil and mud, with a script, and adds them to the tile set
-// `default` (tiles 213 to 216). Running it again gives the same files.
+// `default` (tiles 213 to 216), with the zones of oil and mud which they are. Running it again gives the same files.
 //
 //   node web/tools/make_surface_tiles.mjs
 //
@@ -19,10 +19,10 @@ export const FIRST_TILE = 213;
 
 /** What is drawn: the name of the picture, the tags which sort it in the editor, and what it is for */
 export const SURFACE_TILES = [
-	{ name: "mud", tags: ["mud"], what: "mud, to be put side by side" },
-	{ name: "mud_puddles", tags: ["mud"], what: "mud with puddles, which fits the tile of mud" },
-	{ name: "oil", tags: ["oil"], what: "oil, to be put side by side" },
-	{ name: "oil_stain", tags: ["oil"], what: "a stain of oil on the asphalt (tile 0)" }
+	{ name: "mud", tags: ["mud"], zones: [{ type: "mud", x: 0, y: 0, width: 50, height: 50 }], what: "mud, to be put side by side" },
+	{ name: "mud_puddles", tags: ["mud"], zones: [{ type: "mud", x: 0, y: 0, width: 50, height: 50 }], what: "mud with puddles, which fits the tile of mud" },
+	{ name: "oil", tags: ["oil"], zones: [{ type: "oil", x: 0, y: 0, width: 50, height: 50 }], what: "oil, to be put side by side" },
+	{ name: "oil_stain", tags: ["oil"], zones: [{ type: "oil", x: 10, y: 10, width: 30, height: 30 }], what: "a stain of oil on the asphalt (tile 0)" }
 ];
 
 /************************** Small tools **************************/
@@ -207,7 +207,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	mkdirSync(new URL("tiles/", folder), { recursive: true });
 	draw_surface_tiles(asphalt).forEach((picture, i) => {
 		writeFileSync(new URL(names[i], folder), encode_png(picture));
-		const tile = { image: names[i], tags: SURFACE_TILES[i].tags };
+		const tile = { image: names[i], tags: SURFACE_TILES[i].tags, zones: SURFACE_TILES[i].zones };
 		if (tileset.tiles[FIRST_TILE + i] && tileset.tiles[FIRST_TILE + i].image !== names[i]) throw new Error("Another tile is at " + (FIRST_TILE + i));
 		tileset.tiles[FIRST_TILE + i] = tile;
 		console.log("tile " + (FIRST_TILE + i) + ": " + SURFACE_TILES[i].what);

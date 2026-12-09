@@ -124,19 +124,25 @@ test("a body which is too big is refused", () => with_server(async ({ put }) => 
 	assert.equal((await put("/save/levels/mine.json", JSON.stringify({ x: "a".repeat(9 * 1024 * 1024) }))).status, 413);
 }));
 
-test("the zones of a level are saved, one per line, and a zone which is wrong refuses the level", () => with_server(async ({ put, repository }) => {
-	const zones = [{ type: "water", x: 0, y: 0, width: 50, height: 25 }, { type: "oil", x: 55, y: 5, width: 40, height: 40 }];
-	assert.equal((await put("/save/levels/mine.json", { ...LEVEL, zones })).status, 200);
-	const written = readFileSync(join(repository, "resources/levels/mine.json"), "utf8");
-	assert.deepEqual(JSON.parse(written).zones, zones);
-	assert.match(written, /"zones": \[\n\t\t\{"type":"water".*\},\n\t\t\{"type":"oil".*\}\n\t\],\n\t"cells"/);
-	// The map is 2 x 2 tiles of 50 pixels
+test("the zones of a tile are saved on its line, and a zone which is wrong refuses the tile set", () => with_server(async ({ put, repository }) => {
+	const zones = [{ type: "water", x: 0, y: 0, width: 50, height: 25 }, { type: "oil", x: 5, y: 5, width: 40, height: 40 }];
+	const tileset = { ...TILESET, tiles: [{ image: "tiles/TID_000.png", zones }, TILESET.tiles[1]] };
+	assert.equal((await put("/save/tilesets/default/tileset.json", tileset)).status, 200);
+	const file = join(repository, "resources/tilesets/default/tileset.json");
+	const written = readFileSync(file, "utf8");
+	assert.deepEqual(JSON.parse(written), tileset);
+	assert.match(written, /\{"image":"tiles\/TID_000.png","zones":\[\{"type":"water".*\},\{"type":"oil".*\}\]\}/);
+	// The tiles are 50 x 50 pixels
 	for (const wrong of [
 		[{ type: "lava", x: 0, y: 0, width: 5, height: 5 }],
-		[{ type: "water", x: 96, y: 0, width: 5, height: 5 }],
+		[{ type: "water", x: 46, y: 0, width: 5, height: 5 }],
 		[{ type: "water", x: 0, y: 0, width: 5, height: 5, extra: 1 }],
 		[{ type: "water", x: 0.5, y: 0, width: 5, height: 5 }],
 		{ type: "water" }
-	]) assert.equal((await put("/save/levels/mine.json", { ...LEVEL, zones: wrong })).status, 400, JSON.stringify(wrong));
-	assert.deepEqual(JSON.parse(readFileSync(join(repository, "resources/levels/mine.json"), "utf8")).zones, zones, "the refused ones changed nothing");
+	]) {
+		const bad = { ...tileset, tiles: [{ image: "tiles/TID_000.png", zones: wrong }, TILESET.tiles[1]] };
+		assert.equal((await put("/save/tilesets/default/tileset.json", bad)).status, 400, JSON.stringify(wrong));
+	}
+	assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), tileset, "the refused ones changed nothing");
+	assert.equal((await put("/save/levels/mine.json", { ...LEVEL, zones })).status, 400, "the level has no zones: they are in the tiles");
 }));

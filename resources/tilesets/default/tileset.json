@@ -94,7 +94,7 @@
 		{"image":"tiles/TID_088.png","tags":["grass","tree"]},
 		{"image":"tiles/TID_089.png","tags":["grass","tree"]},
 		{"image":"tiles/TID_090.png","tags":["grass","tree"]},
-		{"image":"tiles/TID_091.png","tags":["water"]},
+		{"image":"tiles/TID_091.png","tags":["water"],"zones":[{"type":"water","x":0,"y":0,"width":50,"height":50}]},
 		{"image":"tiles/TID_092.png"},
 		{"image":"tiles/TID_093.png"},
 		{"image":"tiles/TID_094.png"},
@@ -196,7 +196,7 @@
 		{"image":"tiles/TID_190.png"},
 		{"image":"tiles/TID_191.png"},
 		{"image":"tiles/TID_192.png"},
-		{"image":"tiles/TID_193.png"},
+		{"image":"tiles/TID_193.png","zones":[{"type":"water","x":0,"y":0,"width":32,"height":50}]},
 		{"image":"tiles/TID_194.png"},
 		{"image":"tiles/TID_195.png"},
 		{"image":"tiles/TID_196.png"},
@@ -216,9 +216,9 @@
 		{"image":"tiles/TID_210.png"},
 		{"image":"tiles/TID_211.png"},
 		{"image":"tiles/TID_212.png"},
-		{"image":"tiles/TID_213.png","tags":["mud"]},
-		{"image":"tiles/TID_214.png","tags":["mud"]},
-		{"image":"tiles/TID_215.png","tags":["oil"]},
-		{"image":"tiles/TID_216.png","tags":["oil"]}
+		{"image":"tiles/TID_213.png","tags":["mud"],"zones":[{"type":"mud","x":0,"y":0,"width":50,"height":50}]},
+		{"image":"tiles/TID_214.png","tags":["mud"],"zones":[{"type":"mud","x":0,"y":0,"width":50,"height":50}]},
+		{"image":"tiles/TID_215.png","tags":["oil"],"zones":[{"type":"oil","x":0,"y":0,"width":50,"height":50}]},
+		{"image":"tiles/TID_216.png","tags":["oil"],"zones":[{"type":"oil","x":10,"y":10,"width":30,"height":30}]}
 	]
 }

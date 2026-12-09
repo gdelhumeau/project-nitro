@@ -270,58 +270,62 @@ test("a tag is lower case letters, digits, - and _", () => {
 	for (const wrong of ["", "  ", "two words", "a/b", "é", "<b>"]) assert.equal(normalize_tag(wrong), null, JSON.stringify(wrong));
 });
 
-test("a point of the screen is put on the grid of the zones, inside the map", () => {
+test("a point of a tile is put on the grid of the zones, inside the tile", () => {
 	const m = model();
-	assert.deepEqual(m.snap_point(12, 13), [10, 15]);
-	assert.deepEqual(m.snap_point(-40, 9999), [0, 150], "the map is 200 x 150 pixels");
-	assert.deepEqual(m.snap_point(5000, 7), [200, 5]);
-	m.zoom = 2;
-	m.scroll_x = 100;
-	assert.deepEqual(m.snap_point(10, 0), [105, 0], "10 pixels of the screen are 5 of the map, from 100");
+	assert.deepEqual(m.snap_tile_point(12, 13), [10, 15]);
+	assert.deepEqual(m.snap_tile_point(-40, 9999), [0, 50], "the tile is 50 x 50 pixels");
+	assert.deepEqual(m.snap_tile_point(5000, 7), [50, 5]);
 });
 
-test("a zone is drawn between two points, whichever way, with the type in the hand, and undone", () => {
+test("a zone is drawn on the tile in the hand between two points, whichever way, with the type in the hand, and undone", () => {
 	const m = model();
 	m.zone_type = "oil";
-	assert.equal(m.add_zone([60, 40], [10, 5]), true);
-	assert.deepEqual(m.level.zones, [{ type: "oil", x: 10, y: 5, width: 50, height: 35 }]);
-	assert.equal(m.add_zone([10, 10], [10, 90]), false, "no width: no zone");
+	assert.equal(m.add_zone([45, 40], [10, 5]), true);
+	assert.deepEqual(m.level.tiles[0].zones, [{ type: "oil", x: 10, y: 5, width: 35, height: 35 }]);
+	assert.equal(m.add_zone([10, 10], [10, 40]), false, "no width: no zone");
 	m.zone_type = null;
 	assert.equal(m.add_zone([0, 0], [50, 50]), false, "the eraser draws nothing");
+	m.zone_type = "mud";
+	m.tile = null;
+	assert.equal(m.add_zone([0, 0], [50, 50]), false, "the eraser of tiles has no zone");
 	assert.equal(m.undo(), "zones");
-	assert.deepEqual(m.level.zones, []);
+	assert.deepEqual(m.level.tiles[0].zones, []);
 	assert.equal(m.redo(), "zones");
-	assert.equal(m.level.zones.length, 1);
+	assert.equal(m.level.tiles[0].zones.length, 1);
 });
 
 test("erasing takes the zone which is seen, and an undo puts it back at its place", () => {
 	const m = model();
 	m.zone_type = "water";
-	m.add_zone([0, 0], [100, 100]);
+	m.add_zone([0, 0], [30, 30]);
 	m.zone_type = "mud";
-	m.add_zone([50, 50], [150, 150]);
+	m.add_zone([15, 15], [45, 45]);
 	m.zone_type = "oil";
-	m.add_zone([0, 0], [20, 20]);
-	assert.equal(m.remove_zone_at(60, 60), true, "the mud is over the water here");
-	assert.deepEqual(m.level.zones.map((z) => z.type), ["water", "oil"]);
-	assert.equal(m.remove_zone_at(190, 10), false, "nothing there");
+	m.add_zone([0, 0], [10, 10]);
+	assert.equal(m.remove_zone_at(20, 20), true, "the mud is over the water here");
+	assert.deepEqual(m.level.tiles[0].zones.map((z) => z.type), ["water", "oil"]);
+	assert.equal(m.remove_zone_at(48, 2), false, "nothing there");
 	m.undo();
-	assert.deepEqual(m.level.zones.map((z) => z.type), ["water", "mud", "oil"]);
+	assert.deepEqual(m.level.tiles[0].zones.map((z) => z.type), ["water", "mud", "oil"]);
 	m.redo();
 	m.undo();
 	m.undo();
-	assert.deepEqual(m.level.zones.map((z) => z.type), ["water", "mud"], "the oil, drawn last, goes first");
+	assert.deepEqual(m.level.tiles[0].zones.map((z) => z.type), ["water", "mud"], "the oil, drawn last, goes first");
 });
 
-test("the zones are part of the level: it is modified until they are saved", () => {
+test("the zones of the tile set are saved with it, not with the level, and each tile has its own", () => {
 	const m = model();
 	m.zone_type = "water";
 	m.add_zone([0, 0], [50, 50]);
-	assert.deepEqual([m.level_modified, m.tileset_modified], [true, false]);
-	m.mark_saved();
+	assert.deepEqual([m.level_modified, m.tileset_modified], [false, true]);
+	m.tile = 1;
+	m.add_zone([0, 0], [10, 10]);
+	assert.deepEqual([m.level.tiles[0].zones.length, m.level.tiles[1].zones.length], [1, 1]);
+	m.mark_tileset_saved();
 	assert.equal(m.modified, false);
 	m.undo();
-	assert.equal(m.level_modified, true);
+	assert.equal(m.tileset_modified, true);
+	assert.equal(m.level.tiles[1].zones.length, 0, "the undo takes the zone back from the tile where it was drawn");
 	m.redo();
-	assert.equal(m.level_modified, false, "back to the saved level");
+	assert.equal(m.tileset_modified, false, "back to the saved tile set");
 });

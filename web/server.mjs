@@ -49,19 +49,12 @@ function read_tileset(root, name) {
 }
 
 export function check_level(root, data) {
-	only_keys(data, ["version", "tileset", "cols", "rows", "zones", "cells"], "level");
+	only_keys(data, ["version", "tileset", "cols", "rows", "cells"], "level");
 	if (data.version !== 1) throw new Refused("Unknown version");
 	if (typeof data.tileset !== "string" || !NAME.test(data.tileset)) throw new Refused("Invalid tile set name");
 	if (!is_integer(data.cols, 1, 2000) || !is_integer(data.rows, 1, 2000)) throw new Refused("Invalid size of map");
 	const tileset = read_tileset(root, data.tileset);
 	const tile_count = tileset.tiles.length;
-	if (data.zones !== undefined) {
-		if (!Array.isArray(data.zones) || data.zones.length > 10000) throw new Refused("Invalid zones");
-		for (const [i, zone] of data.zones.entries()) {
-			const error = zone_error(zone, data.cols * tileset.tile_width, data.rows * tileset.tile_height);
-			if (error) throw new Refused("Zone " + i + ": " + error);
-		}
-	}
 	if (!Array.isArray(data.cells) || data.cells.length !== data.rows) throw new Refused("The map doesn't have " + data.rows + " rows");
 	for (const [row, cells] of data.cells.entries()) {
 		if (!Array.isArray(cells) || cells.length !== data.cols) throw new Refused("Row " + row + " doesn't have " + data.cols + " cells");
@@ -82,7 +75,7 @@ export function check_tileset(root, name, data) {
 	if (!Array.isArray(data.tiles) || data.tiles.length > 10000) throw new Refused("Invalid tiles");
 	for (const [index, tile] of data.tiles.entries()) {
 		const what = "tile " + index;
-		only_keys(tile, ["image", "tags", "collision_boxes", "collision_lines"], what);
+		only_keys(tile, ["image", "tags", "collision_boxes", "collision_lines", "zones"], what);
 		if (typeof tile.image !== "string" || !/^tiles\/TID_\d{3,}\.png$/.test(tile.image)
 			|| !existsSync(join(root, "resources", "tilesets", name, tile.image))) {
 			throw new Refused(what + ": unknown picture");
@@ -93,6 +86,11 @@ export function check_tileset(root, name, data) {
 		for (const box of tile.collision_boxes ?? []) {
 			only_keys(box, ["x", "y", "width", "height", "angle"], what + " box");
 			if (!["x", "y", "width", "height", "angle"].every((k) => is_number(box[k]))) throw new Refused(what + ": invalid box");
+		}
+		if (tile.zones !== undefined && (!Array.isArray(tile.zones) || tile.zones.length > 100)) throw new Refused(what + ": invalid zones");
+		for (const [i, zone] of (tile.zones ?? []).entries()) {
+			const error = zone_error(zone, data.tile_width, data.tile_height);
+			if (error) throw new Refused(what + ": zone " + i + ": " + error);
 		}
 		for (const line of tile.collision_lines ?? []) {
 			only_keys(line, ["x1", "y1", "x2", "y2"], what + " line");

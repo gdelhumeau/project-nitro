@@ -1,91 +1,115 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Level } from "../js/Level.js";
-import { ZONE_TYPES, zone_at, zone_error } from "../js/Zones.js";
-import { level_text } from "../tools/json_format.mjs";
+import { ZONE_TYPES, tile_point, zone_at, zone_error } from "../js/Zones.js";
+import { tileset_text } from "../tools/json_format.mjs";
 
-const TILESET = { version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }] };
-const level_data = (zones) => ({ version: 1, tileset: "default", cols: 4, rows: 2, ...(zones ? { zones } : {}), cells: [[null, null, null, null], [null, null, null, null]] });
+// Tile 1 is water on its left half; the map is 4 x 2 tiles of 50 pixels
+const WATER_LEFT = { type: "water", x: 0, y: 0, width: 25, height: 50 };
+const TILESET = { version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, { image: "b.png", zones: [WATER_LEFT] }] };
+const level_data = (cells) => ({ version: 1, tileset: "default", cols: 4, rows: 2, cells: cells ?? [[null, null, null, null], [null, null, null, null]] });
 
-test("the zones of a map are water, oil and mud", () => {
+test("the zones are water, oil and mud", () => {
 	assert.deepEqual(ZONE_TYPES, ["water", "oil", "mud"]);
 });
 
-test("a zone is checked against the size of the map", () => {
-	const ok = { type: "water", x: 0, y: 0, width: 200, height: 100 };
-	assert.equal(zone_error(ok, 200, 100), null);
+test("a zone is checked against the size of its tile", () => {
+	const ok = { type: "water", x: 0, y: 0, width: 50, height: 50 };
+	assert.equal(zone_error(ok, 50, 50), null);
 	for (const [wrong, why] of [
 		[{ ...ok, type: "lava" }, /unknown type/],
 		[{ ...ok, x: 0.5 }, /not an integer/],
 		[{ ...ok, width: 0 }, /has a size/],
 		[{ ...ok, width: -5 }, /has a size/],
-		[{ ...ok, x: -5 }, /in the map/],
-		[{ ...ok, width: 201 }, /in the map/],
-		[{ ...ok, y: 1 }, /in the map/],
+		[{ ...ok, x: -5 }, /in the tile/],
+		[{ ...ok, width: 51 }, /in the tile/],
+		[{ ...ok, y: 1 }, /in the tile/],
 		[{ ...ok, speed: 3 }, /unknown field/],
 		[null, /object/],
 		[[], /object/]
-	]) assert.match(zone_error(wrong, 200, 100), why, JSON.stringify(wrong));
+	]) assert.match(zone_error(wrong, 50, 50), why, JSON.stringify(wrong));
 });
 
 test("the zone at a point is the last one painted, and its right and bottom sides are outside", () => {
-	const zones = [{ type: "water", x: 0, y: 0, width: 100, height: 100 }, { type: "mud", x: 50, y: 50, width: 100, height: 20 }];
+	const zones = [{ type: "water", x: 0, y: 0, width: 40, height: 40 }, { type: "mud", x: 20, y: 20, width: 30, height: 10 }];
 	assert.equal(zone_at(zones, 10, 10).type, "water");
-	assert.equal(zone_at(zones, 60, 60).type, "mud", "painted over the water");
-	assert.equal(zone_at(zones, 60, 80).type, "water");
-	assert.equal(zone_at(zones, 100, 10), null, "the right side is not in the zone");
-	assert.equal(zone_at(zones, 120, 60).type, "mud");
+	assert.equal(zone_at(zones, 25, 25).type, "mud", "painted over the water");
+	assert.equal(zone_at(zones, 25, 35).type, "water");
+	assert.equal(zone_at(zones, 40, 10), null, "the right side is not in the zone");
 	assert.equal(zone_at([], 0, 0), null);
 });
 
-test("a level reads its zones, and a level without zone has none", () => {
+test("the zone of a tile is seen where the tile is, with the picture turned", () => {
+	const cells = [[null, [1, 0], [1, 90], [1, 180]], [[1, 270], null, null, null]];
 	const level = new Level();
-	level.load_json(level_data([{ type: "oil", x: 20, y: 30, width: 40, height: 10 }]), TILESET);
-	assert.deepEqual(level.zones, [{ type: "oil", x: 20, y: 30, width: 40, height: 10 }]);
-	assert.equal(level.zone_at(25, 35).type, "oil");
-	assert.equal(level.zone_at(25, 45), null);
-	const without = new Level();
-	without.load_json(level_data(), TILESET);
-	assert.deepEqual(without.zones, []);
+	level.load_json(level_data(cells), TILESET);
+	const type_at = (x, y) => level.zone_at(x, y)?.type ?? null;
+	// Not turned: the left half of the tile at column 1 (x from 50 to 75)
+	assert.equal(type_at(55, 25), "water");
+	assert.equal(type_at(80, 25), null);
+	// Turned by 90 degrees, as the picture is (clockwise on the screen): the left side goes to the top
+	assert.equal(type_at(125, 10), "water", "top half of the tile at column 2");
+	assert.equal(type_at(125, 40), null);
+	// 180: the left side goes to the right
+	assert.equal(type_at(190, 25), "water");
+	assert.equal(type_at(155, 25), null);
+	// 270: the left side goes to the bottom
+	assert.equal(type_at(25, 95), "water", "bottom half of the tile at column 0, row 1");
+	assert.equal(type_at(25, 55), null);
+	assert.equal(type_at(-5, 5), null, "outside of the map");
+	assert.equal(type_at(25, 5), null, "an empty cell");
 });
 
-test("a level with a zone which is wrong is refused", () => {
-	assert.throws(() => new Level().load_json(level_data([{ type: "oil", x: 190, y: 0, width: 40, height: 10 }]), TILESET), /Zone 0: a zone is in the map/);
+test("a point goes back to the picture before the tile was turned", () => {
+	assert.deepEqual(tile_point(110, 10, 2, 0, 0, 50, 50), [10, 10]);
+	// The tile at column 0, turned by 90: its left side is at the top
+	const [x, y] = tile_point(10, 5, 0, 0, 90, 50, 50);
+	assert.ok(Math.abs(x - 5) < 1e-6 && Math.abs(y - 40) < 1e-6, x + "," + y);
 });
 
-test("zones are added, removed and put back, and written only when there are some", () => {
+test("the zones are read from the tile set, and a tile without zone has none", () => {
 	const level = new Level();
 	level.load_json(level_data(), TILESET);
-	assert.equal("zones" in level.to_json(), false, "a level without zone is written as it was");
-	const first = level.add_zone({ type: "water", x: 0, y: 0, width: 50, height: 50 });
-	const second = level.add_zone({ type: "mud", x: 50, y: 0, width: 50, height: 50 });
-	assert.deepEqual([first, second], [0, 1]);
-	assert.deepEqual(level.to_json().zones.map((z) => z.type), ["water", "mud"]);
-	const removed = level.remove_zone(0);
-	assert.deepEqual(level.zones.map((z) => z.type), ["mud"]);
-	level.insert_zone(0, removed);
-	assert.deepEqual(level.zones.map((z) => z.type), ["water", "mud"], "back at its place");
-	assert.throws(() => level.add_zone({ type: "water", x: 0, y: 0, width: 5000, height: 50 }), /in the map/);
-	const written = level.to_json();
-	written.zones[0].x = 99;
-	assert.equal(level.zones[0].x, 0, "what is written is a copy");
+	assert.deepEqual(level.tiles[1].zones, [WATER_LEFT]);
+	assert.deepEqual(level.tiles[0].zones, []);
 });
 
-test("the zones are written one per line, before the map", () => {
-	const text = level_text({ version: 1, tileset: "default", cols: 1, rows: 1, zones: [{ type: "mud", x: 0, y: 0, width: 5, height: 5 }, { type: "oil", x: 5, y: 0, width: 5, height: 5 }], cells: [[null]] });
-	assert.equal(text, `{
-	"version": 1,
-	"tileset": "default",
-	"cols": 1,
-	"rows": 1,
-	"zones": [
-		{"type":"mud","x":0,"y":0,"width":5,"height":5},
-		{"type":"oil","x":5,"y":0,"width":5,"height":5}
-	],
-	"cells": [
-		[null]
-	]
-}
-`);
-	assert.doesNotMatch(level_text({ version: 1, tileset: "d", cols: 1, rows: 1, zones: [], cells: [[null]] }), /zones/);
+test("a tile with a zone which is wrong, or a level with zones of its own, is refused", () => {
+	const wrong = { ...TILESET, tiles: [{ image: "a.png", zones: [{ type: "oil", x: 40, y: 0, width: 40, height: 10 }] }] };
+	assert.throws(() => new Level().load_json(level_data(), wrong), /Tile 0: zone: a zone is in the tile/);
+	assert.throws(() => new Level().load_json({ ...level_data(), zones: [] }, TILESET), /belong to the tiles/);
+});
+
+test("zones are added to a tile, removed and put back, and written only when there are some", () => {
+	const level = new Level();
+	level.load_json(level_data(), TILESET);
+	assert.equal("zones" in level.to_tileset_json().tiles[0], false, "a tile without zone is written as it was");
+	const first = level.add_tile_zone(0, { type: "oil", x: 0, y: 0, width: 50, height: 50 });
+	const second = level.add_tile_zone(0, { type: "mud", x: 5, y: 5, width: 10, height: 10 });
+	assert.deepEqual([first, second], [0, 1]);
+	assert.deepEqual(level.to_tileset_json().tiles[0].zones.map((z) => z.type), ["oil", "mud"]);
+	const removed = level.remove_tile_zone(0, 0);
+	assert.deepEqual(level.tiles[0].zones.map((z) => z.type), ["mud"]);
+	level.insert_tile_zone(0, 0, removed);
+	assert.deepEqual(level.tiles[0].zones.map((z) => z.type), ["oil", "mud"], "back at its place");
+	assert.throws(() => level.add_tile_zone(0, { type: "water", x: 0, y: 0, width: 500, height: 50 }), /in the tile/);
+	level.remove_tile_zone(0, 1);
+	level.remove_tile_zone(0, 0);
+	assert.equal("zones" in level.to_tileset_json().tiles[0], false, "no zone, no key");
+	const written = level.to_tileset_json();
+	written.tiles[1].zones[0].x = 99;
+	assert.equal(level.tiles[1].zones[0].x, 0, "what is written is a copy");
+});
+
+test("the zones of a tile are written on the line of the tile", () => {
+	const text = tileset_text({ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "tiles/TID_000.png", zones: [WATER_LEFT] }] });
+	assert.match(text, /\t\t\{"image":"tiles\/TID_000.png","zones":\[\{"type":"water","x":0,"y":0,"width":25,"height":50\}\]\}\n/);
+});
+
+test("the water of the game is in its tiles: all of tile 91, the left 32 pixels of tile 193", async () => {
+	const { readFileSync } = await import("node:fs");
+	const tileset = JSON.parse(readFileSync(new URL("../../resources/tilesets/default/tileset.json", import.meta.url), "utf8"));
+	assert.deepEqual(tileset.tiles[91].zones, [{ type: "water", x: 0, y: 0, width: 50, height: 50 }]);
+	assert.deepEqual(tileset.tiles[193].zones, [{ type: "water", x: 0, y: 0, width: 32, height: 50 }]);
+	for (const [index, tile] of tileset.tiles.entries()) for (const zone of tile.zones ?? []) assert.equal(zone_error(zone, 50, 50), null, "tile " + index);
 });

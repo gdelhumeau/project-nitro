@@ -96,7 +96,6 @@ the tile set it uses.
 ```json
 {
 	"version": 1, "tileset": "default", "cols": 100, "rows": 100,
-	"zones": [ {"type": "water", "x": 995, "y": 1065, "width": 285, "height": 195} ],
 	"cells": [ [[75, 90], null, [0, 0]], ... ]
 }
 ```
@@ -107,10 +106,12 @@ the tile set it uses.
 * `cells`: one array per row of the map, from top to bottom. A cell is
   `[tile number, rotation in degrees]`, or `null` when empty. The rotation is
   0, 90, 180 or 270.
-* `zones` (optional): rectangles of the map, in pixels, with a type: `water`,
-  `oil` or `mud`. They are what changes how the car behaves, whatever the
-  pictures of the tiles say (a shore tile is half water). Where they overlap
-  the last one wins. See "Zones" below.
+* A tile can have `zones` (optional), like its collision boxes: rectangles of
+  its picture, in pixels (`x`, `y`, `width`, `height`, from the top left), with
+  a type: `water`, `oil` or `mud`. They are what changes how the car behaves,
+  whatever the colours say (a shore tile is half water: tile 193 has its
+  left 32 pixels). They turn with the tile, and where they overlap the last
+  one wins. A level has no zone of its own. See "Zones" below.
 * Not read by the game: the `angle` of a box and `collision_lines` (both
   ignored, as in the C++ game). They are kept so that nothing is lost.
 
@@ -126,9 +127,11 @@ compare the new files with them.
 
 ## Zones
 
-Zones are drawn in the editor and are not shown in the game: the pictures of
-the tiles show the water, the oil and the mud; the zones say what they do.
-Each wheel looks at the zone under it.
+Zones belong to the tiles (in `tileset.json`, so every level has them, like the
+collision boxes) and are drawn in the editor. They are not shown in the game:
+the pictures of the tiles show the water, the oil and the mud; the zones say
+what they do. Each wheel looks at the zone under it. A level which has its own
+`zones` was written for an earlier version of the editor: it is refused.
 
 | Zone  | Effect                                                                     | Where it is set |
 |-------|----------------------------------------------------------------------------|-----------------|
@@ -171,20 +174,22 @@ tried as it is on the screen, saved or not.
 | Move the map                        | right or middle button and drag, Space and drag, arrows |
 | Show the whole map                  | 0, or *Fit*                                       |
 | Give or take away a tag of a tile   | the box under the palette, for the tile in the hand: type a tag and Enter, × to remove it |
-| Draw the zones of water, oil and mud | Z (or *Zones*), then a type and a rectangle; the eraser, or Shift, removes the zone under the mouse |
+| Draw the zones of a tile            | under the palette, for the tile in the hand: choose water, oil or mud, then drag a rectangle on the big tile; *erase*, or Shift, removes the zone under the mouse |
+| Show the zones on the map           | Z, or *Zones*                                     |
 | Undo, redo                          | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y           |
 | Show the collision boxes, the grid  | B, G                                              |
 | Save                                | Ctrl/Cmd+S, or *Save*                             |
 
-The yellow arrow is where the car starts. A rectangle is one step of the history.
+The yellow arrow is where the car starts. A rectangle of tiles, or of a zone, is one step of the history.
 *Save* sends the level to the local server below, which writes
 `resources/levels/<name>.json`; with another server (GitHub Pages for instance)
 the level is downloaded instead, to be put there by hand. The page asks before
-it is closed with unsaved changes. The tags belong to the tiles, so they are
-written in `tileset.json`, and *Save* writes it too, when a tag has changed. A
+it is closed with unsaved changes. The tags and the zones belong to the tiles, so
+they are written in `tileset.json`, and *Save* writes it too, when one has
+changed. A
 tag is lower case letters, digits, - and _; some are
-suggested, but they only sort the tiles in the palette: the game doesn't read them, the effects come from the zones. Undo and redo take tags back as
-well as cells. The mouse is the only way to edit for now, not the touch screen.
+suggested, but they only sort the tiles in the palette: the game doesn't read them, the effects come from the zones of the tiles. Undo and redo take tags and
+zones back as well as cells. The mouse is the only way to edit for now, not the touch screen.
 
 The logic (view, painting, history) is in `js/editor/EditorModel.js` and has its
 tests; `js/editor/Editor.js` is the page around it.

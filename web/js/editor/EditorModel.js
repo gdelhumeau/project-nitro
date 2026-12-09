@@ -11,7 +11,7 @@
 //
 // **********************************************************************
 
-import { ZONE_SNAP } from "../Zones.js";
+import { ZONE_SNAP, zone_at } from "../Zones.js";
 
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
@@ -160,31 +160,31 @@ export class EditorModel {
 
 	/************************** Zones **************************/
 
-	/** The point of the map, in pixels, under a point of the screen: kept in the map, on the grid of the zones */
-	snap_point(screen_x, screen_y) {
-		const [x, y] = this.map_point(screen_x, screen_y);
+	/** A point of the picture of a tile, in pixels, under a point of the zone canvas: kept in the tile, on the grid of the zones */
+	snap_tile_point(x, y) {
 		const snap = (value, size) => Math.max(0, Math.min(size, Math.round(value / ZONE_SNAP) * ZONE_SNAP));
-		return [snap(x, this.level.get_map_width()), snap(y, this.level.get_map_height())];
+		return [snap(x, this.level.tiles_width), snap(y, this.level.tiles_height)];
 	}
 
-	/** Draw a zone of the type in the hand between two points of the map; false when it would be empty */
+	/** Draw a zone of the type in the hand on the tile in the hand, between two points of its picture; false when it would be empty */
 	add_zone(from, to) {
 		const x = Math.min(from[0], to[0]);
 		const y = Math.min(from[1], to[1]);
 		const width = Math.abs(to[0] - from[0]);
 		const height = Math.abs(to[1] - from[1]);
-		if (!this.zone_type || width === 0 || height === 0) return false;
+		if (this.tile === null || !this.zone_type || width === 0 || height === 0) return false;
 		const zone = { type: this.zone_type, x, y, width, height };
-		this._record({ zones: { op: "add", index: this.level.add_zone(zone), zone } });
+		this._record({ zones: { op: "add", tile: this.tile, index: this.level.add_tile_zone(this.tile, zone), zone } });
 		return true;
 	}
 
-	/** Erase the zone at a point of the map (the one which is seen: the last painted); false when there is none */
+	/** Erase the zone of the tile in the hand at a point of its picture (the one which is seen: the last drawn); false when there is none */
 	remove_zone_at(x, y) {
-		const zone = this.level.zone_at(x, y);
+		if (this.tile === null) return false;
+		const zone = zone_at(this.level.tiles[this.tile].zones, x, y);
 		if (!zone) return false;
-		const index = this.level.zones.indexOf(zone);
-		this._record({ zones: { op: "remove", index, zone: this.level.remove_zone(index) } });
+		const index = this.level.tiles[this.tile].zones.indexOf(zone);
+		this._record({ zones: { op: "remove", tile: this.tile, index, zone: this.level.remove_tile_zone(this.tile, index) } });
 		return true;
 	}
 
@@ -225,26 +225,26 @@ export class EditorModel {
 			this.level.set_tags(entry.tags.index, entry.tags[side]);
 		} else {
 			// Taking back the adding of a zone removes it, taking back its erasing puts it back
-			const { op, index, zone } = entry.zones;
-			if ((op === "add") === (side === "before")) this.level.remove_zone(index);
-			else this.level.insert_zone(index, zone);
+			const { op, tile, index, zone } = entry.zones;
+			if ((op === "add") === (side === "before")) this.level.remove_tile_zone(tile, index);
+			else this.level.insert_tile_zone(tile, index, zone);
 		}
 	}
 
-	/** True when the map (cells and zones) is not the one which was saved last */
-	get level_modified() { return this._revision.cells !== this._saved.cells || this._revision.zones !== this._saved.zones; }
+	/** True when the map is not the one which was saved last */
+	get level_modified() { return this._revision.cells !== this._saved.cells; }
 
-	/** True when the tags are not the ones which were saved last */
-	get tileset_modified() { return this._revision.tags !== this._saved.tags; }
+	/** True when the tags or the zones of the tiles are not the ones which were saved last */
+	get tileset_modified() { return this._revision.tags !== this._saved.tags || this._revision.zones !== this._saved.zones; }
 
 	get modified() { return this.level_modified || this.tileset_modified; }
 
-	mark_saved() {
-		this._saved.cells = this._revision.cells;
+	mark_saved() { this._saved.cells = this._revision.cells; }
+
+	mark_tileset_saved() {
+		this._saved.tags = this._revision.tags;
 		this._saved.zones = this._revision.zones;
 	}
-
-	mark_tileset_saved() { this._saved.tags = this._revision.tags; }
 }
 
 /** A tag as the game knows it: letters, digits, - and _, in lower case; null when it is not one */

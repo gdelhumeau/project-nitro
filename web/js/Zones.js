@@ -17,8 +17,8 @@ export const ZONE_TYPES = ["water", "oil", "mud"];
 /** The editor puts the sides of a zone on a grid of this many pixels of the map */
 export const ZONE_SNAP = 5;
 
-/** Why a zone is wrong, or null when it is right. Sizes of the map in pixels. */
-export function zone_error(zone, map_width, map_height) {
+/** Why a zone is wrong, or null when it is right. The zones belong to a tile: sizes of the tile in pixels. */
+export function zone_error(zone, tile_width, tile_height) {
 	if (typeof zone !== "object" || zone === null || Array.isArray(zone)) return "a zone is an object";
 	for (const key of Object.keys(zone)) {
 		if (!["type", "x", "y", "width", "height"].includes(key)) return "unknown field " + key;
@@ -28,7 +28,7 @@ export function zone_error(zone, map_width, map_height) {
 		if (!Number.isInteger(zone[key])) return key + " is not an integer";
 	}
 	if (zone.width <= 0 || zone.height <= 0) return "a zone has a size";
-	if (zone.x < 0 || zone.y < 0 || zone.x + zone.width > map_width || zone.y + zone.height > map_height) return "a zone is in the map";
+	if (zone.x < 0 || zone.y < 0 || zone.x + zone.width > tile_width || zone.y + zone.height > tile_height) return "a zone is in the tile";
 	return null;
 }
 
@@ -39,4 +39,19 @@ export function zone_at(zones, x, y) {
 		if (x >= zone.x && x < zone.x + zone.width && y >= zone.y && y < zone.y + zone.height) return zone;
 	}
 	return null;
+}
+
+/**
+* A point of the map, in pixels, as a point of the picture of the tile which is
+* there before it was turned (rotation in degrees, a multiple of 90): the zones
+* of a tile turn with its picture, as its collision boxes do.
+*/
+export function tile_point(x, y, col, row, rotation, tile_width, tile_height) {
+	const angle = rotation * Math.PI / 180;
+	// Exact for the right angles
+	const cos = Math.round(Math.cos(angle) * 1e9) / 1e9;
+	const sin = Math.round(Math.sin(angle) * 1e9) / 1e9;
+	const dx = x - (col * tile_width + tile_width / 2);
+	const dy = y - (row * tile_height + tile_height / 2);
+	return [tile_width / 2 + dx * cos + dy * sin, tile_height / 2 - dx * sin + dy * cos];
 }

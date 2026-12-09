@@ -242,13 +242,15 @@ test("the car is put back at its start, still, with its wheels", () => {
 	close(car.get_position().y, -30, 1);
 });
 
-// A map of 40 x 10 tiles (2000 x 500 pixels) with zones; the car starts at 300, 300 and drives to the right
+// A map of 40 x 10 tiles (2000 x 500 pixels) where the tiles of the road are water, oil or mud
+// from the column given: the car starts at 300, 300 and drives to the right
 function level_with_zones(...zones) {
 	const level = new Level();
+	const whole = (type) => ({ type, x: 0, y: 0, width: 50, height: 50 });
+	const cell = (col) => { const zone = zones.find(([, from]) => col >= Math.floor(from / 50)); return zone ? [{ water: 1, oil: 2, mud: 3 }[zone[0]], 0] : null; };
 	level.load_json(
-		{ version: 1, tileset: "t", cols: 40, rows: 10, cells: Array.from({ length: 10 }, () => Array.from({ length: 40 }, () => null)) },
-		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }] });
-	for (const [type, x] of zones) level.add_zone({ type, x, y: 250, width: 1950 - x, height: 100 });
+		{ version: 1, tileset: "t", cols: 40, rows: 10, cells: Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 5 && row <= 6 && col < 39) ? cell(col) : null)) },
+		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, ...["water", "oil", "mud"].map((type) => ({ image: type + ".png", zones: [whole(type)] }))] });
 	return level;
 }
 
@@ -262,8 +264,8 @@ test("the zone under a point of the physics world: metres, y going up", () => {
 	const level = level_with_zones();
 	const { engine: other } = new_car(level);
 	assert.equal(other.surface_at({ x: 45, y: -30 }), null);
-	level.add_zone({ type: "oil", x: 400, y: 250, width: 100, height: 100 });
-	assert.equal(other.surface_at({ x: 45, y: -30 }), "oil", "a zone drawn later is seen without building the level again");
+	level.set_cell(9, 6, [2, 0]);
+	assert.equal(other.surface_at({ x: 45, y: -30 }), "oil", "a tile put later is seen without building the level again");
 	assert.equal(new PhysicsEngine().surface_at({ x: 1, y: 1 }), null, "no level, no zone");
 });
 
@@ -306,7 +308,10 @@ test("the car which falls in the water goes back where it was before, still, and
 
 test("a car which starts in the water goes back to its start", () => {
 	const level = level_with_zones();
-	level.add_zone({ type: "water", x: 250, y: 250, width: 100, height: 100 });
+	level.set_cell(5, 5, [1, 0]);
+	level.set_cell(6, 5, [1, 0]);
+	level.set_cell(5, 6, [1, 0]);
+	level.set_cell(6, 6, [1, 0]);
 	const { car, drive } = new_car(level);
 	drive(0.1);
 	assert.equal(car.is_in_water(), true);

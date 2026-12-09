@@ -295,19 +295,27 @@ html, body {
     border-radius: 4px;
 }
 
-/* Zones mode: the palette shows the types of zones instead of the tiles */
+/* The zones of the tile in the hand: its types, and the tile big to draw on */
 #editor-zones {
-    display: none;
+    display: flex;
     flex-direction: column;
     gap: 6px;
 }
 
-#editor-palette.zones > select, #editor-palette.zones > .tiles, #editor-palette.zones > #editor-props {
-    display: none !important;
+#editor-zones .types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
 }
 
-#editor-palette.zones > #editor-zones {
-    display: flex;
+#editor-zones canvas {
+    width: 150px;
+    height: 150px;
+    align-self: center;
+    cursor: crosshair;
+    border: 1px solid #888;
+    image-rendering: pixelated;
+    touch-action: none;
 }
 
 #editor-zones p {
@@ -318,7 +326,7 @@ html, body {
 
 #editor button.zone {
     text-align: left;
-    padding: 8px 10px;
+    padding: 5px 8px;
     border-left-width: 8px;
 }
 
