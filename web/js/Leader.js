@@ -2,17 +2,19 @@
 //
 //  Project Nitro (web port)
 //  File        : Leader.js
-//  Description : Which car leads, for a camera: it does not change at each
-//                overtaking, only when another car has been clearly ahead
-//                for a while, and not too soon after the last change
+//  Description : Which car leads, for a camera: the one which is ahead, at
+//                once (with optional waits to calm the camera)
 //  License     : GNU General Public License 3
 //
 // **********************************************************************
 
-/** Another car must be this far ahead (progress, in gates) for this long (s), and the leader stays at least this long (s) */
-export const LEADER_MARGIN = 0.25;
-export const LEADER_DELAY = 1.5;
-export const LEADER_HOLD = 4;
+/**
+* The leader changes at once when another car is ahead. A margin (progress, in gates), a delay (s) and a minimum time
+* for a leader (s) can be put here to make the camera calmer: 0 means no wait.
+*/
+export const LEADER_MARGIN = 0;
+export const LEADER_DELAY = 0;
+export const LEADER_HOLD = 0;
 
 export class LeaderTracker {
 
@@ -38,7 +40,7 @@ export class LeaderTracker {
 			this._since = now;
 			return best;
 		}
-		const ahead = best !== this.leader && progress[best] >= progress[this.leader] + LEADER_MARGIN;
+		const ahead = best !== this.leader && progress[best] > progress[this.leader] + LEADER_MARGIN;
 		if (!ahead) {
 			this._challenger = null;
 			return this.leader;

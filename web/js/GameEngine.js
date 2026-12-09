@@ -100,7 +100,7 @@ export class GameEngine {
 		this._follow = "leader";
 		/** The car the screen follows: null when it is the player's */
 		this._followed = null;
-		/** The leader as the screen sees it: it changes only when another car has been clearly ahead for a moment */
+		/** The leader as the screen sees it: it changes at once when another car goes ahead (Leader.js) */
 		this._leader = 0;
 		this._leaders = new LeaderTracker();
 		/** The cars of the AI which are in the race: { name, car, race, driver, px, fall_pause } */
