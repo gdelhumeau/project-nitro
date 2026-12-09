@@ -19,9 +19,9 @@ import { steering_lock } from "./Car.js";
 
 /** The levels of difficulty: what the driver aims at, and how well it does it */
 export const SKILLS = {
-	easy: { top_speed: 28, bend: 16, look: 1, noise: 0.25 },
-	normal: { top_speed: 38, bend: 11, look: 1, noise: 0.1 },
-	hard: { top_speed: 48, bend: 7, look: 1, noise: 0 }
+	easy: { top_speed: 34, bend: 16, look: 1, noise: 0.25 },
+	normal: { top_speed: 46, bend: 11, look: 1, noise: 0.1 },
+	hard: { top_speed: 58, bend: 7, look: 1, noise: 0 }
 };
 
 /**

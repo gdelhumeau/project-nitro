@@ -322,12 +322,12 @@ the undo button. The port is `PORT=8081 ./start_server.sh`.
 
 `?level=riverside`: a level drawn by a script (`node web/tools/make_riverside.mjs`, which also
 has the numbers to change; `test/riverside.test.js` checks that the file is what the script
-draws). Roads 10 tiles (50 m) wide on a map of 100 x 80 tiles (the car tops out at 55 m/s), with the outer corner of each bend cut at 45 degrees; a
+draws). Roads 10 tiles (50 m) wide on a map of 100 x 80 tiles (the car tops out at 75 m/s), with the outer corner of each bend cut at 45 degrees; a
 figure of eight with a crossroads in the middle (stop lines, brick corners); a river with two
 bridges (ramps, walls on both sides); two woods; mud on the outer side of a bend and oil
 on the way back; arrows (straight ones along the straights, one which turns before each
 bend); fences along the roads so that the cars and the AI stay on them; six places on the start grid (five rivals); eight
-gates; three dogs, a cow, 28 crates. The AI goes round it (tested, with no fall in the river).
+gates; no dogs, a cow, 28 crates. The AI goes round it (tested, with no fall in the river).
 
 Chaos on `riverside`: springs (the target tiles), oil, mud and ponds on the road, always on one side
 or in the middle, never across the whole width. Oil is much slicker now: a car which comes in

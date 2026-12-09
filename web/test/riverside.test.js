@@ -28,12 +28,11 @@ test("the file of riverside is what the script draws", () => {
 	assert.equal(readFileSync(resource("levels/riverside.json"), "utf8"), level_text(riverside()));
 });
 
-test("riverside has its gates, its places on the grid, and its dogs", () => {
+test("riverside has its gates, its places on the grid, and no dogs", () => {
 	const { level } = load();
 	assert.ok(level.checkpoints.length >= 6);
-	assert.equal(level.spawns.length, 6);
-	assert.ok(level.dogs.length >= 3);
-	assert.equal(level.to_json().dogs.length, level.dogs.length, "the dogs are kept when the level is saved");
+	assert.equal(level.spawns.length, 8);
+	assert.equal(level.dogs.length, 0, "no dogs on riverside, but the cows");
 });
 
 test("a way leads from every gate to the next one, and from every place of the grid to the first", () => {

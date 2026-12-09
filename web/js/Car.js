@@ -30,7 +30,7 @@ export function steering_lock(speed) {
 const START_POSITION = Vec2(30, -30);
 const START_ANGLE = -Math.PI / 2;
 const SEUIL_SENSIBILITE_JOYSTICK = 0.5;
-const ENGINE_FORCE = 520;
+const ENGINE_FORCE = 640;
 /** The turbo: the engine pushes this many times harder, even with no gas */
 const BOOST_FACTOR = 2;
 const BRAKE_FORCE = 500;

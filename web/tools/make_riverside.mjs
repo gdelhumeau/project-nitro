@@ -167,7 +167,7 @@ for (const [x, y, tile, rotation] of fences) put(x, y, tile, rotation);
 const px = (tile) => (tile + 0.5) * T;
 /** The middle line of a road, in pixels */
 const line = (c) => c * T;
-const spawns = [[1180, 1900], [1180, 2100], [1050, 1900], [1050, 2100], [920, 1900], [920, 2100]].map(([x, y]) => ({ x, y, angle: 0 }));
+const spawns = [[1180, 1900], [1180, 2100], [1050, 1900], [1050, 2100], [920, 1900], [920, 2100], [790, 1900], [790, 2100]].map(([x, y]) => ({ x, y, angle: 0 }));
 const gate_at = ([x, y], d, half = 270) => {
 	const r = [-d[1], d[0]];
 	return { a: [x - r[0] * half, y - r[1] * half], b: [x + r[0] * half, y + r[1] * half] };
@@ -185,11 +185,7 @@ const checkpoints = [
 
 /** The dogs: they cross the road to and fro, from one verge to the other (a road is 200 px from its line to its edge) */
 const REACH = 250;
-const dogs = [
-	{ a: [px(60), line(YM) - REACH], b: [px(60), line(YM) + REACH] },
-	{ a: [px(72), line(YT) - REACH], b: [px(72), line(YT) + REACH] },
-	{ a: [line(XL) - REACH, px(56)], b: [line(XL) + REACH, px(56)] }
-];
+const dogs = [];
 
 /** The cows: slow and big, they cross the road and stay long in the middle of it (a road is 150 px from its line to its edge) */
 const cows = [
