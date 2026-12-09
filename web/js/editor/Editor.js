@@ -28,7 +28,8 @@ const NO_TAG = "(no tag)";
 const ZONE_COLORS = {
 	water: ["rgba(40, 110, 255, 0.40)", "#6af"],
 	oil: ["rgba(20, 0, 30, 0.55)", "#c6f"],
-	mud: ["rgba(140, 85, 30, 0.55)", "#d96"]
+	mud: ["rgba(140, 85, 30, 0.55)", "#d96"],
+	spring: ["rgba(255, 220, 40, 0.45)", "#fe3"]
 };
 /** Suggested when a tag is typed. Tags only sort the tiles in the palette: the effects come from the zones of the tiles. */
 const KNOWN_TAGS = ["grass", "pavement", "water", "road", "tree", "arrows"];
@@ -110,7 +111,7 @@ export class Editor {
 			button("▶ Play", "E: try the level", () => this._on_play()),
 			this._undo_button, this._redo_button,
 			button("Fit", "0: show the whole map", () => this._fit()),
-			this._zones_button = button("▦ Zones", "Z: show the zones of water, oil and mud", () => { this._show_zones = !this._show_zones; }),
+			this._zones_button = button("▦ Zones", "Z: show the zones of water, oil, mud and spring", () => { this._show_zones = !this._show_zones; }),
 			button("↻ Rotate", "R", () => this._rotate()),
 			this._inspect_button = button("🔍 Inspect", "I: click a cell to see its tile (Alt+click does it too)", () => this._set_inspecting(!this._inspecting)),
 			button("Boxes", "B: show the collision boxes", () => { this._show_boxes = !this._show_boxes; }),
@@ -271,7 +272,7 @@ export class Editor {
 				rect: "Drag between two corners: a box which is not turned.",
 				erase: "Click a wall to remove it."
 			}[this._box_tool] + " They turn with the tile on the map (B shows them)."
-			: "Where the tile is water, oil or mud: drag a rectangle on it. The last one drawn wins; zones turn with the tile (Z shows them).";
+			: "Where the tile is water, oil, mud or a spring: drag a rectangle on it. The last one drawn wins; zones turn with the tile (Z shows them).";
 		this._draw_zone_canvas();
 	}
 

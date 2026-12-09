@@ -134,7 +134,8 @@ test("the car stops against a wall", () => {
 		nb_cols: 20, nb_rows: 12, tiles_width: 50, tiles_height: 50,
 		get_map_width: () => 1000, get_map_height: () => 600,
 		get_map_tile: () => [],
-		zone_at: () => null
+		zone_at: () => null,
+		zone_hit_at: () => null
 	};
 	const { car, drive } = new_car(level);
 	drive(5, CL_KEY_UP);
@@ -243,15 +244,15 @@ test("the car is put back at its start, still, with its wheels", () => {
 	close(car.get_position().y, -30, 1);
 });
 
-// A map of 40 x 10 tiles (2000 x 500 pixels) where the tiles of the road are water, oil or mud
+// A map of 40 x 10 tiles (2000 x 500 pixels) where a wide band of tiles (from 15 to 50 m down) is water, oil or mud
 // from the column given: the car starts at 300, 300 and drives to the right
 function level_with_zones(...zones) {
 	const level = new Level();
 	const whole = (type) => ({ type, x: 0, y: 0, width: 50, height: 50 });
-	const cell = (col) => { const zone = zones.find(([, from]) => col >= Math.floor(from / 50)); return zone ? [{ water: 1, oil: 2, mud: 3 }[zone[0]], 0] : null; };
+	const cell = (col) => { const zone = zones.find(([, from]) => col >= Math.floor(from / 50)); return zone ? [{ water: 1, oil: 2, mud: 3, spring: 4 }[zone[0]], 0] : null; };
 	level.load_json(
-		{ version: 1, tileset: "t", cols: 40, rows: 10, cells: Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 5 && row <= 6 && col < 39) ? cell(col) : null)) },
-		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, ...["water", "oil", "mud"].map((type) => ({ image: type + ".png", zones: [whole(type)] }))] });
+		{ version: 1, tileset: "t", cols: 40, rows: 10, cells: Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 3 && row <= 9 && col < 39) ? cell(col) : null)) },
+		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, ...["water", "oil", "mud", "spring"].map((type) => ({ image: type + ".png", zones: [whole(type)] }))] });
 	return level;
 }
 
@@ -260,8 +261,8 @@ test("the zone under a point of the physics world: metres, y going up", () => {
 	const at = (x, y) => engine.surface_at({ x, y });
 	assert.equal(at(45, -30), "mud");
 	assert.equal(at(39.9, -30), null);
-	assert.equal(at(45, -20), null, "20 m up is above the zone, which is between 25 and 35 m down");
-	assert.equal(at(45, -36), null);
+	assert.equal(at(45, -10), null, "10 m down is above the zone, which is between 15 and 50 m down");
+	assert.equal(at(45, -55), null);
 	const level = level_with_zones();
 	const { engine: other } = new_car(level);
 	assert.equal(other.surface_at({ x: 45, y: -30 }), null);
@@ -282,16 +283,39 @@ test("mud slows the car down a lot, but it still moves", () => {
 	assert.ok(in_mud < normal * 0.5, "mud " + in_mud + " against " + normal);
 });
 
+// The car runs up to 52 m on a normal road, where the oil (if any) begins at 50 m
+const at_the_oil = (level) => {
+	const run = new_car(level);
+	for (let i = 0; i < 100 && run.car.get_position().x < 52; ++i) run.drive(0.1, CL_KEY_UP);
+	return run;
+};
+
 test("on oil the car keeps sliding sideways where a tire would have gripped", () => {
 	const slide = (level) => {
-		const { car, drive } = new_car(level);
-		drive(0.4, CL_KEY_UP);
-		drive(0.6, CL_KEY_UP, CL_KEY_LEFT);
+		const { car, drive } = at_the_oil(level);
+		drive(0.5, CL_KEY_UP, CL_KEY_LEFT);
+		drive(1);
 		return Math.abs(car.get_sideways_speed());
 	};
 	const normal = slide(level_with_zones());
-	const on_oil = slide(level_with_zones(["oil", 310]));
-	assert.ok(on_oil > normal * 2 && on_oil > 3, "oil " + on_oil + " against " + normal);
+	const on_oil = slide(level_with_zones(["oil", 500]));
+	assert.ok(normal < 2, "a road grips: " + normal);
+	assert.ok(on_oil > 10, "the car slides sideways on oil: " + on_oil);
+});
+
+test("on oil the car really slides: it coasts without losing its speed, and the brakes hardly bite", () => {
+	const run = (level, seconds, ...keys) => {
+		const { car, drive } = at_the_oil(level);
+		const before = { speed: car.get_speed(), x: car.get_position().x };
+		drive(seconds, ...keys);
+		return { kept: car.get_speed() / before.speed, travelled: car.get_position().x - before.x };
+	};
+	const coast_road = run(level_with_zones(), 1.5);
+	const coast_oil = run(level_with_zones(["oil", 500]), 1.5);
+	assert.ok(coast_oil.kept > 0.8 && coast_road.kept < 0.4, "coasting: oil keeps " + coast_oil.kept + " of its speed, a road " + coast_road.kept);
+	const brake_road = run(level_with_zones(), 1.5, CL_KEY_DOWN);
+	const brake_oil = run(level_with_zones(["oil", 500]), 1.5, CL_KEY_DOWN);
+	assert.ok(brake_oil.travelled > 3 * Math.max(1, brake_road.travelled), "braking: " + brake_oil.travelled + " m on oil against " + brake_road.travelled + " on a road");
 });
 
 test("the car which falls in the water goes back where it was before, still, and not in the water", () => {
@@ -370,7 +394,7 @@ test("a polygon of walls turns with its tile, in the physics world", () => {
 
 test("a car stops against a triangle of walls and does not go through", () => {
 	const level = new Level();
-	const cells = Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 5 && row <= 6 && col === 7) ? [0, 0] : null));
+	const cells = Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 3 && row <= 9 && col === 7) ? [0, 0] : null));
 	level.load_json({ version: 1, tileset: "t", cols: 40, rows: 10, cells },
 		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png", collision_polygons: [{ points: [[0, 0], [50, 0], [50, 50], [0, 50]] }] }] });
 	const { car, drive } = new_car(level);
@@ -381,7 +405,7 @@ test("a car stops against a triangle of walls and does not go through", () => {
 // A road with a patch of mud between 40 and 70 m (400 to 700 pixels), on the way of the car
 function level_with_mud_patch() {
 	const level = new Level();
-	const cells = Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 5 && row <= 6 && col >= 8 && col < 14) ? [1, 0] : null));
+	const cells = Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 3 && row <= 9 && col >= 8 && col < 14) ? [1, 0] : null));
 	level.load_json({ version: 1, tileset: "t", cols: 40, rows: 10, cells },
 		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, { image: "mud.png", zones: [{ type: "mud", x: 0, y: 0, width: 50, height: 50 }] }] });
 	return level;
@@ -423,4 +447,75 @@ test("the mud does not stick to the car after a reset", () => {
 	for (const manager of car._tire_tracks()) manager.tracks = [];
 	drive(0.2);
 	assert.equal(mud_tracks(car).length, 0);
+});
+
+test("the tracks stay as long as they can be seen, and are forgotten when they are far away", () => {
+	const { car, drive } = new_car();
+	drive(1, CL_KEY_UP);
+	const manager = car.tire_tracks_rl;
+	manager.add({ pos: { x: car.get_position().x - 5, y: car.get_position().y }, m: 0.5 });
+	manager.add({ pos: { x: car.get_position().x - 200, y: car.get_position().y }, m: 0.5 });
+	drive(30);
+	assert.equal(manager.tracks.length, 1, "30 seconds later the near track is still there, the far one is gone");
+	assert.equal(manager.tracks[0].m, 0.5, "and it has not faded");
+});
+
+test("as in the original game, the car which comes in fast on oil spins, a full turn and more, while it slides", () => {
+	const turn = (level) => {
+		const { car, drive } = at_the_oil(level);
+		const before = car.get_angle();
+		drive(1.5, CL_KEY_UP);
+		return Math.abs(car.get_angle() - before);
+	};
+	assert.ok(turn(level_with_zones()) < 0.3, "a road does not turn it");
+	const on_oil = turn(level_with_zones(["oil", 500]));
+	assert.ok(on_oil > 2 * Math.PI, "a full turn on oil: " + (on_oil / Math.PI / 2).toFixed(2) + " turns");
+});
+
+test("the spin of the oil goes the way the car was steering, and stops when it is off the oil", () => {
+	const spin = (key) => {
+		const { car, drive } = new_car(level_with_zones(["oil", 700]));
+		for (let i = 0; i < 100 && car.get_position().x < 62; ++i) drive(0.1, CL_KEY_UP);
+		const before = car.get_angle();
+		drive(0.5, CL_KEY_UP, key);
+		return car.get_angle() - before;
+	};
+	assert.ok(spin(CL_KEY_LEFT) * spin(CL_KEY_RIGHT) < 0, "left and right make it turn the other way");
+	// A short patch of oil: once off it the car does not go on spinning
+	const level = new Level();
+	const cells = Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 3 && row <= 9 && col >= 11 && col <= 12) ? [1, 0] : null));
+	level.load_json({ version: 1, tileset: "t", cols: 40, rows: 10, cells },
+		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, { image: "o.png", zones: [{ type: "oil", x: 0, y: 0, width: 50, height: 50 }] }] });
+	const { car, drive } = new_car(level);
+	for (let i = 0; i < 100 && car.get_position().x < 90; ++i) drive(0.1, CL_KEY_UP);
+	drive(1);
+	assert.ok(Math.abs(car._p_body.getAngularVelocity()) < 0.5, "it stopped spinning: " + car._p_body.getAngularVelocity());
+});
+
+test("a car which comes in slowly on oil is not set spinning, only sliding", () => {
+	const spin_at = (seconds) => {
+		const { car, drive } = new_car(level_with_zones(["oil", 340]));
+		// Starting on the oil: it enters it at once, with the speed it has had for so long
+		drive(seconds, CL_KEY_UP);
+		return { speed: car.get_speed(), turned: Math.abs(car.get_angle() + Math.PI / 2) };
+	};
+	const slow = spin_at(0.1);
+	assert.ok(slow.speed < 10, "slow: " + slow.speed);
+	assert.ok(slow.turned < 0.3, "a car which is slow does not spin: " + slow.turned);
+});
+
+test("a spring throws the car back, hard, the way it came", () => {
+	const { car, drive } = new_car(level_with_zones(["spring", 800]));
+	for (let i = 0; i < 100 && car.get_position().x < 70; ++i) drive(0.1, CL_KEY_UP);
+	drive(0.3);
+	assert.ok(car._p_body.getLinearVelocity().x < -30, "thrown back: " + car._p_body.getLinearVelocity().x);
+	assert.ok(car.take_bounce(), "the game is told, for the sound");
+	assert.equal(car.take_bounce(), null);
+});
+
+test("a spring is not a wall: it throws once per hit, not a hundred times", () => {
+	const { car, drive } = new_car(level_with_zones(["spring", 800]));
+	for (let i = 0; i < 100 && car.get_position().x < 70; ++i) drive(0.1, CL_KEY_UP);
+	drive(3);
+	assert.ok(car.get_position().x < 76, "it goes away from the spring: " + car.get_position().x);
 });

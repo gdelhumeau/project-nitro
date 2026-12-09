@@ -1,5 +1,5 @@
 // Draws the tiles of oil and mud, with a script, and adds them to the tile set
-// `default` (the tiles TID_213 to TID_216), with the zones of oil and mud which they are. Running it again gives the same files.
+// `default` (the tiles TID_213 to TID_217), with the zones of oil and mud which they are. Running it again gives the same files.
 //
 //   node web/tools/make_surface_tiles.mjs
 //
@@ -23,7 +23,8 @@ export const SURFACE_TILES = [
 	{ name: "mud", tags: ["mud"], zones: [{ type: "mud", x: 0, y: 0, width: 50, height: 50 }], what: "mud, to be put side by side" },
 	{ name: "mud_puddles", tags: ["mud"], zones: [{ type: "mud", x: 0, y: 0, width: 50, height: 50 }], what: "mud with puddles, which fits the tile of mud" },
 	{ name: "oil", tags: ["oil"], zones: [{ type: "oil", x: 0, y: 0, width: 50, height: 50 }], what: "oil, to be put side by side" },
-	{ name: "oil_stain", tags: ["oil"], zones: [{ type: "oil", x: 10, y: 10, width: 30, height: 30 }], what: "a stain of oil on the asphalt (tile 0)" }
+	{ name: "oil_stain", tags: ["oil"], zones: [{ type: "oil", x: 10, y: 10, width: 30, height: 30 }], what: "a stain of oil on the asphalt (tile 0)" },
+	{ name: "spring", tags: ["spring"], zones: [{ type: "spring", x: 8, y: 8, width: 34, height: 34 }], what: "a spring pad on the asphalt (tile 0): the car which hits it is thrown back" }
 ];
 
 /************************** Small tools **************************/
@@ -190,11 +191,28 @@ function draw_oil_stain(asphalt) {
 	return canvas;
 }
 
+/** A spring pad seen from above, on the asphalt: a dark rim, rings of red and yellow like a coil, and a shiny middle */
+function draw_spring(asphalt) {
+	const canvas = Canvas.from_picture(asphalt);
+	canvas.each((x, y, ground) => {
+		const distance = Math.hypot(x - 24.5, y - 24.5);
+		if (distance > 19) return mix(ground, ground.map((v) => v * 0.6), clamp((20.5 - distance) / 1.5)); // shadow
+		if (distance > 17) return [40, 40, 48]; // rim
+		if (distance > 4) {
+			const ring = Math.floor((distance - 4) / 3) % 2;
+			const shade = 1 - (distance - 4) / 40;
+			return (ring ? [235, 190, 30] : [205, 40, 35]).map((v) => Math.round(v * shade));
+		}
+		return mix([255, 245, 190], [235, 190, 30], distance / 4); // the top of the coil, shiny
+	});
+	return canvas;
+}
+
 /************************** All of them **************************/
 
 /** The pictures, in the order of SURFACE_TILES. `asphalt` is the picture of the tile 0. */
 export function draw_surface_tiles(asphalt) {
-	return [draw_mud(), draw_mud_puddles(), draw_oil(), draw_oil_stain(asphalt)].map((canvas) => canvas.picture());
+	return [draw_mud(), draw_mud_puddles(), draw_oil(), draw_oil_stain(asphalt), draw_spring(asphalt)].map((canvas) => canvas.picture());
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

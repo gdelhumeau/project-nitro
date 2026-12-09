@@ -18,7 +18,7 @@ import { CarResources } from "./CarResources.js";
 import { Car } from "./Car.js";
 import { Level } from "./Level.js";
 import { Editor } from "./editor/Editor.js";
-import { play_splash } from "./Sound.js";
+import { play_boing, play_splash } from "./Sound.js";
 
 const RESOURCES = "../resources/";
 
@@ -139,6 +139,7 @@ export class GameEngine {
 			this._fall_pause = Math.max(0, this._fall_pause - TIME_STEP);
 			// A pause between two falls: a car put in the water by a level which starts in it must not splash 80 times a second
 			if (this._car.is_in_water() && this._fall_pause === 0) this._fall();
+			if (this._car.take_bounce()) play_boing();
 			this._pending_time -= TIME_STEP;
 		}
 

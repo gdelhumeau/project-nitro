@@ -9,8 +9,8 @@ const WATER_LEFT = { type: "water", x: 0, y: 0, width: 25, height: 50 };
 const TILESET = { version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, { image: "b.png", zones: [WATER_LEFT] }] };
 const level_data = (cells) => ({ version: 1, tileset: "default", cols: 4, rows: 2, cells: cells ?? [[null, null, null, null], [null, null, null, null]] });
 
-test("the zones are water, oil and mud", () => {
-	assert.deepEqual(ZONE_TYPES, ["water", "oil", "mud"]);
+test("the zones are water, oil, mud and spring", () => {
+	assert.deepEqual(ZONE_TYPES, ["water", "oil", "mud", "spring"]);
 });
 
 test("a zone is checked against the size of its tile", () => {

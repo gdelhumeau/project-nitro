@@ -23,7 +23,23 @@ const SEUIL_SENSIBILITE_JOYSTICK = 0.5;
 const ENGINE_FORCE = 700;
 const BRAKE_FORCE = 500;
 /** Oil: a wheel keeps this part of its sideways speed at each step, instead of none (a tire grips) */
-const OIL_SIDEWAYS_KEPT = 0.985;
+const OIL_SIDEWAYS_KEPT = 0.9995;
+/** Oil: with every wheel on it the car coasts (the damping of its body is this part of the usual one), and the engine and the brakes bite this much */
+const OIL_DAMPING = 0.08;
+const OIL_TRACTION = 0.3;
+/**
+* As in the original game, oil makes the car spin: with every wheel on it nothing slows the turning down,
+* and a car which comes in fast gets a kick (rad/s, in full at 40 m/s) which makes it go round, 360 degrees
+* and more, while it slides. A car which comes in slowly (under 10 m/s) just slides: no spin.
+*/
+const OIL_SPIN_FROM = 10;
+const OIL_SPIN_FULL = 40;
+const OIL_ANGULAR_DAMPING = 0.05;
+const OIL_SPIN = 7;
+/** Spring: the car is thrown away from it, at this speed (m/s) at least or 1.2 times its own, and it can be thrown again after a moment */
+const SPRING_SPEED = 55;
+const SPRING_PAUSE = 0.4;
+const SPRING_SPIN = 7;
 /** Mud: each wheel in it is pulled back with this force for each m/s of its speed */
 const MUD_DRAG = 9;
 /** A wheel which leaves the mud keeps it: it wears off after this many metres */
@@ -50,6 +66,9 @@ export class Car {
 		/** How dirty each wheel is, from 0 to 1, and the distance it ran since its last brown track */
 		this._mud = [0, 0, 0, 0];
 		this._mud_run = [0, 0, 0, 0];
+		this._spring_pause = 0;
+		this._bounce = null;
+		this._on_oil = false;
 	}
 
 	_tire_tracks() {
@@ -112,6 +131,9 @@ export class Car {
 		this._p_body.setTransform(Vec2.clone(position), angle);
 		this._safe_places.clear();
 		this._in_water = false;
+		this._spring_pause = 0;
+		this._bounce = null;
+		this._on_oil = false;
 		this._mud = [0, 0, 0, 0];
 		this._mud_run = [0, 0, 0, 0];
 		const bodies = [this._p_body, ...this._wheels.map(({ body }) => body)];
@@ -178,7 +200,13 @@ export class Car {
 	}
 
 	update_physics(delta_time) {
-		const force = Vec2(0, this._traction - this._brake);
+		// WHAT EACH WHEEL RUNS ON: with oil under them the engine and the brakes bite less, and the car coasts
+		const surfaces = this._wheels.map(({ body }) => this._engine.surface_at(body.getPosition()));
+		const oil = surfaces.filter((surface) => surface === "oil").length / surfaces.length;
+		this._p_body.setLinearDamping(1 - (1 - OIL_DAMPING) * oil);
+		this._p_body.setAngularDamping(1 - (1 - OIL_ANGULAR_DAMPING) * oil);
+		this._spin_on_oil(oil >= 0.5);
+		const force = Vec2(0, (this._traction - this._brake) * (1 - (1 - OIL_TRACTION) * oil));
 		const front_wheels = [this._p_wheel_front_left, this._p_wheel_front_right];
 
 		// APPLYING FORCE WITH DIFFERENTIAL
@@ -196,7 +224,7 @@ export class Car {
 		// WHAT THE CAR RUNS ON : each wheel has its own zone ; the car falls when its middle is in the water
 		const tracks = [this.tire_tracks_fl, this.tire_tracks_fr, this.tire_tracks_rl, this.tire_tracks_rr];
 		this._wheels.forEach(({ body }, i) => {
-			const surface = this._engine.surface_at(body.getPosition());
+			const surface = surfaces[i];
 			if (surface === "mud") {
 				body.applyForce(Vec2.mul(body.getLinearVelocity(), -MUD_DRAG), body.getWorldCenter(), true);
 			}
@@ -204,6 +232,7 @@ export class Car {
 			// TIRE GRIP
 			this._kill_orthogonal_velocity(body, delta_time, tracks[i], surface === "oil");
 		});
+		this._check_spring(delta_time);
 		this._in_water = this._engine.surface_at(this._p_body.getPosition()) === "water";
 		if (!this._in_water) {
 			const { x, y } = this._p_body.getPosition();
@@ -211,12 +240,53 @@ export class Car {
 		}
 
 		// TIRE TRACES
-		for (const manager of this._tire_tracks()) manager.update(this.get_position(), delta_time);
+		for (const manager of this._tire_tracks()) manager.update(this.get_position());
 
 		// STEERING
 		for (const joint of [this._p_joint_left, this._p_joint_right]) {
 			joint.setMotorSpeed((this._wheel_rotation - joint.getJointAngle()) * 10);
 		}
+	}
+
+	/** The car gets on the oil: if it is going fast it is set spinning, the way it was turning (or sliding) */
+	_spin_on_oil(on_oil) {
+		const entering = on_oil && !this._on_oil;
+		this._on_oil = on_oil;
+		const speed = this.get_speed();
+		if (!entering || speed <= OIL_SPIN_FROM) return;
+		const turning = Math.sign(this._wheel_rotation);
+		const way = turning || Math.sign(-this.get_sideways_speed()) || 1;
+		this._p_body.setAngularVelocity(this._p_body.getAngularVelocity() + way * OIL_SPIN * Math.min(1, (speed - OIL_SPIN_FROM) / (OIL_SPIN_FULL - OIL_SPIN_FROM)));
+	}
+
+	/** The car hits a spring: it is thrown away from it, hard, and spins */
+	_check_spring(delta_time) {
+		this._spring_pause = Math.max(0, this._spring_pause - delta_time);
+		if (this._spring_pause > 0) return;
+		const parts = [this._p_body, ...this._wheels.map(({ body }) => body)];
+		const hit = parts.map((body) => this._engine.zone_hit_at(body.getPosition())).find((found) => found?.type === "spring");
+		if (!hit) return;
+		const { x, y } = this._p_body.getPosition();
+		let [dx, dy] = [x - hit.x, y - hit.y];
+		const length = Math.hypot(dx, dy);
+		// In the middle of the spring: back where it came from
+		if (length < 1e-6) [dx, dy] = [-Math.sin(this._p_body.getAngle()), -Math.cos(this._p_body.getAngle())];
+		else [dx, dy] = [dx / length, dy / length];
+		const speed = Math.max(SPRING_SPEED, this.get_speed() * 1.2);
+		const away = Vec2(dx * speed, dy * speed);
+		for (const body of parts) body.setLinearVelocity(away);
+		// It spins, one way or the other according to the side which was hit
+		const spin = SPRING_SPIN * Math.sign(Math.sin(this._p_body.getAngle()) * dx + Math.cos(this._p_body.getAngle()) * dy || 1);
+		this._p_body.setAngularVelocity(spin);
+		this._spring_pause = SPRING_PAUSE;
+		this._bounce = { x: hit.x, y: hit.y };
+	}
+
+	/** Where the car was thrown by a spring since this was last asked (physics world), or null */
+	take_bounce() {
+		const bounce = this._bounce;
+		this._bounce = null;
+		return bounce;
 	}
 
 	/** A wheel in the mud gets dirty, one which has left it gets clean along the road; a dirty wheel leaves brown tracks */

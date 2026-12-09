@@ -10,7 +10,7 @@
 		{"id":"TID_004","image":"tiles/TID_004.png","tags":["arrows"]},
 		{"id":"TID_005","image":"tiles/TID_005.png"},
 		{"id":"TID_006","image":"tiles/TID_006.png"},
-		{"id":"TID_007","image":"tiles/TID_007.png"},
+		{"id":"TID_007","image":"tiles/TID_007.png","zones":[{"type":"oil","x":10,"y":15,"width":30,"height":20},{"type":"oil","x":15,"y":10,"width":20,"height":30}]},
 		{"id":"TID_008","image":"tiles/TID_008.png"},
 		{"id":"TID_009","image":"tiles/TID_009.png","tags":["pavement"]},
 		{"id":"TID_010","image":"tiles/TID_010.png","tags":["pavement"]},
@@ -44,7 +44,7 @@
 		{"id":"TID_040","image":"tiles/TID_040.png","tags":["pavement"],"collision_polygons":[{"points":[[0,0],[50,0],[0,50]]}]},
 		{"id":"TID_043","image":"tiles/TID_043.png","tags":["pavement"]},
 		{"id":"TID_044","image":"tiles/TID_044.png","tags":["pavement"]},
-		{"id":"TID_045","image":"tiles/TID_045.png","tags":["pavement"],"collision_polygons":[{"points":[[0,49],[49,1],[49,50]]}]},
+		{"id":"TID_045","image":"tiles/TID_045.png","tags":["pavement"]},
 		{"id":"TID_046","image":"tiles/TID_046.png","tags":["pavement"]},
 		{"id":"TID_047","image":"tiles/TID_047.png","tags":["pavement"]},
 		{"id":"TID_048","image":"tiles/TID_048.png","tags":["pavement"]},
@@ -189,6 +189,7 @@
 		{"id":"TID_213","image":"tiles/TID_213.png","tags":["mud"],"zones":[{"type":"mud","x":0,"y":0,"width":50,"height":50}]},
 		{"id":"TID_214","image":"tiles/TID_214.png","tags":["mud"],"zones":[{"type":"mud","x":0,"y":0,"width":50,"height":50},{"type":"oil","x":10,"y":10,"width":30,"height":35}]},
 		{"id":"TID_215","image":"tiles/TID_215.png","tags":["oil"],"zones":[{"type":"oil","x":0,"y":0,"width":50,"height":50}]},
-		{"id":"TID_216","image":"tiles/TID_216.png","tags":["oil"],"zones":[{"type":"oil","x":10,"y":10,"width":30,"height":30}]}
+		{"id":"TID_216","image":"tiles/TID_216.png","tags":["oil"],"zones":[{"type":"oil","x":10,"y":10,"width":30,"height":30}]},
+		{"id":"TID_217","image":"tiles/TID_217.png","tags":["spring"],"zones":[{"type":"spring","x":8,"y":8,"width":34,"height":34}]}
 	]
 }

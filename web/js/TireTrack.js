@@ -9,7 +9,14 @@
 //
 // **********************************************************************
 
-const MAX_TRACKS = 100;
+/**
+* A track stays as long as it can be seen: it is forgotten when it is far from the car (further than the
+* screen), not because of its age. The most tracks of a wheel keeps the memory bounded when the car goes
+* round and round.
+*/
+const MAX_TRACKS = 5000;
+/** In metres: further than any screen */
+const FORGET_DISTANCE = 150;
 const MUD_COLOR = "#6b4423";
 /** In pixels of the screen */
 const MUD_TRACK_RADIUS = 3.5;
@@ -28,7 +35,6 @@ export class TireTrack {
 		this.mud = mud;
 	}
 
-	update(dt) { this.m = Math.max(0, this.m - dt * 0.05); }
 }
 
 /** The tire track manager can draw tracks */
@@ -46,10 +52,9 @@ export class TireTrackManager {
 
 	add(track) { this.tracks.push(track); }
 
-	/** Fade the traces and remove the old ones */
-	update(car_pos, delta_time) {
-		for (const track of this.tracks) track.update(delta_time);
-		this.tracks = this.tracks.filter((track) => distance(car_pos, track.pos) <= 150 && track.m !== 0);
+	/** Forget the traces which are far away from the car: the ones which can be seen stay */
+	update(car_pos) {
+		this.tracks = this.tracks.filter((track) => distance(car_pos, track.pos) <= FORGET_DISTANCE);
 		if (this.tracks.length > MAX_TRACKS) this.tracks.splice(0, this.tracks.length - MAX_TRACKS);
 	}
 

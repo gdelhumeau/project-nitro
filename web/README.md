@@ -111,7 +111,7 @@ the tile set it uses.
   0, 90, 180 or 270.
 * A tile can have `zones` (optional), like its collision boxes: rectangles of
   its picture, in pixels (`x`, `y`, `width`, `height`, from the top left), with
-  a type: `water`, `oil` or `mud`. They are what changes how the car behaves,
+  a type: `water`, `oil`, `mud` or `spring`. They are what changes how the car behaves,
   whatever the colours say (a shore tile is half water: `TID_193` has its
   left 32 pixels). They turn with the tile, and where they overlap the last
   one wins. A level has no zone of its own. See "Zones" below.
@@ -162,22 +162,26 @@ what they do. Each wheel looks at the zone under it. A level which has its own
 | Zone  | Effect                                                                     | Where it is set |
 |-------|----------------------------------------------------------------------------|-----------------|
 | water | the middle of the car is in it: *plouf*, rings on the water, and the car goes back where it was about 2 seconds earlier, still. A pause of a second between two falls. | `SafePlaces.js`, `Car.recover` |
-| oil   | a wheel on it keeps 98.5 % of its sideways speed at each step instead of none: the car slides, and leaves no trace | `OIL_SIDEWAYS_KEPT` in `js/Car.js` |
+| oil   | the car really slides: a wheel on it keeps 99.95 % of its sideways speed, and with every wheel on it the car coasts (almost no damping), the engine and the brakes bite at 30 %, and the turning is not slowed. As in the original game, a car which comes in faster than 10 m/s is set spinning (the way it steers, a full kick at 40 m/s): a 360° and more while it slides; a slow car just slides. No tracks | `OIL_*` in `js/Car.js` |
+| spring | a pad: the car which touches it with any wheel is thrown away from its middle at 55 m/s (or 1.2 times its speed) and spins; *boing*. A pause of 0.4 s before it can throw again | `SPRING_*` in `js/Car.js` |
 | mud   | a wheel in it is pulled back by 9 N for each m/s of its speed: the car is slow (a third of its top speed) but moves. Each wheel leaves brown tracks, and keeps the mud: it goes on leaving fainter brown tracks, one every half metre, for about 18 m of road | `MUD_DRAG`, `MUD_CARRY_DISTANCE` in `js/Car.js` |
 
 The values were chosen with the tests, not on the track: they are to be tuned by
 driving. The sound of the splash is made with the Web Audio API (`js/Sound.js`).
 The tags of the tiles play no part here.
 
-## Tiles of oil and mud
+The skid tracks are not wiped any more while they can be seen: a track is
+forgotten only when it is more than 150 m from the car (`js/TireTrack.js`).
 
-Tiles 213 to 216 of the tile set `default` (mud, mud with puddles, oil, a stain
-of oil on asphalt) are **not** by Raphaël DELHUMEAU: they are drawn by a script
+## Tiles of oil, mud and spring
+
+Tiles 213 to 217 of the tile set `default` (mud, mud with puddles, oil, a stain
+of oil on asphalt, a spring pad) are **not** by Raphaël DELHUMEAU: they are drawn by a script
 written by Claude in 2026 (`node web/tools/make_surface_tiles.mjs`, which uses
 the small PNG codec `web/tools/png.mjs`). The pictures are made of seeded noise,
 so running it again gives the same files, and the colours are numbers to change
-in the script. The other 213 tiles, water included, are the original graphics,
-untouched. The tags `oil` and `mud` only sort these tiles in the editor: what
+in the script. The other tiles, water included, are the original graphics,
+untouched. The tags `oil`, `mud` and `spring` only sort these tiles in the editor: what
 the car does comes from the zones.
 
 ## The level editor
@@ -204,7 +208,7 @@ tried as it is on the screen, saved or not.
 | Move the map                        | right or middle button and drag, Space and drag, arrows |
 | Show the whole map                  | 0, or *Fit*                                       |
 | Give or take away a tag of a tile   | right panel, for the tile in the hand: type a tag and Enter, × to remove it |
-| Draw the zones of a tile            | right panel, *Zones*, for the tile in the hand: choose water, oil or mud, then drag a rectangle on the big tile; *erase*, or Shift, removes the zone under the mouse |
+| Draw the zones of a tile            | right panel, *Zones*, for the tile in the hand: choose water, oil, mud or spring, then drag a rectangle on the big tile; *erase*, or Shift, removes the zone under the mouse |
 | Draw the collision boxes of a tile  | right panel, *Collisions*: *wall* (drag from one end to the other, with a thickness: any direction), *rectangle*, *polygon* (click the corners, double-click or click the first one to close) or *erase* (or Shift) |
 | Show the zones on the map           | Z, or *Zones*                                     |
 | Undo, redo                          | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y           |

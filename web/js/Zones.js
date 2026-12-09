@@ -11,8 +11,8 @@
 //
 // **********************************************************************
 
-/** What a zone does: the car falls in water, slides on oil, sticks in mud */
-export const ZONE_TYPES = ["water", "oil", "mud"];
+/** What a zone does: the car falls in water, slides on oil, sticks in mud, and is thrown back by a spring */
+export const ZONE_TYPES = ["water", "oil", "mud", "spring"];
 
 /** The editor puts the sides of a zone on a grid of this many pixels of the map */
 export const ZONE_SNAP = 5;
@@ -54,4 +54,14 @@ export function tile_point(x, y, col, row, rotation, tile_width, tile_height) {
 	const dx = x - (col * tile_width + tile_width / 2);
 	const dy = y - (row * tile_height + tile_height / 2);
 	return [tile_width / 2 + dx * cos + dy * sin, tile_height / 2 - dx * sin + dy * cos];
+}
+
+/** The other way: a point of the picture of a tile (pixels), as a point of the map, with the tile turned */
+export function map_point([x, y], col, row, rotation, tile_width, tile_height) {
+	const angle = rotation * Math.PI / 180;
+	const cos = Math.round(Math.cos(angle) * 1e9) / 1e9;
+	const sin = Math.round(Math.sin(angle) * 1e9) / 1e9;
+	const dx = x - tile_width / 2;
+	const dy = y - tile_height / 2;
+	return [col * tile_width + tile_width / 2 + dx * cos - dy * sin, row * tile_height + tile_height / 2 + dx * sin + dy * cos];
 }

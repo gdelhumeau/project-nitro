@@ -74,12 +74,18 @@ export class PhysicsEngine {
 	}
 
 	/**
-	* The type of zone ("water", "oil", "mud") at a point of the physics world
+	* The type of zone ("water", "oil", "mud", "spring") at a point of the physics world
 	* (metres, y going up), or null. The zones of the level are read as they are:
 	* one drawn in the editor is seen at once.
 	*/
 	surface_at(position) {
 		return this._level?.zone_at(position.x * PIXELS_PER_METRE, -position.y * PIXELS_PER_METRE)?.type ?? null;
+	}
+
+	/** Like surface_at, with the middle of the zone in the physics world: { type, x, y }, or null */
+	zone_hit_at(position) {
+		const hit = this._level?.zone_hit_at(position.x * PIXELS_PER_METRE, -position.y * PIXELS_PER_METRE);
+		return hit ? { type: hit.zone.type, x: hit.x / PIXELS_PER_METRE, y: -hit.y / PIXELS_PER_METRE } : null;
 	}
 
 	get_world() { return this._world; }

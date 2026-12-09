@@ -23,6 +23,28 @@ function audio() {
 	}
 }
 
+/** Boing: a pitch which jumps up and wobbles down, like a spring */
+export function play_boing() {
+	const ac = audio();
+	if (!ac) return;
+	const now = ac.currentTime;
+	const oscillator = ac.createOscillator();
+	oscillator.type = "triangle";
+	oscillator.frequency.setValueAtTime(140, now);
+	oscillator.frequency.exponentialRampToValueAtTime(700, now + 0.06);
+	oscillator.frequency.exponentialRampToValueAtTime(180, now + 0.5);
+	const vibrato = ac.createOscillator();
+	vibrato.frequency.value = 22;
+	const depth = ac.createGain();
+	depth.gain.value = 40;
+	vibrato.connect(depth).connect(oscillator.frequency);
+	const volume = ac.createGain();
+	volume.gain.setValueAtTime(0.35, now);
+	volume.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+	oscillator.connect(volume).connect(ac.destination);
+	for (const node of [oscillator, vibrato]) { node.start(now); node.stop(now + 0.6); }
+}
+
 /** Plouf : a burst of noise which gets duller, and a low drop in pitch */
 export function play_splash() {
 	const ac = audio();

@@ -9,7 +9,7 @@
 //
 // **********************************************************************
 
-import { tile_point, zone_at, zone_error } from "./Zones.js";
+import { map_point, tile_point, zone_at, zone_error } from "./Zones.js";
 import { CL_VirtualFileSystem, CL_Sprite, child_elements, parse_xml, image_from_bytes, load_image } from "./clanlib.js";
 
 function integer(element, name, default_value) {
@@ -144,14 +144,20 @@ export class Level {
 	* The zone at a point of the map in pixels (x to the right, y down), or null:
 	* the zone of the tile there, turned as the tile is.
 	*/
-	zone_at(x, y) {
+	zone_at(x, y) { return this.zone_hit_at(x, y)?.zone ?? null; }
+
+	/** Like zone_at, with the middle of the zone on the map (pixels): { zone, x, y }, or null */
+	zone_hit_at(x, y) {
 		const col = Math.floor(x / this.tiles_width);
 		const row = Math.floor(y / this.tiles_height);
 		if (!(col >= 0 && col < this.nb_cols && row >= 0 && row < this.nb_rows)) return null;
 		const [top] = this.get_map_tile(col, row);
 		if (!top?.tile.zones.length) return null;
 		const [tx, ty] = tile_point(x, y, col, row, top.rotation, this.tiles_width, this.tiles_height);
-		return zone_at(top.tile.zones, tx, ty);
+		const zone = zone_at(top.tile.zones, tx, ty);
+		if (!zone) return null;
+		const [mx, my] = map_point([zone.x + zone.width / 2, zone.y + zone.height / 2], col, row, top.rotation, this.tiles_width, this.tiles_height);
+		return { zone, x: mx, y: my };
 	}
 
 	/** Add a zone to a tile, over the others of the tile; returns its number in the tile */
