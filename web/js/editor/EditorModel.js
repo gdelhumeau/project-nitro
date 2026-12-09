@@ -12,11 +12,12 @@
 // **********************************************************************
 
 import { ZONE_SNAP, zone_at } from "../Zones.js";
+import { box_contains, box_from_corners, box_from_wall } from "../Boxes.js";
 
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
 
-const kind = (entry) => entry.cells ? "cells" : entry.tags ? "tags" : "zones";
+const kind = (entry) => entry.cells ? "cells" : entry.tags ? "tags" : entry.boxes ? "boxes" : "zones";
 
 const same_cell = (a, b) => (a === null || b === null) ? a === b : a[0] === b[0] && a[1] === b[1];
 
@@ -37,8 +38,8 @@ export class EditorModel {
 		this._redo = [];
 		this._stroke = null;
 		// How many changes of each kind there are, and how many there were when it was saved
-		this._revision = { cells: 0, tags: 0, zones: 0 };
-		this._saved = { cells: 0, tags: 0, zones: 0 };
+		this._revision = { cells: 0, tags: 0, zones: 0, boxes: 0 };
+		this._saved = { cells: 0, tags: 0, zones: 0, boxes: 0 };
 	}
 
 	/************************** View **************************/
@@ -82,10 +83,10 @@ export class EditorModel {
 	* Show the whole map in the middle of a screen, except for the bands of the
 	* screen covered by the tools (left and top, in pixels of the screen)
 	*/
-	fit(screen_width, screen_height, { left = 0, top = 0 } = {}) {
+	fit(screen_width, screen_height, { left = 0, top = 0, right = 0 } = {}) {
 		const map_width = this.level.get_map_width();
 		const map_height = this.level.get_map_height();
-		const free_width = screen_width - left;
+		const free_width = screen_width - left - right;
 		const free_height = screen_height - top;
 		this.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, free_width / map_width, free_height / map_height));
 		this.scroll_x = map_width / 2 - (left + free_width / 2) / this.zoom;
@@ -188,6 +189,37 @@ export class EditorModel {
 		return true;
 	}
 
+	/************************** Collision boxes **************************/
+
+	/** A point of the picture of a tile, in pixels, on the grid of the boxes (1 pixel), inside the tile */
+	snap_box_point(x, y) {
+		const snap = (value, size) => Math.max(0, Math.min(size, Math.round(value)));
+		return [snap(x, this.level.tiles_width), snap(y, this.level.tiles_height)];
+	}
+
+	/** Add a box to the tile in the hand; false when there is no tile or the box is empty */
+	add_box(box) {
+		if (this.tile === null || box.width <= 0 || box.height <= 0) return false;
+		this._record({ boxes: { op: "add", tile: this.tile, index: this.level.add_tile_box(this.tile, box), box } });
+		return true;
+	}
+
+	/** A box between two corners, not turned */
+	add_box_rect(from, to) { return this.add_box(box_from_corners(from, to)); }
+
+	/** A wall from one point to another, with a thickness: a box which can be turned any way */
+	add_box_wall(from, to, thickness) { return this.add_box(box_from_wall(from, to, thickness)); }
+
+	/** Erase the box of the tile in the hand at a point of its picture (the last drawn, which is seen on top); false when there is none */
+	remove_box_at(x, y) {
+		if (this.tile === null) return false;
+		const boxes = this.level.tiles[this.tile].collision_boxes;
+		const index = boxes.findLastIndex((box) => box_contains(box, x, y));
+		if (index < 0) return false;
+		this._record({ boxes: { op: "remove", tile: this.tile, index, box: this.level.remove_tile_box(this.tile, index) } });
+		return true;
+	}
+
 	_record(entry) {
 		this._undo.push(entry);
 		this._redo = [];
@@ -223,6 +255,10 @@ export class EditorModel {
 			for (const change of entry.cells) this.level.set_cell(change.col, change.row, change[side]);
 		} else if (entry.tags) {
 			this.level.set_tags(entry.tags.index, entry.tags[side]);
+		} else if (entry.boxes) {
+			const { op, tile, index, box } = entry.boxes;
+			if ((op === "add") === (side === "before")) this.level.remove_tile_box(tile, index);
+			else this.level.insert_tile_box(tile, index, box);
 		} else {
 			// Taking back the adding of a zone removes it, taking back its erasing puts it back
 			const { op, tile, index, zone } = entry.zones;
@@ -234,8 +270,8 @@ export class EditorModel {
 	/** True when the map is not the one which was saved last */
 	get level_modified() { return this._revision.cells !== this._saved.cells; }
 
-	/** True when the tags or the zones of the tiles are not the ones which were saved last */
-	get tileset_modified() { return this._revision.tags !== this._saved.tags || this._revision.zones !== this._saved.zones; }
+	/** True when the tags, the zones or the collision boxes of the tiles are not the ones which were saved last */
+	get tileset_modified() { return ["tags", "zones", "boxes"].some((name) => this._revision[name] !== this._saved[name]); }
 
 	get modified() { return this.level_modified || this.tileset_modified; }
 
@@ -244,6 +280,7 @@ export class EditorModel {
 	mark_tileset_saved() {
 		this._saved.tags = this._revision.tags;
 		this._saved.zones = this._revision.zones;
+		this._saved.boxes = this._revision.boxes;
 	}
 }
 

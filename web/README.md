@@ -112,8 +112,14 @@ the tile set it uses.
   whatever the colours say (a shore tile is half water: tile 193 has its
   left 32 pixels). They turn with the tile, and where they overlap the last
   one wins. A level has no zone of its own. See "Zones" below.
-* Not read by the game: the `angle` of a box and `collision_lines` (both
-  ignored, as in the C++ game). They are kept so that nothing is lost.
+* A collision box is `{x, y, width, height, angle}`: `x`, `y` is its centre in
+  the picture (pixels from the top left), `width` and `height` its sides before
+  it is turned, and `angle` its turn in degrees, clockwise on the screen, as the
+  rotation of a tile. A wall in biais, like the diagonal of tile 40, is a thin
+  box with an angle. The angle turns with the tile on the map. (The C++ game
+  ignored the angle; none of the 213 original tiles had one.)
+* Not read by the game: `collision_lines` (ignored, as in the C++ game). They
+  are kept so that nothing is lost.
 
 `tools/migrate_to_tileset.mjs` made these files once, from the tile set
 `default.ts` and the levels `kazu.lvl` and `kazu-keph.lvl` of the Java editor
@@ -158,6 +164,9 @@ the car does comes from the zones.
 
 
 
+The editor has two vertical panels: the palette on the left chooses the tile, the
+panel on the right edits the tile in the hand (tags, zones, collisions).
+
 Press **E** to leave the game and edit the level on the same page; **E** or *Play*
 goes back to the game, which then builds
 the boxes of the edited level and puts the car back at its start. The level is
@@ -173,8 +182,9 @@ tried as it is on the screen, saved or not.
 | Zoom                                | the wheel (a pinch on a trackpad), + and −        |
 | Move the map                        | right or middle button and drag, Space and drag, arrows |
 | Show the whole map                  | 0, or *Fit*                                       |
-| Give or take away a tag of a tile   | the box under the palette, for the tile in the hand: type a tag and Enter, × to remove it |
-| Draw the zones of a tile            | under the palette, for the tile in the hand: choose water, oil or mud, then drag a rectangle on the big tile; *erase*, or Shift, removes the zone under the mouse |
+| Give or take away a tag of a tile   | right panel, for the tile in the hand: type a tag and Enter, × to remove it |
+| Draw the zones of a tile            | right panel, *Zones*, for the tile in the hand: choose water, oil or mud, then drag a rectangle on the big tile; *erase*, or Shift, removes the zone under the mouse |
+| Draw the collision boxes of a tile  | right panel, *Collisions*: *wall* (drag from one end to the other, with a thickness: any direction), *rectangle*, or *erase* (or Shift) |
 | Show the zones on the map           | Z, or *Zones*                                     |
 | Undo, redo                          | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y           |
 | Show the collision boxes, the grid  | B, G                                              |
@@ -184,7 +194,7 @@ The yellow arrow is where the car starts. A rectangle of tiles, or of a zone, is
 *Save* sends the level to the local server below, which writes
 `resources/levels/<name>.json`; with another server (GitHub Pages for instance)
 the level is downloaded instead, to be put there by hand. The page asks before
-it is closed with unsaved changes. The tags and the zones belong to the tiles, so
+it is closed with unsaved changes. The tags, the zones and the collision boxes belong to the tiles, so
 they are written in `tileset.json`, and *Save* writes it too, when one has
 changed. A
 tag is lower case letters, digits, - and _; some are

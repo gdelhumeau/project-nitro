@@ -4,6 +4,7 @@ import { CL_InputContext, CL_KEY_UP, CL_KEY_DOWN, CL_KEY_LEFT, CL_KEY_RIGHT } fr
 import { PhysicsEngine, tile_boxes } from "../js/PhysicsEngine.js";
 import { Car } from "../js/Car.js";
 import { scroll_axis } from "../js/WorldDisplay.js";
+import { box_from_wall } from "../js/Boxes.js";
 import { Level } from "../js/Level.js";
 import { SafePlaces } from "../js/SafePlaces.js";
 import { load_level } from "./helpers.js";
@@ -328,4 +329,31 @@ test("the places kept for the car which falls: one every interval, the oldest on
 	assert.equal(places.oldest().x, 4, "the last 3 places: 4, 5, 6");
 	places.clear();
 	assert.equal(places.oldest(), null);
+});
+
+test("a box which is turned is turned in the world, with its tile", () => {
+	// A wall of 40 x 6 pixels, turned by 45 degrees (clockwise on the screen), in the middle of a tile
+	const diagonal = { collision_boxes: [{ x: 25, y: 25, width: 40, height: 6, angle: 45 }] };
+	for (const [rotation, screen_angle] of [[0, 45], [90, 135], [270, 315]]) {
+		const [box] = tile_boxes(diagonal, rotation, 0, 0, 50, 50);
+		close(box.angle, -screen_angle * Math.PI / 180, 1e-9);
+		close(box.half_width, 2, 1e-9);
+	}
+	// The end of a wall from the top left to the bottom right of the tile, in the physics world (y goes up)
+	const wall = { collision_boxes: [box_from_wall([0, 0], [50, 50], 4)] };
+	const [box] = tile_boxes(wall, 0, 0, 0, 50, 50);
+	const corner = [box.x + Math.cos(box.angle) * box.half_width, box.y + Math.sin(box.angle) * box.half_width];
+	close(corner[0], 5, 0.05);
+	close(corner[1], -5, 0.05);
+});
+
+test("a car stops against a wall in biais, and slides along it rather than going through", () => {
+	const level = new Level();
+	// The wall goes from the top left to the bottom right of the tile at column 6, row 5 (x 300 to 350)
+	const cells = Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row === 5 && col === 7) ? [0, 0] : null));
+	level.load_json({ version: 1, tileset: "t", cols: 40, rows: 10, cells },
+		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png", collision_boxes: [box_from_wall([0, 0], [50, 50], 6)] }] });
+	const { car, drive } = new_car(level);
+	drive(3, CL_KEY_UP);
+	assert.ok(car.get_position().x < 41, "the car did not go through: x = " + car.get_position().x);
 });

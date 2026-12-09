@@ -30,12 +30,13 @@ function read_tile(element, index, warnings) {
 	for (const collisions of child_elements(element, "collisions")) {
 		for (const collision of child_elements(collisions)) {
 			if (collision.tagName === "collision-box") {
-				// The angle of a box is ignored, as in the C++ game
+				// The angle of a box is ignored, as in the C++ game: the JSON files keep it
 				tile.collision_boxes.push({
 					x: integer(collision, "x"),
 					y: integer(collision, "y"),
 					width: integer(collision, "width"),
-					height: integer(collision, "height")
+					height: integer(collision, "height"),
+					angle: 0
 				});
 			} else {
 				warnings.push("Tile " + index + ": " + collision.tagName + " is not supported");
@@ -97,8 +98,7 @@ export class Level {
 			return {
 				image_file: tile.image,
 				tags: tile.tags ?? [],
-				// The angle of a box is ignored, as in the C++ game
-				collision_boxes: (tile.collision_boxes ?? []).map(({ x, y, width, height }) => ({ x, y, width, height })),
+				collision_boxes: (tile.collision_boxes ?? []).map(({ x, y, width, height, angle }) => ({ x, y, width, height, angle: angle ?? 0 })),
 				// Where the tile is water, oil or mud: rectangles of its picture, in pixels
 				zones: (tile.zones ?? []).map((zone) => {
 					const error = zone_error(zone, tileset.tile_width, tileset.tile_height);
@@ -179,6 +179,38 @@ export class Level {
 		const zones = this.tiles[index].zones;
 		if (zones.length) this._tileset.tiles[index].zones = zones.map((zone) => ({ ...zone }));
 		else delete this._tileset.tiles[index].zones;
+	}
+
+	/** Add a collision box to a tile; returns its number in the tile */
+	add_tile_box(index, box) {
+		const boxes = this._boxes_of(index);
+		boxes.push({ ...box });
+		this._write_boxes(index);
+		return boxes.length - 1;
+	}
+
+	/** Put back a box of a tile which was removed, at its place among the others */
+	insert_tile_box(index, number, box) {
+		this._boxes_of(index).splice(number, 0, { ...box });
+		this._write_boxes(index);
+	}
+
+	remove_tile_box(index, number) {
+		const [box] = this._boxes_of(index).splice(number, 1);
+		this._write_boxes(index);
+		return box;
+	}
+
+	_boxes_of(index) {
+		if (!this.tiles[index]) throw new Error("No tile " + index);
+		return this.tiles[index].collision_boxes;
+	}
+
+	/** What is written in tileset.json follows: no box, no key */
+	_write_boxes(index) {
+		const boxes = this.tiles[index].collision_boxes;
+		if (boxes.length) this._tileset.tiles[index].collision_boxes = boxes.map((box) => ({ ...box }));
+		else delete this._tileset.tiles[index].collision_boxes;
 	}
 
 	/** Give a tile its tags (free words, which the game reads to give an effect to the tile) */

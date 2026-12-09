@@ -22,7 +22,9 @@ const ITERATIONS = 10;
 
 /**
 * The boxes of a map tile, in the physics world : centre, half sizes and
-* angle. The position of a box turns with the picture of its tile.
+* angle. The position of a box turns with the picture of its tile, and so does
+* its angle (degrees, clockwise on the screen): the angle of the physics world
+* is the other way, as y goes up.
 */
 export function tile_boxes(tile, rotation, col, row, tile_width, tile_height) {
 	const angle = rotation * Math.PI / 180;
@@ -37,7 +39,7 @@ export function tile_boxes(tile, rotation, col, row, tile_width, tile_height) {
 			y: -row * tile_height / 10 - tile_height / 20 - (dx * sin + dy * cos) / 10,
 			half_width: box.width / 20,
 			half_height: box.height / 20,
-			angle
+			angle: -(rotation + (box.angle ?? 0)) * Math.PI / 180
 		};
 	});
 }

@@ -329,3 +329,35 @@ test("the zones of the tile set are saved with it, not with the level, and each 
 	m.redo();
 	assert.equal(m.tileset_modified, false, "back to the saved tile set");
 });
+
+test("a collision box is drawn on the tile in the hand as a rectangle or as a wall, and undone", () => {
+	const m = model();
+	m.tile = 2;
+	assert.deepEqual(m.snap_box_point(12.4, 60), [12, 50]);
+	assert.equal(m.add_box_rect([10, 10], [40, 20]), true);
+	assert.equal(m.add_box_wall([0, 0], [50, 50], 6), true);
+	assert.equal(m.add_box_rect([5, 5], [5, 30]), false, "no width: no box");
+	assert.deepEqual(m.level.tiles[2].collision_boxes[0], { x: 25, y: 15, width: 30, height: 10, angle: 0 });
+	assert.equal(m.level.tiles[2].collision_boxes[1].angle, 45);
+	assert.deepEqual(m.level.to_tileset_json().tiles[2].collision_boxes.map((b) => b.angle), [0, 45]);
+	assert.equal(m.tileset_modified, true);
+	assert.equal(m.undo(), "boxes");
+	assert.equal(m.level.tiles[2].collision_boxes.length, 1);
+	assert.equal(m.redo(), "boxes");
+	m.tile = null;
+	assert.equal(m.add_box_rect([0, 0], [9, 9]), false, "the eraser of tiles has no box");
+});
+
+test("erasing a box takes the one on top under the point, turned as it is, and an undo puts it back", () => {
+	const m = model();
+	m.tile = 2;
+	m.add_box_rect([0, 20], [50, 30]);
+	m.add_box_wall([0, 0], [50, 50], 4);
+	assert.equal(m.remove_box_at(40, 10), false, "the diagonal is not there");
+	assert.equal(m.remove_box_at(25, 25), true, "the wall, drawn last");
+	assert.equal(m.level.tiles[2].collision_boxes.length, 1);
+	m.undo();
+	assert.equal(m.level.tiles[2].collision_boxes[1].angle, 45, "back at its place");
+	m.mark_tileset_saved();
+	assert.equal(m.modified, false);
+});

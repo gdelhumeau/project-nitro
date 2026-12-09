@@ -85,7 +85,7 @@ export function check_tileset(root, name, data) {
 		}
 		for (const box of tile.collision_boxes ?? []) {
 			only_keys(box, ["x", "y", "width", "height", "angle"], what + " box");
-			if (!["x", "y", "width", "height", "angle"].every((k) => is_number(box[k]))) throw new Refused(what + ": invalid box");
+			if (!["x", "y", "width", "height", "angle"].every((k) => is_number(box[k])) || box.width <= 0 || box.height <= 0) throw new Refused(what + ": invalid box");
 		}
 		if (tile.zones !== undefined && (!Array.isArray(tile.zones) || tile.zones.length > 100)) throw new Refused(what + ": invalid zones");
 		for (const [i, zone] of (tile.zones ?? []).entries()) {
