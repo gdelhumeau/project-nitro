@@ -42,7 +42,7 @@ const STALL_PROGRESS = 0.04;
 
 /** The time between the cars on the grid and the start (s), and how long GO! stays on the screen */
 /** How far above the middle of a car its label is, in pixels */
-const LABEL_HEIGHT = 50;
+const LABEL_HEIGHT = 30;
 
 /** A car which is put back blows up, is out for this long (s), then comes back, a little transparent for a while (s) */
 const WRECK_TIME = 1.0;
