@@ -147,7 +147,7 @@ export class Editor {
 				choice.dataset.tool = tool;
 				return choice;
 			}),
-			element("label", { className: "thickness" }, "thickness ", this._thickness_input));
+			element("label", { className: "thickness" }, "thickness (px) ", this._thickness_input));
 		this._edit_tabs = element("div", { className: "tabs" }, ...[["zones", "Zones"], ["boxes", "Collisions"]].map(([mode, label]) => {
 			const tab = element("button", { type: "button", textContent: label, onclick: () => { this._edit_mode = mode; this._zone_drag = null; this._polygon = null; this._refresh(); } });
 			tab.dataset.mode = mode;
@@ -260,7 +260,12 @@ export class Editor {
 		this._thickness_input.parentElement.style.display = this._box_tool === "wall" ? "" : "none";
 		if (!boxes) this._polygon = null;
 		this._edit_help.textContent = boxes
-			? "Walls the car bumps into. They turn with the tile on the map (B shows them). A polygon is always convex: the car cannot be in a dent."
+			? {
+				polygon: "Click the corners of a wall, then double-click (or click the first corner) to close it. Best for a corner or a triangle. The shape is always convex.",
+				wall: "Drag from one end of a thin wall to the other. The thickness is how wide the wall is, in pixels (4 for a kerb): the line you drag is its middle.",
+				rect: "Drag between two corners: a box which is not turned.",
+				erase: "Click a wall to remove it."
+			}[this._box_tool] + " They turn with the tile on the map (B shows them)."
 			: "Where the tile is water, oil or mud: drag a rectangle on it. The last one drawn wins; zones turn with the tile (Z shows them).";
 		this._draw_zone_canvas();
 	}
