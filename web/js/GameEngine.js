@@ -46,6 +46,8 @@ const STALL_PROGRESS = 0.04;
 /** How far above the middle of a car its label is, in pixels */
 /** A dog is heard up to this far from the car on the screen (m) */
 const DOG_HEARING = 70;
+/** The red arrow over the player's car stays this long after GO (s) */
+const ARROW_AFTER_GO = 2.5;
 const LABEL_HEIGHT = 40;
 
 /** A car which is put back blows up, is out for this long (s), then comes back, a little transparent for a while (s) */
@@ -124,6 +126,8 @@ export class GameEngine {
 		/** Seconds before the start (the cars hold still), and then since the start while GO! shows */
 		this._countdown = 0;
 		this._go = 0;
+		/** How long the red arrow over the player's car stays after GO (s) */
+		this._arrow = 0;
 		/** Their cars, made once, by name */
 		this._rival_cars = new Map();
 		this._skill = "normal";
@@ -615,11 +619,13 @@ export class GameEngine {
 				this._countdown -= TIME_STEP;
 				if (this._countdown <= 0) {
 					this._go = GO_TIME;
+					this._arrow = ARROW_AFTER_GO;
 					// No rocket in the first seconds of the race: every car has to load it first
 					for (const { car } of this._entries()) this._reload.set(car, ROCKET_RELOAD);
 				}
 			} else {
 				this._go = Math.max(0, this._go - TIME_STEP);
+				this._arrow = Math.max(0, this._arrow - TIME_STEP);
 				if (this._pilot && !this._is_out(this._car)) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
 				this._rivals_controls();
 				this._fire_rockets();
@@ -704,6 +710,33 @@ export class GameEngine {
 		}
 	}
 
+	/** A red arrow over the player's car at the start, bobbing, to say which one it is */
+	_draw_arrow(gc) {
+		const { x, y } = this._car.get_position();
+		const { scroll_x, scroll_y } = this._world_display;
+		const bob = Math.sin(performance.now() / 120) * 5;
+		const fade = this._countdown > 0 ? 1 : Math.min(1, this._arrow / 0.5);
+		gc.save();
+		gc.globalAlpha = fade;
+		gc.translate(x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y - 52 + bob);
+		gc.fillStyle = "#e01818";
+		gc.strokeStyle = "#fff";
+		gc.lineWidth = 3;
+		gc.lineJoin = "round";
+		gc.beginPath();
+		gc.moveTo(0, 22);
+		gc.lineTo(-17, 0);
+		gc.lineTo(-7, 0);
+		gc.lineTo(-7, -20);
+		gc.lineTo(7, -20);
+		gc.lineTo(7, 0);
+		gc.lineTo(17, 0);
+		gc.closePath();
+		gc.stroke();
+		gc.fill();
+		gc.restore();
+	}
+
 	/** What stays on the screen: the place, the speed and the framerate, small, and whether the rocket is ready */
 	_draw_hud(gc) {
 		const parts = [];
@@ -755,6 +788,7 @@ export class GameEngine {
 		this._rockets.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		this._effects.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		this._draw_names(gc);
+		if (this._countdown > 0 || this._arrow > 0) this._draw_arrow(gc);
 		if (this._show_physics) {
 			this._physics_engine.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		}
