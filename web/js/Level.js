@@ -12,6 +12,7 @@
 import { map_point, tile_point, zone_at, zone_error } from "./Zones.js";
 import { checkpoints_error } from "./Checkpoints.js";
 import { spawns_error } from "./Spawns.js";
+import { dogs_error } from "./Dogs.js";
 import { CL_VirtualFileSystem, CL_Sprite, child_elements, parse_xml, image_from_bytes, load_image } from "./clanlib.js";
 
 function integer(element, name, default_value) {
@@ -61,6 +62,8 @@ export class Level {
 		this.checkpoints = [];
 		/** Where the cars start: [{ x, y, angle }] (see Spawns.js) */
 		this.spawns = [];
+		/** The dogs which cross the road: [{ a: [x, y], b: [x, y] }] in pixels of the map */
+		this.dogs = [];
 		this._map = [];
 	}
 
@@ -125,6 +128,9 @@ export class Level {
 		const places_error = spawns_error(data.spawns ?? [], data.cols * tileset.tile_width, data.rows * tileset.tile_height);
 		if (places_error) throw new Error("Spawns: " + places_error);
 		this.spawns = (data.spawns ?? []).map((spawn) => ({ ...spawn }));
+		const walkers_error = dogs_error(data.dogs ?? [], data.cols * tileset.tile_width, data.rows * tileset.tile_height);
+		if (walkers_error) throw new Error("Dogs: " + walkers_error);
+		this.dogs = (data.dogs ?? []).map(({ a, b }) => ({ a: [...a], b: [...b] }));
 		if (data.zones !== undefined) throw new Error("The zones belong to the tiles now, not to the level");
 		if (data.cells.length !== this.nb_rows || data.cells.some((row) => row.length !== this.nb_cols)) {
 			throw new Error("The map is not " + this.nb_cols + " x " + this.nb_rows);
@@ -325,7 +331,8 @@ export class Level {
 		const json = { version: 2, tileset: this.tileset_name, cols: this.nb_cols, rows: this.nb_rows };
 		const checkpoints = this.checkpoints.map(({ a, b }) => ({ a: [...a], b: [...b] }));
 		const spawns = this.spawns.map((spawn) => ({ ...spawn }));
-		return { ...json, ...(checkpoints.length ? { checkpoints } : {}), ...(spawns.length ? { spawns } : {}), cells };
+		const dogs = this.dogs.map(({ a, b }) => ({ a: [...a], b: [...b] }));
+		return { ...json, ...(checkpoints.length ? { checkpoints } : {}), ...(spawns.length ? { spawns } : {}), ...(dogs.length ? { dogs } : {}), cells };
 	}
 
 	/** Load a level (levels/<name>.json) with its tile set (tilesets/<name>/tileset.json) and the pictures */

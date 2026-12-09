@@ -27,6 +27,7 @@ import { draw_navigation_grid, draw_way } from "./NavigationView.js";
 import { Effects } from "./Effects.js";
 import { LeaderTracker, pick_car } from "./Leader.js";
 import { ROCKET_RELOAD, Rockets } from "./Rockets.js";
+import { Dogs } from "./Dogs.js";
 import { respawn_place } from "./Respawn.js";
 
 const RESOURCES = "../resources/";
@@ -112,6 +113,7 @@ export class GameEngine {
 		/** Space: the player fires a rocket; the rockets in the air, and the time each car has to wait before firing again (s) */
 		this._key_fire = new KeyboardKey(["Space"]);
 		this._fire_wanted = false;
+		this._dogs = new Dogs();
 		this._rockets = new Rockets();
 		this._reload = new Map();
 		/** The explosions and the returns of the cars, and the cars which are out: { car, time, to, ghost, on_back } */
@@ -163,6 +165,7 @@ export class GameEngine {
 		this._world_display.set_main_car(this._car);
 
 		this._level = level;
+		this._dogs = new Dogs(level.dogs);
 		this._place_player();
 		this._start_race();
 		this._set_rivals(RIVALS.length);
@@ -451,6 +454,17 @@ export class GameEngine {
 		for (const { car, driver } of this._rivals) if (!this._is_out(car) && driver.should_fire(car, TIME_STEP)) this._fire(car);
 	}
 
+	/** The dogs trot; a car which touches one (the middle, the nose or the tail) is thrown away as by a spring */
+	_dogs_step(dt) {
+		this._dogs.update(dt);
+		const bodies = this._entries().map((entry) => entry.car).filter((car) => !this._is_out(car) && !car.hidden).map((car) => {
+			const { x, y } = car.get_position();
+			const heading = { x: -Math.sin(car.get_angle()), y: Math.cos(car.get_angle()) };
+			return { car, points: [-1.6, 0, 1.6].map((d) => ({ x: x + heading.x * d, y: y + heading.y * d })) };
+		});
+		for (const { car, x, y } of this._dogs.hits(bodies)) car.throw_from(x, y);
+	}
+
 	/** The rockets fly: one which hits a car makes it blow up (as R does), one which hits a wall makes a small explosion */
 	_rockets_step(dt) {
 		for (const [car, time] of this._reload) this._reload.set(car, Math.max(0, time - dt));
@@ -599,6 +613,7 @@ export class GameEngine {
 			}
 			this._physics_engine.step();
 			this._rockets_step(TIME_STEP);
+			this._dogs_step(TIME_STEP);
 			this._wrecks_step(TIME_STEP);
 			this._effects.update(TIME_STEP);
 			this._rivals_after_step();
@@ -723,6 +738,7 @@ export class GameEngine {
 		}
 		this._world_display.draw(gc, this._window.width, this._window.height);
 		this._draw_splashes(gc);
+		this._dogs.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y, performance.now() / 1000);
 		this._rockets.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		this._effects.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		this._draw_names(gc);

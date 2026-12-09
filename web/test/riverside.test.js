@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Level } from "../js/Level.js";
+import { PhysicsEngine, TIME_STEP } from "../js/PhysicsEngine.js";
+import { Car } from "../js/Car.js";
+import { Navigation } from "../js/Navigation.js";
+import { Race } from "../js/Race.js";
+import { Driver } from "../js/Driver.js";
+import { Dogs, DOG_RADIUS, dogs_error } from "../js/Dogs.js";
+import { riverside } from "../tools/make_riverside.mjs";
+import { level_text } from "../tools/json_format.mjs";
+
+const resource = (path) => new URL("../../resources/" + path, import.meta.url);
+const read_json = (path) => JSON.parse(readFileSync(resource(path), "utf8"));
+
+function load() {
+	const data = read_json("levels/riverside.json");
+	const level = new Level();
+	level.load_json(data, read_json("tilesets/default/tileset.json"));
+	const engine = new PhysicsEngine();
+	engine.init_level(level);
+	return { level, engine, data };
+}
+
+test("the file of riverside is what the script draws", () => {
+	assert.equal(readFileSync(resource("levels/riverside.json"), "utf8"), level_text(riverside()));
+});
+
+test("riverside has its gates, its places on the grid, and its dogs", () => {
+	const { level } = load();
+	assert.ok(level.checkpoints.length >= 6);
+	assert.equal(level.spawns.length, 10);
+	assert.ok(level.dogs.length >= 5);
+	assert.equal(level.to_json().dogs.length, level.dogs.length, "the dogs are kept when the level is saved");
+});
+
+test("a way leads from every gate to the next one, and from every place of the grid to the first", () => {
+	const { level, engine } = load();
+	const navigation = new Navigation(engine, level);
+	const metres = ([x, y]) => ({ x: x / 10, y: -y / 10 });
+	const gates = level.checkpoints.map(({ a, b }) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+	for (let i = 0; i < gates.length; ++i) {
+		const from = metres(gates[i]);
+		assert.ok(navigation.open(from.x, from.y), "the middle of gate " + (i + 1) + " is open to the cars");
+		const way = navigation.way(navigation.field((i + 1) % gates.length), from.x, from.y, 3, 5);
+		assert.ok(way.length >= 4, "from gate " + (i + 1) + " there is a way to the next one");
+	}
+	for (const spawn of level.spawns) {
+		const here = metres([spawn.x, spawn.y]);
+		assert.ok(navigation.open(here.x, here.y), "a place of the grid is on the road: " + spawn.x + "," + spawn.y);
+	}
+});
+
+test("the cars of the AI go round riverside: bridges, crossroads and dogs", () => {
+	const { level, engine } = load();
+	const navigation = new Navigation(engine, level);
+	let seed = 4;
+	const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+	const cars = level.spawns.slice(0, 4).map((spawn, i) => {
+		const car = new Car();
+		car.init({ set_alpha() {}, draw() {} });
+		car.init_physics(engine, { position: { x: spawn.x / 10, y: -spawn.y / 10 }, angle: -Math.PI / 2 });
+		engine.add_car(car);
+		const race = new Race(level.checkpoints);
+		return { car, race, driver: new Driver(navigation, race, "normal", random, "balanced"), last: [spawn.x, spawn.y], falls: 0 };
+	});
+	for (const one of cars) one.driver.set_others(() => cars.map(({ car }) => car).filter((car) => car !== one.car));
+	for (let i = 0; i < 70 / TIME_STEP; ++i) {
+		for (const one of cars) one.car.drive(one.driver.controls(one.car, TIME_STEP));
+		engine.step();
+		for (const one of cars) {
+			const { x, y } = one.car.get_position();
+			one.race.update(one.last, [x * 10, -y * 10]);
+			one.last = [x * 10, -y * 10];
+			if (one.car.is_in_water()) { ++one.falls; if (process.env.DBG) console.log("fall", i * TIME_STEP, x * 10, -y * 10, one.race.next); one.car.recover(); }
+		}
+	}
+	const progress = cars.map(({ race, last }) => race.progress(last));
+	assert.ok(Math.max(...progress) > 4, "the first car went through at least 4 gates in 70 s: " + progress.map((p) => p.toFixed(1)));
+	assert.deepEqual(cars.map(({ falls }) => falls), [0, 0, 0, 0], "no car fell in the river");
+});
+
+test("a dog goes to and fro across the road, waits at each end, and a car which touches it is thrown away", () => {
+	const dogs = new Dogs([{ a: [0, 0], b: [200, 0] }]);
+	const [dog] = dogs.dogs;
+	const seen = [];
+	for (let i = 0; i < 30 / 0.05; ++i) { dogs.update(0.05); seen.push(dogs.state(dog).x); }
+	assert.ok(Math.min(...seen) <= 1 && Math.max(...seen) >= 199, "it goes from one end to the other");
+	assert.ok(seen.every((x) => x >= -0.001 && x <= 200.001), "and never farther");
+	const there = dogs.position(dog);
+	const hit = dogs.hits([{ car: "a", points: [{ x: there.x + DOG_RADIUS * 0.5, y: there.y }] }, { car: "b", points: [{ x: there.x + 20, y: there.y }] }]);
+	assert.deepEqual(hit.map(({ car }) => car), ["a"]);
+	assert.deepEqual(dogs.hits([{ car: "a", points: [there] }]), [], "a dazed dog is not hit twice");
+
+	const { engine } = load();
+	const car = new Car();
+	car.init({ set_alpha() {}, draw() {} });
+	car.init_physics(engine, { position: { x: 60, y: -130 }, angle: -Math.PI / 2 });
+	engine.add_car(car);
+	assert.ok(car.throw_from(62, -130), "thrown");
+	for (let i = 0; i < 5; ++i) engine.step();
+	assert.ok(car.get_position().x < 100 && car.get_speed() > 20, "away from the dog, fast: " + car.get_position().x + " " + car.get_speed());
+	assert.ok(car.take_bounce(), "the game plays the boing");
+});
+
+test("the dogs of a level are checked: whole pixels of the map, two different ends, not too many", () => {
+	assert.equal(dogs_error([{ a: [0, 0], b: [10, 0] }], 100, 100), null);
+	assert.match(dogs_error([{ a: [0, 0], b: [0, 0] }], 100, 100), /same point/);
+	assert.match(dogs_error([{ a: [0, 0], b: [500, 0] }], 100, 100), /pixels of the map/);
+	assert.match(dogs_error([{ a: [0, 0.5], b: [5, 0] }], 100, 100), /whole pixels/);
+	assert.match(dogs_error([{ a: [0, 0], b: [5, 0], speed: 3 }], 100, 100), /unknown field/);
+});

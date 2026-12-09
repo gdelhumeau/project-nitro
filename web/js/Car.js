@@ -327,7 +327,14 @@ export class Car {
 		if (this._spring_pause > 0) return;
 		const parts = [this._p_body, ...this._wheels.map(({ body }) => body)];
 		const hit = parts.map((body) => this._engine.zone_hit_at(body.getPosition())).find((found) => found?.type === "spring");
-		if (!hit) return;
+		if (hit) this.throw_from(hit.x, hit.y);
+	}
+
+	/** Thrown away from a point (physics world), as by a spring: hard, spinning; not again for a moment. A dog does it too. */
+	throw_from(hit_x, hit_y) {
+		if (this._spring_pause > 0) return false;
+		const parts = [this._p_body, ...this._wheels.map(({ body }) => body)];
+		const hit = { x: hit_x, y: hit_y };
 		const { x, y } = this._p_body.getPosition();
 		let [dx, dy] = [x - hit.x, y - hit.y];
 		const length = Math.hypot(dx, dy);
@@ -342,6 +349,7 @@ export class Car {
 		this._p_body.setAngularVelocity(spin);
 		this._spring_pause = SPRING_PAUSE;
 		this._bounce = { x: hit.x, y: hit.y };
+		return true;
 	}
 
 	/** Where the car was thrown by a spring since this was last asked (physics world), or null */

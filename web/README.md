@@ -139,6 +139,12 @@ the tile set it uses.
   for the player, one for each car of the AI (as many cars as places, at most ten).
   Put them behind the start line, looking the way of the first gate. Without
   `spawns`, the old grid is used (the player and three cars).
+* `dogs` (optional): dogs which cross the road, to and fro, each on a line:
+  `{"a": [x, y], "b": [x, y]}`, the two ends of its way in whole pixels of the map.
+  A dog trots at 5 m/s, waits 1.5 s at each end, and starts at another moment of its
+  way than the others. A car which touches one (middle, nose or tail) is thrown away
+  from it as by a spring (`Car.throw_from`), and the dog is dazed for 1.2 s
+  (`js/Dogs.js`). At most 30. There is no tool for them in the editor yet: write them in the file.
 * A tile can have `zones` (optional), like its collision boxes: rectangles of
   its picture, in pixels (`x`, `y`, `width`, `height`, from the top left), with
   a type: `water`, `oil`, `mud` or `spring`. They are what changes how the car behaves,
@@ -305,3 +311,14 @@ server listens on 127.0.0.1 only; a save must come from a page of the server
 itself (Host and Origin) with the header `X-Nitro-Save: 1`, so another web
 page open in the same browser can't write here. Nothing is backed up: Git is
 the undo button. The port is `PORT=8081 ./start_server.sh`.
+
+## The level `riverside`
+
+`?level=riverside`: a level drawn by a script (`node web/tools/make_riverside.mjs`, which also
+has the numbers to change; `test/riverside.test.js` checks that the file is what the script
+draws). Roads 6 tiles (30 m) wide, with the outer corner of each bend cut at 45 degrees; a
+figure of eight with a crossroads in the middle (stop lines, brick corners); a river with two
+bridges (ramps, walls on both sides); two woods; mud on the outer side of a bend and oil
+on the way back; arrows (straight ones along the straights, one which turns before each
+bend); fences along the roads so that the cars and the AI stay on them; ten places on the start grid; eight
+gates; seven dogs. The AI goes round it (tested, with no fall in the river).

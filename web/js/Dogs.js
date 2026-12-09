@@ -1,0 +1,125 @@
+// **********************************************************************
+//
+//  Project Nitro (web port)
+//  File        : Dogs.js
+//  Description : The dogs which cross the road, to and fro, in a level. A car
+//                which hits one is thrown away as by a spring.
+//  License     : GNU General Public License 3
+//
+// **********************************************************************
+
+import { PIXELS_PER_METRE } from "./PhysicsEngine.js";
+
+/** The most dogs a level can have */
+export const MAX_DOGS = 30;
+/** How fast a dog trots (m/s), how long it waits at each end (s), how long it is dazed when hit (s) */
+export const DOG_SPEED = 5;
+export const DOG_WAIT = 1.5;
+export const DOG_DAZE = 1.2;
+/** The size of a dog for a car: the radius of the circle (m) */
+export const DOG_RADIUS = 1.1;
+
+/** Why the dogs are wrong, or null. A dog is { a: [x, y], b: [x, y] }: the two ends of its way, in whole pixels of the map */
+export function dogs_error(dogs, map_width, map_height) {
+	if (!Array.isArray(dogs)) return "dogs is a list";
+	if (dogs.length > MAX_DOGS) return "more than " + MAX_DOGS + " dogs";
+	for (const [i, dog] of dogs.entries()) {
+		const what = "dog " + (i + 1) + ": ";
+		if (typeof dog !== "object" || dog === null || Array.isArray(dog)) return what + "a dog is an object";
+		for (const key of Object.keys(dog)) if (!["a", "b"].includes(key)) return what + "unknown field " + key;
+		for (const end of [dog.a, dog.b]) {
+			if (!Array.isArray(end) || end.length !== 2 || !Number.isInteger(end[0]) || !Number.isInteger(end[1])
+				|| end[0] < 0 || end[0] > map_width || end[1] < 0 || end[1] > map_height) return what + "a and b are two whole pixels of the map";
+		}
+		if (dog.a[0] === dog.b[0] && dog.a[1] === dog.b[1]) return what + "a and b are the same point";
+	}
+	return null;
+}
+
+export class Dogs {
+
+	/** list: the dogs of the level, [{ a, b }] in pixels of the map. Each starts at another moment of its way. */
+	constructor(list = []) {
+		this.dogs = list.map(({ a, b }, i) => {
+			const length = Math.hypot(b[0] - a[0], b[1] - a[1]) / PIXELS_PER_METRE;
+			const trip = length / DOG_SPEED + DOG_WAIT;
+			return { a, b, length, trip, time: (i * 1.7) % (2 * trip), daze: 0, hit_from: null };
+		});
+	}
+
+	/** Where a dog is, in pixels of the map, and the way it looks (radians on the map, y down), and whether it is on the move */
+	state(dog) {
+		const { a, b, length, trip } = dog;
+		const t = dog.time % (2 * trip);
+		const [leg, back] = t < trip ? [t, false] : [t - trip, true];
+		const walk = Math.max(0, Math.min(1, (leg - DOG_WAIT / 2) / (length / DOG_SPEED)));
+		const along = back ? 1 - walk : walk;
+		const moving = walk > 0 && walk < 1;
+		const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+		const angle = Math.atan2(back ? -dy : dy, back ? -dx : dx);
+		return { x: a[0] + dx * along, y: a[1] + dy * along, angle, moving };
+	}
+
+	/** The position of a dog in the physics world (metres, y going up) */
+	position(dog) {
+		const { x, y } = this.state(dog);
+		return { x: x / PIXELS_PER_METRE, y: -y / PIXELS_PER_METRE };
+	}
+
+	/** The dogs go on for dt seconds (a dazed one stays where it is) */
+	update(dt) {
+		for (const dog of this.dogs) {
+			if (dog.daze > 0) dog.daze = Math.max(0, dog.daze - dt);
+			else dog.time += dt;
+		}
+	}
+
+	/** Which dogs does a car touch? The car is a point and a circle around it: cars = [{ car, x, y }] (metres), radius in metres */
+	hits(bodies) {
+		const hits = [];
+		for (const dog of this.dogs) {
+			if (dog.daze > 0) continue;
+			const there = this.position(dog);
+			for (const { car, points } of bodies) {
+				if (points.some((p) => Math.hypot(p.x - there.x, p.y - there.y) < DOG_RADIUS)) {
+					dog.daze = DOG_DAZE;
+					hits.push({ car, x: there.x, y: there.y });
+					break;
+				}
+			}
+		}
+		return hits;
+	}
+
+	/** The dogs, drawn from above: a brown body, a head, a tail, legs which move when it trots */
+	draw(gc, scroll_x, scroll_y, now) {
+		for (const dog of this.dogs) {
+			const { x, y, angle, moving } = this.state(dog);
+			const dazed = dog.daze > 0;
+			gc.save();
+			gc.translate(x - scroll_x, y - scroll_y);
+			gc.rotate(dazed ? angle + dog.daze * 14 : angle);
+			const step = moving ? Math.sin(now * 14) * 4 : 0;
+			gc.fillStyle = "#3a2a1a";
+			for (const [lx, ly, s] of [[7, -6, 1], [7, 6, -1], [-7, -6, -1], [-7, 6, 1]]) gc.fillRect(lx - 3 + s * step, ly - 1.5, 6, 3);
+			gc.fillStyle = dazed ? "#c8a070" : "#a8743a";
+			gc.beginPath();
+			gc.ellipse(0, 0, 13, 6.5, 0, 0, 2 * Math.PI);
+			gc.fill();
+			gc.beginPath();
+			gc.ellipse(14, 0, 5, 4.5, 0, 0, 2 * Math.PI);
+			gc.fill();
+			gc.fillStyle = "#5a3a1a";
+			gc.fillRect(15, -5.5, 3, 3); gc.fillRect(15, 2.5, 3, 3);
+			gc.fillStyle = "#222";
+			gc.fillRect(17.5, -1, 2.5, 2);
+			gc.strokeStyle = "#a8743a";
+			gc.lineWidth = 2.5;
+			gc.beginPath();
+			gc.moveTo(-12, 0);
+			gc.lineTo(-19, Math.sin(now * (moving ? 20 : 4)) * 4);
+			gc.stroke();
+			gc.restore();
+		}
+	}
+}
