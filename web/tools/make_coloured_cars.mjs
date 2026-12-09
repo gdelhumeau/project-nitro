@@ -16,7 +16,13 @@ const folder = (name) => new URL("../../resources/cars/" + name + "/", import.me
 export const CARS = {
 	RedF1: { hue: 2 },
 	BlueF1: { hue: 215, stripes: 50 },
-	GreenF1: { hue: 125 }
+	GreenF1: { hue: 125 },
+	PurpleF1: { hue: 280, stripes: 50 },
+	PinkF1: { hue: 330, sat: 0.55, val: 1.1 },
+	OrangeF1: { hue: 24 },
+	LightBlueF1: { hue: 192, sat: 0.6, val: 1.1, stripes: 50 },
+	BlackF1: { hue: 0, sat: 0, val: 0.3 },
+	GreyF1: { hue: 0, sat: 0, val: 0.72 }
 };
 
 function to_hsv([r, g, b]) {
@@ -37,14 +43,14 @@ function from_hsv([hue, s, v]) {
 
 /**
 * The colour of a pixel of the car in another colour: the yellow (a hue between 30 and 70 degrees with some
-* colour in it) takes the hue of the body, the blue of the stripes (200 to 270) takes the hue of the stripes if they
+* colour in it) takes the hue of the body (and its saturation and brightness are multiplied by sat and val: a pink is paler, a black is dark and grey), the blue of the stripes (200 to 270) takes the hue of the stripes if they
 * change, and the rest stays the same.
 */
-export function recolour([r, g, b, a], { hue, stripes }) {
+export function recolour([r, g, b, a], { hue, stripes, sat = 1, val = 1 }) {
 	if (a === 0) return [r, g, b, a];
 	const [h, s, v] = to_hsv([r, g, b]);
 	if (s < 0.5) return [r, g, b, a];
-	if (h >= 30 && h <= 70) return [...from_hsv([hue, s, v]), a];
+	if (h >= 30 && h <= 70) return [...from_hsv([hue, Math.min(1, s * sat), Math.min(1, v * val)]), a];
 	if (stripes !== undefined && h >= 200 && h <= 270) return [...from_hsv([stripes, s, v]), a];
 	return [r, g, b, a];
 }

@@ -19,6 +19,7 @@ import { Car } from "./Car.js";
 import { Level } from "./Level.js";
 import { Editor } from "./editor/Editor.js";
 import { Race, facing_angle } from "./Race.js";
+import { draw_spawns, spawn_placement } from "./Spawns.js";
 import { Navigation } from "./Navigation.js";
 import { Driver, SKILLS } from "./Driver.js";
 import { play_boing, play_splash } from "./Sound.js";
@@ -31,15 +32,25 @@ const MAX_DELTA_TIME = 100;
 /** Seconds without a fall after one: a level which puts the start in the water gives a splash a second, not 80 */
 const FALL_PAUSE = 1;
 
-/** The cars of the AI, in the order they join: their colour, the car, and the place on the grid (metres; the player is at 30, -30, and they all face the right of the screen) */
 /** The leader of the screen changes when another car is this far ahead (progress, in px) for this long (s) */
 const LEADER_MARGIN = 60;
 const LEADER_DELAY = 0.8;
 
+/**
+* The cars of the AI, in the order they come: their name, the file of the car, and (for a level which has no starting
+* places) the place on the old grid, in metres (the player is at 30, -30, and they all face the right of the screen).
+* A level with starting places gives a place to each car, by chance.
+*/
 const RIVALS = [
 	{ name: "Red", file: "RedF1", start: { x: 30, y: -37 } },
 	{ name: "Blue", file: "BlueF1", start: { x: 20, y: -30 } },
-	{ name: "Green", file: "GreenF1", start: { x: 20, y: -37 } }
+	{ name: "Green", file: "GreenF1", start: { x: 20, y: -37 } },
+	{ name: "Purple", file: "PurpleF1" },
+	{ name: "Pink", file: "PinkF1" },
+	{ name: "Orange", file: "OrangeF1" },
+	{ name: "Light blue", file: "LightBlueF1" },
+	{ name: "Black", file: "BlackF1" },
+	{ name: "Grey", file: "GreyF1" }
 ];
 
 /** How long the rings of a splash last, in seconds */
@@ -58,7 +69,7 @@ export class GameEngine {
 		this._key_editor = new KeyboardKey(["KeyE"]);
 		/** R: the car goes back to the last gate it crossed */
 		this._key_back = new KeyboardKey(["KeyR"]);
-		/** A: a car driven by an AI joins the race beside the player (red, then blue, then green; once more takes them away); D changes how good they are */
+		/** A: the cars driven by an AI leave the grid, or come back (the race begins again); D changes how good they are */
 		this._key_auto = new KeyboardKey(["KeyA"]);
 		this._key_skill = new KeyboardKey(["KeyD"]);
 		/** Shift+A: the AI drives the player's car (a Driver), until Shift+A again */
@@ -68,7 +79,7 @@ export class GameEngine {
 		this._key_spectator = new KeyboardKey(["KeyS"]);
 		this._key_leader = new KeyboardKey(["KeyL"]);
 		this._key_next = new KeyboardKey(["KeyC"]);
-		this._key_choose = [1, 2, 3, 4].map((n) => new KeyboardKey(["Digit" + n, "Numpad" + n]));
+		this._key_choose = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => new KeyboardKey(["Digit" + n, "Numpad" + n]));
 		this._spectator = false;
 		/** What the spectator follows: "leader", or the index in _entries() (0 is the yellow car) */
 		this._follow = "leader";
@@ -120,7 +131,9 @@ export class GameEngine {
 		this._world_display.set_main_car(this._car);
 
 		this._level = level;
+		this._place_player();
 		this._start_race();
+		this._set_rivals(RIVALS.length);
 		this._editor = new Editor({ level, name: level_name, window: this._window, on_play: () => this.play() });
 	}
 
@@ -129,7 +142,7 @@ export class GameEngine {
 		if (!this._editor.active) return;
 		this._editor.hide();
 		this._physics_engine.init_level(this._level);
-		this._car.reset();
+		this._place_player();
 		this._start_race();
 		// The walls and the gates may have changed: the drivers learn the level again when it is asked for
 		this._spectator = false;
@@ -138,6 +151,7 @@ export class GameEngine {
 		this._set_rivals(0);
 		this._pilot = null;
 		this._navigation = null;
+		this._set_rivals(RIVALS.length);
 		this._splashes = [];
 		this._fall_pause = 0;
 		this._pending_time = 0;
@@ -243,8 +257,31 @@ export class GameEngine {
 	}
 
 	/**
-	* The first `count` cars of the AI are in the race (0 to 3), beside the player on the grid at the start line:
-	* every race begins again. They know the level (this takes a moment: a field for each gate). Without gates there is no course.
+	* Who starts where. With the starting places of the level: they are drawn by chance, one for the player and one for
+	* each car of the AI (there are as many cars as places, at most `count` of the AI); each car looks the way of its place.
+	* Without: the old grid beside the start of the player. Gives { player: {position, angle} or null, rivals: [{ name, file, position, angle }] }.
+	*/
+	_grid(count) {
+		const spawns = this._level.spawns;
+		if (!spawns.length) {
+			const old = RIVALS.filter(({ start }) => start).slice(0, count);
+			return { player: null, rivals: old.map((rival) => ({ ...rival, position: rival.start, angle: -Math.PI / 2 })) };
+		}
+		const places = draw_spawns(spawns).map((spawn) => spawn_placement(spawn, PIXELS_PER_METRE));
+		const rivals = RIVALS.slice(0, Math.min(count, places.length - 1));
+		return { player: places[0], rivals: rivals.map((rival, i) => ({ ...rival, ...places[i + 1] })) };
+	}
+
+	/** The car of the player goes to its place of the start (which is drawn by chance when the level has places) */
+	_place_player() {
+		const { player } = this._grid(0);
+		if (player) this._car.reset(player.position, player.angle);
+		else this._car.reset();
+	}
+
+	/**
+	* The first `count` cars of the AI are in the race, with the player, on the places of the start: every race begins
+	* again. They know the level (this takes a moment: a field for each gate). Without gates there is no course.
 	*/
 	_set_rivals(count) {
 		for (const { car } of this._rivals) {
@@ -254,23 +291,24 @@ export class GameEngine {
 		this._rivals = [];
 		this._show_cars();
 		if (count === 0 || !new Race(this._level.checkpoints).active) return;
-		this._car.reset();
+		const grid = this._grid(count);
+		if (grid.player) this._car.reset(grid.player.position, grid.player.angle);
+		else this._car.reset();
 		this._start_race();
 		this._fall_pause = 0;
-		for (const { name, file, start } of RIVALS.slice(0, count)) {
+		for (const { name, file, position, angle } of grid.rivals) {
 			if (!this._rival_cars.has(name)) {
 				const car = new Car();
 				car.init(this._trace_sprite);
+				// The tracks are kept as long as the screen shows them
 				car.set_viewpoint(() => (this._followed ?? this._car).get_position());
-				// The tracks of the cars of the AI stay as long as the screen of the player shows them
-				car.set_viewpoint(() => this._car.get_position());
 				car.set_resources(this._rival_resources.get(file));
-				car.init_physics(this._physics_engine, { position: start, angle: -Math.PI / 2 });
+				car.init_physics(this._physics_engine, { position, angle });
 				this._rival_cars.set(name, car);
 			}
 			const car = this._rival_cars.get(name);
 			car.set_active(true);
-			car.reset();
+			car.reset(position, angle);
 			car.clear_tracks();
 			this._physics_engine.add_car(car);
 			const race = new Race(this._level.checkpoints);
@@ -362,8 +400,8 @@ export class GameEngine {
 			this._update_followed();
 		} else if (this._key_auto.get(ic)) {
 			if (this._window.shift) this._toggle_pilot();
-			// A adds a car of the AI, one more each time, and after the last takes them all away
-			else this._set_rivals((this._rivals.length + 1) % (RIVALS.length + 1));
+			// A puts all the cars of the AI on the grid (the race begins again), or takes them away
+			else this._set_rivals(this._rivals.length ? 0 : RIVALS.length);
 		}
 		if (this._key_skill.get(ic)) {
 			const names = Object.keys(SKILLS);
@@ -452,17 +490,27 @@ export class GameEngine {
 			const { lap, next, gates } = this._race;
 			gc.fillText("Lap " + (lap + 1) + " · next gate " + (next + 1) + "/" + gates.length, 10, 90);
 		}
-		if (this._spectator) {
-			const names = this._entries().map((entry) => entry.name);
-			const index = this._follow === "leader" ? this._leader : this._follow;
-			gc.fillText("SPECTATOR: " + names[index] + (this._follow === "leader" ? " (leader)" : "") + " · 1-4 · L · C · S", 10, 270);
-		} else if (this._pilot) gc.fillText("AUTO (" + this._skill + "): Shift+A to drive yourself", 10, 270);
+		let y = 120;
 		if (this._rivals.length) {
 			// Where the player is among all the cars, by how far each has gone
 			const mine = this._race.progress(this._car_point());
 			const place = 1 + this._rivals.filter(({ car, race }) => race.progress(this._point_of(car)) > mine).length;
-			gc.fillText("Place " + place + "/" + (this._rivals.length + 1) + " (" + this._skill + ")", 10, 120);
-			this._rivals.forEach(({ name, race }, i) => gc.fillText(name + ": lap " + (race.lap + 1) + " · gate " + (race.next + 1), 10, 150 + 30 * i));
+			gc.fillText("Place " + place + "/" + (this._rivals.length + 1) + " (" + this._skill + ")", 10, y);
+			y += 30;
+		}
+		if (this._spectator) {
+			const names = this._entries().map((entry) => entry.name);
+			const index = this._follow === "leader" ? this._leader : this._follow;
+			gc.fillText("SPECTATOR: " + names[index] + (this._follow === "leader" ? " (leader)" : "") + " · 1-9, 0 · L · C · S", 10, y);
+			y += 30;
+		} else if (this._pilot) {
+			gc.fillText("AUTO (" + this._skill + "): Shift+A to drive yourself", 10, y);
+			y += 30;
+		}
+		gc.font = "14px Verdana, sans-serif";
+		for (const { name, race } of this._rivals) {
+			gc.fillText(name + ": lap " + (race.lap + 1) + " · gate " + (race.next + 1), 10, y);
+			y += 20;
 		}
 		this._window.display();
 	}

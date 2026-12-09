@@ -11,6 +11,7 @@
 
 import { map_point, tile_point, zone_at, zone_error } from "./Zones.js";
 import { checkpoints_error } from "./Checkpoints.js";
+import { spawns_error } from "./Spawns.js";
 import { CL_VirtualFileSystem, CL_Sprite, child_elements, parse_xml, image_from_bytes, load_image } from "./clanlib.js";
 
 function integer(element, name, default_value) {
@@ -58,6 +59,8 @@ export class Level {
 		this.warnings = [];
 		/** The gates of the course, in order: [{ a: [x, y], b: [x, y] }], pixels of the map (see Checkpoints.js) */
 		this.checkpoints = [];
+		/** Where the cars start: [{ x, y, angle }] (see Spawns.js) */
+		this.spawns = [];
 		this._map = [];
 	}
 
@@ -119,6 +122,9 @@ export class Level {
 		const gates_error = checkpoints_error(data.checkpoints ?? [], data.cols * tileset.tile_width, data.rows * tileset.tile_height);
 		if (gates_error) throw new Error("Checkpoints: " + gates_error);
 		this.checkpoints = (data.checkpoints ?? []).map(({ a, b }) => ({ a: [...a], b: [...b] }));
+		const places_error = spawns_error(data.spawns ?? [], data.cols * tileset.tile_width, data.rows * tileset.tile_height);
+		if (places_error) throw new Error("Spawns: " + places_error);
+		this.spawns = (data.spawns ?? []).map((spawn) => ({ ...spawn }));
 		if (data.zones !== undefined) throw new Error("The zones belong to the tiles now, not to the level");
 		if (data.cells.length !== this.nb_rows || data.cells.some((row) => row.length !== this.nb_cols)) {
 			throw new Error("The map is not " + this.nb_cols + " x " + this.nb_rows);
@@ -147,6 +153,22 @@ export class Level {
 	replace_checkpoint(index, gate) {
 		const before = this.checkpoints[index];
 		this.checkpoints[index] = { a: [...gate.a], b: [...gate.b] };
+		return before;
+	}
+
+	/** Put a start place at a place of the list */
+	insert_spawn(index, spawn) {
+		this.spawns.splice(index, 0, { ...spawn });
+	}
+
+	remove_spawn(index) {
+		return this.spawns.splice(index, 1)[0];
+	}
+
+	/** Put another start place instead of one; gives back the one which was there */
+	replace_spawn(index, spawn) {
+		const before = this.spawns[index];
+		this.spawns[index] = { ...spawn };
 		return before;
 	}
 
@@ -302,7 +324,8 @@ export class Level {
 			}));
 		const json = { version: 2, tileset: this.tileset_name, cols: this.nb_cols, rows: this.nb_rows };
 		const checkpoints = this.checkpoints.map(({ a, b }) => ({ a: [...a], b: [...b] }));
-		return { ...json, ...(checkpoints.length ? { checkpoints } : {}), cells };
+		const spawns = this.spawns.map((spawn) => ({ ...spawn }));
+		return { ...json, ...(checkpoints.length ? { checkpoints } : {}), ...(spawns.length ? { spawns } : {}), cells };
 	}
 
 	/** Load a level (levels/<name>.json) with its tile set (tilesets/<name>/tileset.json) and the pictures */

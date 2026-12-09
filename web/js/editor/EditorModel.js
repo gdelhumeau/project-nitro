@@ -12,13 +12,14 @@
 // **********************************************************************
 
 import { CHECKPOINT_SNAP, MAX_CHECKPOINTS, checkpoint_error } from "../Checkpoints.js";
+import { MAX_SPAWNS, SPAWN_ANGLE_SNAP, SPAWN_SNAP, spawn_error } from "../Spawns.js";
 import { ZONE_SNAP, zone_at } from "../Zones.js";
 import { box_contains, box_from_corners, box_from_wall, convex_hull, polygon_contains } from "../Boxes.js";
 
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
 
-const kind = (entry) => entry.cells ? "cells" : entry.checkpoints ? "checkpoints" : entry.tags ? "tags" : (entry.boxes || entry.polygons) ? "boxes" : "zones";
+const kind = (entry) => entry.cells ? "cells" : entry.checkpoints ? "checkpoints" : entry.spawns ? "spawns" : entry.tags ? "tags" : (entry.boxes || entry.polygons) ? "boxes" : "zones";
 
 const same_cell = (a, b) => (a === null || b === null) ? a === b : a[0] === b[0] && a[1] === b[1];
 
@@ -39,8 +40,8 @@ export class EditorModel {
 		this._redo = [];
 		this._stroke = null;
 		// How many changes of each kind there are, and how many there were when it was saved
-		this._revision = { cells: 0, checkpoints: 0, tags: 0, zones: 0, boxes: 0 };
-		this._saved = { cells: 0, checkpoints: 0, tags: 0, zones: 0, boxes: 0 };
+		this._revision = { cells: 0, checkpoints: 0, spawns: 0, tags: 0, zones: 0, boxes: 0 };
+		this._saved = { cells: 0, checkpoints: 0, spawns: 0, tags: 0, zones: 0, boxes: 0 };
 	}
 
 	/************************** View **************************/
@@ -284,6 +285,40 @@ export class EditorModel {
 		return true;
 	}
 
+	/************************** Spawns **************************/
+
+	/** A start place from a point of the map and the way: on the grid, inside the map, the way in whole steps of degrees */
+	snap_spawn(x, y, degrees) {
+		const snap = (value, size) => Math.max(0, Math.min(size, Math.round(value / SPAWN_SNAP) * SPAWN_SNAP));
+		const angle = ((Math.round(degrees / SPAWN_ANGLE_SNAP) * SPAWN_ANGLE_SNAP) % 360 + 360) % 360;
+		return { x: snap(x, this.level.get_map_width()), y: snap(y, this.level.get_map_height()), angle };
+	}
+
+	/** Add a start place; false when it is wrong or there are too many */
+	add_spawn(spawn) {
+		if (this.level.spawns.length >= MAX_SPAWNS || spawn_error(spawn, this.level.get_map_width(), this.level.get_map_height())) return false;
+		const index = this.level.spawns.length;
+		this.level.insert_spawn(index, spawn);
+		this._record({ spawns: { op: "add", index, spawn: { ...spawn } } });
+		return true;
+	}
+
+	remove_spawn(index) {
+		if (!this.level.spawns[index]) return false;
+		this._record({ spawns: { op: "remove", index, spawn: this.level.remove_spawn(index) } });
+		return true;
+	}
+
+	/** Change a start place (where it is, or the way it looks); false when nothing changes */
+	move_spawn(index, spawn) {
+		const before = this.level.spawns[index];
+		if (!before || spawn_error(spawn, this.level.get_map_width(), this.level.get_map_height())) return false;
+		if (before.x === spawn.x && before.y === spawn.y && before.angle === spawn.angle) return false;
+		this.level.replace_spawn(index, spawn);
+		this._record({ spawns: { op: "move", index, before: { ...before }, after: { ...spawn } } });
+		return true;
+	}
+
 	_record(entry) {
 		this._undo.push(entry);
 		this._redo = [];
@@ -325,6 +360,11 @@ export class EditorModel {
 				this.level.insert_checkpoint(target, this.level.remove_checkpoint(source));
 			} else if ((op === "add") === (side === "before")) this.level.remove_checkpoint(index);
 			else this.level.insert_checkpoint(index, gate);
+		} else if (entry.spawns) {
+			const { op, index, spawn, before, after } = entry.spawns;
+			if (op === "move") this.level.replace_spawn(index, side === "before" ? before : after);
+			else if ((op === "add") === (side === "before")) this.level.remove_spawn(index);
+			else this.level.insert_spawn(index, spawn);
 		} else if (entry.tags) {
 			this.level.set_tags(entry.tags.index, entry.tags[side]);
 		} else if (entry.polygons) {
@@ -344,7 +384,7 @@ export class EditorModel {
 	}
 
 	/** True when the map is not the one which was saved last */
-	get level_modified() { return this._revision.cells !== this._saved.cells || this._revision.checkpoints !== this._saved.checkpoints; }
+	get level_modified() { return this._revision.cells !== this._saved.cells || this._revision.checkpoints !== this._saved.checkpoints || this._revision.spawns !== this._saved.spawns; }
 
 	/** True when the tags, the zones or the collision boxes of the tiles are not the ones which were saved last */
 	get tileset_modified() { return ["tags", "zones", "boxes"].some((name) => this._revision[name] !== this._saved[name]); }
@@ -354,6 +394,7 @@ export class EditorModel {
 	mark_saved() {
 		this._saved.cells = this._revision.cells;
 		this._saved.checkpoints = this._revision.checkpoints;
+		this._saved.spawns = this._revision.spawns;
 	}
 
 	mark_tileset_saved() {

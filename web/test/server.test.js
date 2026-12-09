@@ -168,3 +168,17 @@ test("the checkpoints of a level are saved when they are right, and refused when
 	assert.equal((await put("/save/levels/plain.json", { ...LEVEL, checkpoints: [] })).status, 200);
 	assert.equal("checkpoints" in JSON.parse(readFileSync(join(repository, "resources/levels/plain.json"), "utf8")), false);
 }));
+
+test("the starts of a level are saved when they are right, and refused when they are not", () => with_server(async ({ put, repository }) => {
+	const spawn = { x: 10, y: 20, angle: 90 };
+	assert.equal((await put("/save/levels/race.json", { ...LEVEL, spawns: [spawn, { x: 0, y: 0, angle: 0 }] })).status, 200);
+	const text = readFileSync(join(repository, "resources/levels/race.json"), "utf8");
+	assert.deepEqual(JSON.parse(text).spawns, [spawn, { x: 0, y: 0, angle: 0 }]);
+	assert.match(text, /\t\t\{"x":10,"y":20,"angle":90\},\n/, "a start takes a line");
+	const refused = async (spawns) => (await put("/save/levels/bad.json", { ...LEVEL, spawns })).status === 400;
+	assert.ok(await refused("no"));
+	assert.ok(await refused([{ x: 101, y: 0, angle: 0 }]), "outside of the map");
+	assert.ok(await refused([{ x: 1, y: 0, angle: 360 }]));
+	assert.ok(await refused([{ x: 1, y: 0 }]), "no way");
+	assert.ok(await refused(Array.from({ length: 31 }, () => spawn)), "too many");
+}));

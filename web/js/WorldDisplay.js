@@ -9,6 +9,8 @@
 //
 // **********************************************************************
 
+import { draw_start_flags, draw_start_line } from "./StartLine.js";
+
 const SCROLLING_LIMIT = 0.45;
 
 /** The new scrolling on one axis : the car stays near the middle */
@@ -92,10 +94,13 @@ export class WorldDisplay {
 		const car = this._p_main_car.get_position();
 		this._p_level.draw(gc, width, height, this.scroll_x, this.scroll_y);
 		const others = this._others ?? [];
+		const [start] = this._p_level.checkpoints;
+		if (start) draw_start_line(gc, start, this.scroll_x, this.scroll_y);
 		for (const other of [...others, this._p_main_car]) other.draw_tire_tracks(gc, this.scroll_x, this.scroll_y);
 		for (const other of [...others, this._p_main_car]) {
 			const { x, y } = other.get_position();
 			other.draw(gc, x * 10 - this.scroll_x, -y * 10 - this.scroll_y);
 		}
+		if (start) draw_start_flags(gc, start, this.scroll_x, this.scroll_y, performance.now() / 1000);
 	}
 }

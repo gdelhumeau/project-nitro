@@ -16,6 +16,7 @@ import { level_text, tileset_text } from "../../tools/json_format.mjs";
 import { tile_boxes, tile_polygons } from "../PhysicsEngine.js";
 import { ZONE_TYPES } from "../Zones.js";
 import { checkpoint_direction, checkpoint_middle } from "../Checkpoints.js";
+import { MAX_SPAWNS, spawn_direction } from "../Spawns.js";
 import { box_from_corners, box_from_wall } from "../Boxes.js";
 
 /** Where the car starts, in pixels of the map (see Car.js) */
@@ -79,6 +80,10 @@ export class Editor {
 		this._gate_mode = false;
 		/** The gate which is selected (its place in the course), or null */
 		this._gate = null;
+		/** The starts tool (S): where the cars start, and which way they look; the game draws who starts where by chance */
+		this._spawn_mode = false;
+		/** The start place which is selected (its place in the list), or null */
+		this._spawn = null;
 		this._message = "";
 		this._build_page();
 		this._connect();
@@ -126,6 +131,10 @@ export class Editor {
 				button("◀ Earlier", "Move the selected gate one place earlier in the course (the numbers follow). Keys: , [ PageUp; or a digit 1-9 for a place. Undo takes it back.", () => this._move_gate(-1)),
 				button("Later ▶", "Move the selected gate one place later in the course (the numbers follow). Keys: . ] PageDown. Undo takes it back.", () => this._move_gate(1)),
 				button("🗑 Delete", "Remove the selected gate (Delete key). Undo takes it back.", () => this._remove_gate())),
+			this._spawn_button = button("🚥 Starts", "S: place the starting places of the cars (drag on the map: the way you drag is the way the car looks). The game draws by chance who starts where.", () => this._set_spawn_mode(!this._spawn_mode)),
+			this._spawn_tools = element("span", { className: "gate-tools" },
+				this._spawn_label = element("strong", { textContent: "" }),
+				button("🗑 Delete", "Remove the selected starting place (Delete key). Undo takes it back.", () => this._remove_spawn())),
 			this._save_button, this._status);
 
 		this._tag_filter = element("select", { title: "Show only the tiles with this tag", onchange: () => this._fill_palette() });
@@ -245,6 +254,9 @@ export class Editor {
 		this._inspect_button.classList.toggle("on", this._inspecting);
 		this._gate_button.classList.toggle("on", this._gate_mode);
 		this._gate_tools.style.display = this._gate_mode && this._gate !== null ? "" : "none";
+		this._spawn_button.classList.toggle("on", this._spawn_mode);
+		this._spawn_tools.style.display = this._spawn_mode && this._spawn !== null ? "" : "none";
+		if (this._spawn !== null) this._spawn_label.textContent = " Start " + (this._spawn + 1) + " of " + model.level.spawns.length + ": ";
 		if (this._gate !== null) this._gate_label.textContent = " Gate " + (this._gate + 1) + " of " + model.level.checkpoints.length + ": ";
 		this._refresh_inspector();
 		const [col, row] = this._hover ?? [];
@@ -256,7 +268,8 @@ export class Editor {
 		if (zone) rect = (rect ? rect + " · " : "") + zone.type;
 		this._status.textContent = [
 			this._gate_mode ? "Checkpoints: " + model.level.checkpoints.length + (this._gate !== null ? " · gate " + (this._gate + 1) + " selected: , or . moves it earlier or later, a digit 1-9 puts it at that place, Delete removes it" : " · drag to draw a gate, click one to select it") : null,
-			this._gate_mode ? null : rect || (this._hover ? col + "," + row + (cell ? " (" + model.level.tiles[cell[0]].id + ", " + cell[1] + "°)" : " (empty)") : ""),
+			this._spawn_mode ? "Starts: " + model.level.spawns.length + "/" + MAX_SPAWNS + (this._spawn !== null ? " · start " + (this._spawn + 1) + " selected: drag it to turn it, Delete removes it" : " · drag to place a start (the way you drag is the way the car looks), click one to select it") : null,
+			this._gate_mode || this._spawn_mode ? null : rect || (this._hover ? col + "," + row + (cell ? " (" + model.level.tiles[cell[0]].id + ", " + cell[1] + "°)" : " (empty)") : ""),
 			Math.round(model.zoom * 100) + "%",
 			model.modified ? "● not saved" : "",
 			this._message
@@ -455,6 +468,8 @@ export class Editor {
 				this._drag = { kind: "pan", x, y };
 			} else if (e.button === 0 && this._gate_mode) {
 				this._start_gate_drag(x, y);
+			} else if (e.button === 0 && this._spawn_mode) {
+				this._start_spawn_drag(x, y);
 			} else if (e.button === 0 && (e.altKey || this._inspecting)) {
 				if (cell) this._inspect(...cell);
 			} else if (e.button === 0 && cell) {
@@ -473,6 +488,9 @@ export class Editor {
 				Object.assign(this._drag, { x, y });
 			} else if (this._drag?.kind === "gate") {
 				this._drag.to = this.model.snap_checkpoint_point(...this.model.map_point(x, y));
+				this._refresh();
+			} else if (this._drag?.kind === "spawn") {
+				this._drag.to = this.model.map_point(x, y);
 				this._refresh();
 			} else if (this._drag?.kind === "rect") {
 				// Outside of the map, the rectangle ends at its edge
@@ -494,6 +512,7 @@ export class Editor {
 				this.model.end_stroke();
 			}
 			if (this._drag?.kind === "gate" && e.type === "pointerup") this._end_gate_drag();
+			if (this._drag?.kind === "spawn" && e.type === "pointerup") this._end_spawn_drag();
 			this._drag = null;
 			this._refresh();
 		};
@@ -520,6 +539,9 @@ export class Editor {
 			else if (command && key === "s") this._act(e, () => this.save());
 			else if (command || e.altKey) return;
 			else if (key === "escape" && (this._drag || this._polygon)) this._act(e, () => { this._drag = null; this._polygon = null; this._refresh(); });
+			else if (this._spawn_mode && this._spawn !== null && (key === "delete" || key === "backspace")) this._act(e, () => this._remove_spawn());
+			else if (this._spawn_mode && this._spawn !== null && key === "escape") this._act(e, () => { this._spawn = null; this._refresh(); });
+			else if (key === "s") this._act(e, () => this._set_spawn_mode(!this._spawn_mode));
 			else if (this._gate_mode && this._gate !== null && (key === "delete" || key === "backspace")) this._act(e, () => this._remove_gate());
 			else if (this._gate_mode && this._gate !== null && ["[", ",", "pageup"].includes(key)) this._act(e, () => this._move_gate(-1));
 			else if (this._gate_mode && this._gate !== null && ["]", ".", "pagedown"].includes(key)) this._act(e, () => this._move_gate(1));
@@ -588,14 +610,17 @@ export class Editor {
 		if (this._show_boxes) this._draw_boxes(gc, first_col, first_row, end_col, end_row);
 		this._draw_start(gc);
 		this._draw_gates(gc);
+		this._draw_spawns(gc);
 		if (this._drag?.kind === "rect") this._draw_rect(gc, screen, first_col, first_row, end_col, end_row);
-		else if (!this._gate_mode) this._draw_hover(gc, screen);
+		else if (!this._gate_mode && !this._spawn_mode) this._draw_hover(gc, screen);
 	}
 
 	/************************** Checkpoints **************************/
 
 	_set_gate_mode(on) {
 		this._gate_mode = on;
+		if (on) this._spawn_mode = false;
+		this._spawn = null;
 		this._gate = null;
 		this._drag = null;
 		this._refresh();
@@ -973,8 +998,106 @@ export class Editor {
 		}
 	}
 
+	/************************** Starting places **************************/
+
+	_set_spawn_mode(on) {
+		this._spawn_mode = on;
+		if (on) this._gate_mode = false;
+		this._gate = null;
+		this._spawn = null;
+		this._drag = null;
+		this._refresh();
+	}
+
+	/** The way a new start looks when it is only clicked: the way of the start line, or to the right */
+	_default_spawn_angle() {
+		const [first] = this.model.level.checkpoints;
+		if (!first) return 0;
+		const [dx, dy] = checkpoint_direction(first);
+		return Math.round(Math.atan2(dy, dx) * 180 / Math.PI);
+	}
+
+	_spawn_at(x, y) {
+		const spawns = this.model.level.spawns;
+		for (let i = spawns.length - 1; i >= 0; --i) {
+			const [sx, sy] = this._screen_point([spawns[i].x, spawns[i].y]);
+			if (Math.hypot(sx - x, sy - y) <= 16) return i;
+		}
+		return null;
+	}
+
+	_start_spawn_drag(x, y) {
+		const found = this._spawn_at(x, y);
+		const at = this.model.map_point(x, y);
+		this._spawn = found;
+		this._drag = { kind: "spawn", index: found, from: found === null ? at : [this.model.level.spawns[found].x, this.model.level.spawns[found].y], to: at, screen: [x, y] };
+		this._refresh();
+	}
+
+	/** The start being dragged, as it would be if the button was released now */
+	_dragged_spawn() {
+		const { index, from, to } = this._drag;
+		const current = index === null ? null : this.model.level.spawns[index];
+		const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+		// A click without a drag keeps the way (or takes the way of the start line, for a new one)
+		const degrees = Math.hypot(dx, dy) * this.model.zoom < 12 ? (current ? current.angle : this._default_spawn_angle()) : Math.atan2(dy, dx) * 180 / Math.PI;
+		return this.model.snap_spawn(from[0], from[1], degrees);
+	}
+
+	_end_spawn_drag() {
+		const { index } = this._drag;
+		const spawn = this._dragged_spawn();
+		if (index === null) {
+			if (this.model.add_spawn(spawn)) this._spawn = this.model.level.spawns.length - 1;
+		} else this.model.move_spawn(index, spawn);
+	}
+
+	_remove_spawn() {
+		if (this._spawn !== null && this.model.remove_spawn(this._spawn)) this._spawn = null;
+		this._refresh();
+	}
+
+	/** The starting places: an arrow where a car starts, pointing where it looks, with its number */
+	_draw_spawns(gc) {
+		const { zoom } = this.model;
+		const dragging = this._drag?.kind === "spawn";
+		const spawns = this.model.level.spawns.map((spawn, i) => dragging && this._drag.index === i ? this._dragged_spawn() : spawn);
+		if (dragging && this._drag.index === null) spawns.push(this._dragged_spawn());
+		gc.save();
+		spawns.forEach((spawn, i) => {
+			const is_preview = i >= this.model.level.spawns.length;
+			const selected = this._spawn_mode && i === this._spawn;
+			const [x, y] = this._screen_point([spawn.x, spawn.y]);
+			const [dx, dy] = spawn_direction(spawn);
+			const size = Math.max(12, 18 * zoom);
+			gc.globalAlpha = this._spawn_mode ? 1 : 0.7;
+			gc.save();
+			gc.translate(x, y);
+			gc.rotate(Math.atan2(dy, dx));
+			gc.fillStyle = is_preview ? "rgba(255, 255, 255, 0.8)" : selected ? "#fe3" : "#f93";
+			gc.strokeStyle = "black";
+			gc.lineWidth = 2;
+			gc.beginPath();
+			gc.moveTo(size, 0); gc.lineTo(-size * 0.6, -size * 0.7); gc.lineTo(-size * 0.3, 0); gc.lineTo(-size * 0.6, size * 0.7);
+			gc.closePath();
+			gc.fill();
+			gc.stroke();
+			gc.restore();
+			if (!is_preview) {
+				gc.font = "bold 13px sans-serif";
+				gc.textAlign = "center";
+				gc.textBaseline = "middle";
+				gc.fillStyle = "black";
+				gc.fillText(String(i + 1), x - dx * size * 0.1, y - dy * size * 0.1 + 1);
+			}
+		});
+		gc.restore();
+	}
+
 	/** An arrow where the car starts, pointing where it looks */
 	_draw_start(gc) {
+		// With starting places of the level, the old fixed start is not used
+		if (this.model.level.spawns.length) return;
 		const { zoom, scroll_x, scroll_y } = this.model;
 		const x = (START[0] - scroll_x) * zoom;
 		const y = (START[1] - scroll_y) * zoom;

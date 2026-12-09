@@ -17,7 +17,7 @@ export function tileset_text({ tiles, ...header }) {
 	return json_with_lines(header, [["tiles", tiles]]);
 }
 
-/** The text of a level.json: { version, tileset, cols, rows, checkpoints?, cells }; a null cell is empty, a checkpoint takes a line */
-export function level_text({ cells, checkpoints, ...header }) {
-	return json_with_lines(header, [...(checkpoints?.length ? [["checkpoints", checkpoints]] : []), ["cells", cells]]);
+/** The text of a level.json: { version, tileset, cols, rows, checkpoints?, spawns?, cells }; a null cell is empty, a checkpoint or a spawn takes a line */
+export function level_text({ cells, checkpoints, spawns, ...header }) {
+	return json_with_lines(header, [...(checkpoints?.length ? [["checkpoints", checkpoints]] : []), ...(spawns?.length ? [["spawns", spawns]] : []), ["cells", cells]]);
 }

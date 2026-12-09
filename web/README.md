@@ -36,8 +36,8 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 | Back to the last gate | R |                 |
-| Spectator: four cars of the AI (yours too), the screen glides from one to another | S (again to leave); 1-4 choose a car (yellow, red, blue, green), L follows the leader, C the next car | the leader changes only when another car is clearly ahead for a moment |
-| Cars driven by an AI join you on the grid | A: a red one; again, a blue one; again, a green one; once more, they leave. D: easy, normal, hard | needs checkpoints; see ROADMAP.md. The screen says your place |
+| Spectator: four cars of the AI (yours too), the screen glides from one to another | S (again to leave); 1-9 and 0 choose a car (yellow, then the colours in the order of the grid), L follows the leader, C the next car | the leader changes only when another car is clearly ahead for a moment |
+| Nine cars driven by an AI start with you | A: they leave the grid, or come back (the race begins again). D: easy, normal, hard | needs checkpoints; see ROADMAP.md. The screen says your place |
 | The AI drives your car | Shift+A (again to take it back) | from where the car is; the red car is not needed |
 
 On a touch screen, there are two sticks, as on the transmitter of a radio
@@ -122,7 +122,16 @@ the tile set it uses.
   left of the walk from `a` to `b` (y going down). At most 100. They belong to
   the level, not to the tiles. The game follows them (`js/Race.js`): the screen
   says the lap and the next gate, and R puts the car back on the last gate it
-  crossed, still, facing the way of the course. See [`ROADMAP.md`](ROADMAP.md).
+  crossed, still, facing the way of the course. The first gate is drawn on the
+  map as a chequered start line with a flag at each end (`js/StartLine.js`).
+  See [`ROADMAP.md`](ROADMAP.md).
+* `spawns` (optional): where the cars start, each on a line:
+  `{"x": 430, "y": 45, "angle": 0}`: whole pixels of the map, and the way the car
+  looks in whole degrees (0 to 359; 0 is the right of the map, 90 the bottom).
+  At most 30. At each start the game draws them by chance (`js/Spawns.js`): one
+  for the player, one for each car of the AI (as many cars as places, at most ten).
+  Put them behind the start line, looking the way of the first gate. Without
+  `spawns`, the old grid is used (the player and three cars).
 * A tile can have `zones` (optional), like its collision boxes: rectangles of
   its picture, in pixels (`x`, `y`, `width`, `height`, from the top left), with
   a type: `water`, `oil`, `mud` or `spring`. They are what changes how the car behaves,
@@ -200,13 +209,13 @@ in the script. The other tiles, water included, are the original graphics,
 untouched. The tags `oil`, `mud` and `spring` only sort these tiles in the editor: what
 the car does comes from the zones.
 
-## The red, blue and green cars
+## The coloured cars
 
-`resources/cars/RedF1.cres`, `BlueF1.cres` and `GreenF1.cres` (and their folders) are
+`resources/cars/RedF1.cres`, `BlueF1.cres`, `GreenF1.cres`, `PurpleF1`, `PinkF1`, `OrangeF1`, `LightBlueF1`, `BlackF1` and `GreyF1` (and their folders) are
 **not** by Raphaël DELHUMEAU: they are his yellow car painted again by a script written
 by Claude in 2026 (`node web/tools/make_coloured_cars.mjs`). The yellow of the body
 changes its hue; the shape, the greys and the wheels are those of the original, pixel for pixel,
-and so are the blue stripes, except on the blue car where they are yellow (blue on blue is not seen).
+and so are the blue stripes, except on the blue cars where they are yellow (blue on blue is not seen). The pink and the light blue are paler, the black and the grey have no colour left.
 They are the cars of the AI (A in the game). The original yellow car is untouched.
 
 ## The level editor
@@ -235,6 +244,7 @@ tried as it is on the screen, saved or not.
 | Give or take away a tag of a tile   | right panel, for the tile in the hand: type a tag and Enter, × to remove it |
 | Draw the zones of a tile            | right panel, *Zones*, for the tile in the hand: choose water, oil, mud or spring, then drag a rectangle on the big tile; *erase*, or Shift, removes the zone under the mouse |
 | Draw the collision boxes of a tile  | right panel, *Collisions*: *wall* (drag from one end to the other, with a thickness: any direction), *rectangle*, *polygon* (click the corners, double-click or click the first one to close) or *erase* (or Shift) |
+| Place the starts of the cars        | S, or *Starts*, then drag on the map: the car looks the way you drag (a click alone takes the way of the start line). Click a start to select it, drag it to turn it, Delete removes it. To move one, delete it and place it again. The game draws by chance who starts where |
 | Draw the checkpoints (gates)        | K, or *Checkpoints*, then drag on the map: a gate is drawn from one end to the other; drag an end to move it, the middle to move it whole, click one to select it, then Delete removes it, `,` and `.` (or `[` `]`, PageUp, PageDown, or the buttons ◀ ▶) change its place in the course by one, and a digit 1-9 puts it at that place (the numbers of the others follow); Escape unselects. The first gate, in green, is the start line; the arrow shows the way. The gates are shown (faintly) when the tool is off |
 | Show the zones on the map           | Z, or *Zones*                                     |
 | Undo, redo                          | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y           |
