@@ -122,9 +122,10 @@ export class Editor {
 			button("Boxes", "B: show the collision boxes", () => { this._show_boxes = !this._show_boxes; }),
 			this._gate_button = button("🏁 Checkpoints", "K: draw the gates of the course (drag on the map); the first one is the start line", () => this._set_gate_mode(!this._gate_mode)),
 			this._gate_tools = element("span", { className: "gate-tools" },
-				button("◀", "[ or , or PageUp: one place earlier in the course", () => this._move_gate(-1)),
-				button("▶", "] or . or PageDown: one place later in the course", () => this._move_gate(1)),
-				button("🗑", "Delete: remove the gate", () => this._remove_gate())),
+				this._gate_label = element("strong", { textContent: "" }),
+				button("◀ Earlier", "Move the selected gate one place earlier in the course (the numbers follow). Keys: , [ PageUp; or a digit 1-9 for a place. Undo takes it back.", () => this._move_gate(-1)),
+				button("Later ▶", "Move the selected gate one place later in the course (the numbers follow). Keys: . ] PageDown. Undo takes it back.", () => this._move_gate(1)),
+				button("🗑 Delete", "Remove the selected gate (Delete key). Undo takes it back.", () => this._remove_gate())),
 			this._save_button, this._status);
 
 		this._tag_filter = element("select", { title: "Show only the tiles with this tag", onchange: () => this._fill_palette() });
@@ -244,6 +245,7 @@ export class Editor {
 		this._inspect_button.classList.toggle("on", this._inspecting);
 		this._gate_button.classList.toggle("on", this._gate_mode);
 		this._gate_tools.style.display = this._gate_mode && this._gate !== null ? "" : "none";
+		if (this._gate !== null) this._gate_label.textContent = " Gate " + (this._gate + 1) + " of " + model.level.checkpoints.length + ": ";
 		this._refresh_inspector();
 		const [col, row] = this._hover ?? [];
 		const cell = this._hover ? model.level.get_cell(col, row) : null;
