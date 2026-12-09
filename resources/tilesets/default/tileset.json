@@ -215,6 +215,10 @@
 		{"image":"tiles/TID_209.png"},
 		{"image":"tiles/TID_210.png"},
 		{"image":"tiles/TID_211.png"},
-		{"image":"tiles/TID_212.png"}
+		{"image":"tiles/TID_212.png"},
+		{"image":"tiles/TID_213.png","tags":["mud"]},
+		{"image":"tiles/TID_214.png","tags":["mud"]},
+		{"image":"tiles/TID_215.png","tags":["oil"]},
+		{"image":"tiles/TID_216.png","tags":["oil"]}
 	]
 }

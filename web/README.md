@@ -140,6 +140,17 @@ The values were chosen with the tests, not on the track: they are to be tuned by
 driving. The sound of the splash is made with the Web Audio API (`js/Sound.js`).
 The tags of the tiles play no part here.
 
+## Tiles of oil and mud
+
+Tiles 213 to 216 of the tile set `default` (mud, mud with puddles, oil, a stain
+of oil on asphalt) are **not** by Raphaël DELHUMEAU: they are drawn by a script
+written by Claude in 2026 (`node web/tools/make_surface_tiles.mjs`, which uses
+the small PNG codec `web/tools/png.mjs`). The pictures are made of seeded noise,
+so running it again gives the same files, and the colours are numbers to change
+in the script. The other 213 tiles, water included, are the original graphics,
+untouched. The tags `oil` and `mud` only sort these tiles in the editor: what
+the car does comes from the zones.
+
 ## The level editor
 
 
