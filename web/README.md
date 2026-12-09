@@ -226,7 +226,7 @@ the car does comes from the zones.
 
 Each colour is driven with its own character (`PERSONALITIES` in `js/Driver.js`), on top of the level of D
 (easy, normal, hard); the screen shows it after the name. Each character is a few numbers
-(top speed, braking in bends, braking distance, wandering, distance from the line, keeping away from cars, gap behind a car, wish to hit).
+(top speed, braking in bends, braking distance, wandering, distance from the line, keeping away from cars, gap behind a car, wish to hit, and to drift).
 
 | Car | Character | What it does |
 |---|---|---|
@@ -235,9 +235,9 @@ Each colour is driven with its own character (`PERSONALITIES` in `js/Driver.js`)
 | Green | Careful | slow, brakes early, keeps a long gap and moves away from everybody |
 | Purple | Corner king | not so fast on the straight, very fast in the bends |
 | Pink | Bully | does not move away and does not slow behind a car: it goes into it |
-| Orange | Steady | no mistakes, always on the line |
+| Orange | Late braker | fast, brakes very late (and lets the tail slide now and then) |
 | Light blue | Drafter | sticks to the car in front, almost on its bumper |
-| Black | Late braker | fast, brakes very late |
+| Black | Drifter | throws the car sideways in every bend, the rear wheels sliding (the `drift` trait, 0 to 1), and steers into the slide: up to 60 degrees of slip, as fast as the others. The Hothead, the Corner king, the Late braker and the Racer do it a little. `Steady` is no longer on the grid, but still a character (no mistakes) |
 | Grey | Wanderer | its aim wanders, far from the line: unpredictable |
 
 ## The coloured cars

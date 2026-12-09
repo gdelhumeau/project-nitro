@@ -29,19 +29,21 @@ export const SKILLS = {
 * braver); braking: how hard it brakes (more is later); noise: how much its aim wanders; lane: how far from the line it
 * keeps; avoid: how much it moves away from the cars in its way (0: it does not); gap: the distance it keeps behind
 * a car in front (0: on its bumper); ram: 0 to 1, how much it goes towards a car which is next to it, to hit it;
+* drift: how much it lets the tail slide in a bend (0: never, 1: always, as far as the car allows);
 * fire: how often it fires a rocket at a car in front of it (0: never).
 */
 export const PERSONALITIES = {
-	balanced: { label: "Balanced", top: 1, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0, fire: 0.5 },
-	hothead: { label: "Hothead", top: 1.05, corners: 0.9, braking: 1, noise: 1.6, lane: 1, avoid: 0.25, gap: 0.5, ram: 0.6, fire: 0.9 },
-	racer: { label: "Racer", top: 1.1, corners: 0.8, braking: 1.2, noise: 0.5, lane: 0.6, avoid: 0.9, gap: 0.8, ram: 0, fire: 0.5 },
-	careful: { label: "Careful", top: 0.85, corners: 1.35, braking: 0.9, noise: 0.3, lane: 1.2, avoid: 1.3, gap: 1.6, ram: 0, fire: 0.1 },
-	cornerking: { label: "Corner king", top: 0.92, corners: 0.5, braking: 1.1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0, fire: 0.3 },
-	bully: { label: "Bully", top: 0.97, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 0, gap: 0.2, ram: 1, fire: 1 },
-	steady: { label: "Steady", top: 1, corners: 1, braking: 1, noise: 0, lane: 0, avoid: 1, gap: 1, ram: 0, fire: 0.4 },
-	drafter: { label: "Drafter", top: 1.04, corners: 1, braking: 1, noise: 0.8, lane: 0.4, avoid: 0.4, gap: 0.25, ram: 0, fire: 0.6 },
-	latebraker: { label: "Late braker", top: 1.08, corners: 0.9, braking: 1.7, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0, fire: 0.5 },
-	wanderer: { label: "Wanderer", top: 1, corners: 1, braking: 1, noise: 3.2, lane: 2, avoid: 1, gap: 1, ram: 0, fire: 0.2 }
+	balanced: { label: "Balanced", top: 1, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0, fire: 0.5, drift: 0 },
+	hothead: { label: "Hothead", top: 1.05, corners: 0.9, braking: 1, noise: 1.6, lane: 1, avoid: 0.25, gap: 0.5, ram: 0.6, fire: 0.9, drift: 0.4 },
+	racer: { label: "Racer", top: 1.1, corners: 0.8, braking: 1.2, noise: 0.5, lane: 0.6, avoid: 0.9, gap: 0.8, ram: 0, fire: 0.5, drift: 0.15 },
+	careful: { label: "Careful", top: 0.85, corners: 1.35, braking: 0.9, noise: 0.3, lane: 1.2, avoid: 1.3, gap: 1.6, ram: 0, fire: 0.1, drift: 0 },
+	cornerking: { label: "Corner king", top: 0.92, corners: 0.5, braking: 1.1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0, fire: 0.3, drift: 0.3 },
+	bully: { label: "Bully", top: 0.97, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 0, gap: 0.2, ram: 1, fire: 1, drift: 0 },
+	steady: { label: "Steady", top: 1, corners: 1, braking: 1, noise: 0, lane: 0, avoid: 1, gap: 1, ram: 0, fire: 0.4, drift: 0 },
+	drafter: { label: "Drafter", top: 1.04, corners: 1, braking: 1, noise: 0.8, lane: 0.4, avoid: 0.4, gap: 0.25, ram: 0, fire: 0.6, drift: 0 },
+	latebraker: { label: "Late braker", top: 1.08, corners: 0.9, braking: 1.7, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0, fire: 0.5, drift: 0.5 },
+	drifter: { label: "Drifter", top: 1.02, corners: 0.55, braking: 1, noise: 0.8, lane: 1, avoid: 0.8, gap: 0.7, ram: 0, fire: 0.5, drift: 1 },
+	wanderer: { label: "Wanderer", top: 1, corners: 1, braking: 1, noise: 3.2, lane: 2, avoid: 1, gap: 1, ram: 0, fire: 0.2, drift: 0 }
 };
 
 /** Distance between the points of the way which are looked at, in metres, and how many of them */
@@ -71,6 +73,12 @@ const AVOID_STEER = 1.3;
 const GAP = 7;
 /** Each driver follows the way a little to one side (at most this far, in m), so that they do not all aim at the same line */
 const LANE_WIDTH = 2.4;
+/** A driver who drifts starts above this speed (m/s) and this angle to the target (rad), and stops below the smaller angle */
+const DRIFT_SPEED = 14;
+const DRIFT_ON = 0.3;
+const DRIFT_OFF = 0.12;
+/** In a drift the steering follows where the car goes: this much counter-steer for each unit of sideways speed over speed */
+const COUNTER_STEER = 1.6;
 /** A rocket is fired at a car which is between these distances ahead (m) and within this width (m); at most so many times a second */
 const FIRE_NEAR = 6;
 const FIRE_FAR = 60;
@@ -175,9 +183,17 @@ export class Driver {
 			++this.stuck_count;
 		}
 
+		// A driver with the taste for it lets the tail slide in the bends, and steers into the slide
+		const wants = this.personality.drift ?? 0;
+		let drift = 0;
+		if (wants > 0 && speed > DRIFT_SPEED) {
+			if (Math.abs(error) > (this._drifting ? DRIFT_OFF : DRIFT_ON)) this._drifting = true; else this._drifting = false;
+			if (this._drifting) drift = wants * Math.min(1, Math.abs(error) / 0.6);
+		} else this._drifting = false;
+		const counter = this._drifting ? COUNTER_STEER * car.get_sideways_speed() / Math.max(speed, 1) : 0;
 		const { steer, speed_limit } = this._keep_away(car, heading, speed);
 		// The wheels turn more when the car is slow: the driver asks for less, so that it steers as it was tuned to
-		const steering = clamp((error * STEER_GAIN - car.get_angular_velocity() * SPIN_DAMPING + steer) / steering_lock(speed), -1, 1);
+		const steering = clamp((error * STEER_GAIN - car.get_angular_velocity() * SPIN_DAMPING + steer - counter) / steering_lock(speed), -1, 1);
 
 		// How fast it can go now so as to take every bend of the way ahead at the speed it allows
 		const { top, corners, braking } = this.personality;
@@ -193,8 +209,8 @@ export class Driver {
 		}
 		// The bend it is in now counts too
 		allowed = Math.min(allowed, top_speed * (1 - 0.5 * Math.min(1, Math.abs(error))), speed_limit);
-		if (speed > allowed + 1) return { gas: 0, brake: clamp((speed - allowed) / 6, 0.2, 1), steering };
-		return { gas: speed < allowed ? 1 : 0.3, brake: 0, steering };
+		if (speed > allowed + 1) return { gas: 0, brake: clamp((speed - allowed) / 6, 0.2, 1), steering, drift };
+		return { gas: speed < allowed ? 1 : 0.3, brake: 0, steering, drift };
 	}
 
 	/**

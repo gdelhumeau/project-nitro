@@ -51,12 +51,14 @@ function run(level, { skill = "normal", character = "balanced", seconds = 90, st
 	const driver = new Driver(new Navigation(engine, level), race, skill, seeded(7), character);
 	const point = () => [car.get_position().x * 10, -car.get_position().y * 10];
 	let last = point();
-	const result = { falls: 0, lap_time: null, gates: [], time: 0 };
+	const result = { falls: 0, lap_time: null, gates: [], time: 0, slip: 0 };
 	for (let i = 0; i < seconds / TIME_STEP; ++i) {
 		car.drive(driver.controls(car, TIME_STEP));
 		engine.step();
 		result.time = (i + 1) * TIME_STEP;
 		const here = point();
+		const [speed, sideways] = [car.get_speed(), car.get_sideways_speed()];
+		if (speed > 8) result.slip = Math.max(result.slip, Math.abs(Math.atan2(sideways, Math.sqrt(Math.max(0, speed * speed - sideways * sideways)))));
 		if (race.update(last, here)) {
 			result.gates.push(+result.time.toFixed(1));
 			if (race.lap === 1 && result.lap_time === null) { result.lap_time = result.time; break; }
@@ -265,4 +267,16 @@ test("each character changes the driving: the numbers are complete, and the way 
 	const touching = Object.fromEntries(["balanced", "careful", "bully"].map((name) => [name, follow(true, name).touching]));
 	assert.ok(touching.bully > 3, "bully touches for " + touching.bully + " s");
 	assert.ok(touching.bully > 2 * touching.careful && touching.bully > 2 * touching.balanced, JSON.stringify(touching));
+});
+
+test("a drifter slides through the bends, sideways, and goes round about as fast as a balanced driver, without falling", async () => {
+	const { PERSONALITIES } = await import("../js/Driver.js");
+	assert.equal(PERSONALITIES.drifter.drift, 1);
+	assert.equal(PERSONALITIES.balanced.drift, 0);
+	const level = ring_level();
+	const [drifter, balanced] = [run(level, { character: "drifter", seconds: 60 }), run(level, { character: "balanced", seconds: 60 })];
+	assert.equal(drifter.falls, 0);
+	assert.ok(drifter.slip > 0.3, "it slides: " + drifter.slip);
+	assert.ok(balanced.slip < drifter.slip / 1.5, "the balanced one grips: " + balanced.slip);
+	assert.ok(drifter.lap_time !== null && drifter.lap_time < balanced.lap_time * 1.2, "not slower by much: " + drifter.lap_time + " / " + balanced.lap_time);
 });

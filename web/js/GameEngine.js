@@ -64,9 +64,9 @@ const RIVALS = [
 	{ name: "Green", file: "GreenF1", character: "careful", start: { x: 20, y: -37 } },
 	{ name: "Purple", file: "PurpleF1", character: "cornerking" },
 	{ name: "Pink", file: "PinkF1", character: "bully" },
-	{ name: "Orange", file: "OrangeF1", character: "steady" },
+	{ name: "Orange", file: "OrangeF1", character: "latebraker" },
 	{ name: "Light blue", file: "LightBlueF1", character: "drafter" },
-	{ name: "Black", file: "BlackF1", character: "latebraker" },
+	{ name: "Black", file: "BlackF1", character: "drifter" },
 	{ name: "Grey", file: "GreyF1", character: "wanderer" }
 ];
 

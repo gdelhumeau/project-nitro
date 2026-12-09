@@ -32,6 +32,11 @@ const START_ANGLE = -Math.PI / 2;
 const SEUIL_SENSIBILITE_JOYSTICK = 0.5;
 const ENGINE_FORCE = 700;
 const BRAKE_FORCE = 500;
+/**
+* Drifting: the rear wheels keep this part of their sideways speed at each step when the driver lets them slide
+* (drift 1; the front wheels still grip), so the tail swings out and the car goes through the bend sideways.
+*/
+const DRIFT_SIDEWAYS_KEPT = 0.985;
 /** Oil: a wheel keeps this part of its sideways speed at each step, instead of none (a tire grips) */
 const OIL_SIDEWAYS_KEPT = 0.9995;
 /** Oil: with every wheel on it the car coasts (the damping of its body is this part of the usual one), and the engine and the brakes bite this much */
@@ -70,6 +75,8 @@ export class Car {
 		this._wheel_rotation = 0;
 		this._turn = 0;
 		this._is_turning = false;
+		/** How much the rear wheels slide, 0 to 1 (see drive) */
+		this._drift = 0;
 		this.tire_tracks_fl = new TireTrackManager();
 		this.tire_tracks_fr = new TireTrackManager();
 		this.tire_tracks_rl = new TireTrackManager();
@@ -250,7 +257,8 @@ export class Car {
 	* Driver.js): gas and brake from 0 to 1 (the brake backs the car up once it is still), steering from -1
 	* (full right) to 1 (full left).
 	*/
-	drive({ gas = 0, brake = 0, steering = 0 }) {
+	drive({ gas = 0, brake = 0, steering = 0, drift = 0 }) {
+		this._drift = Math.max(0, Math.min(1, drift));
 		this._traction = ENGINE_FORCE * Math.max(0, Math.min(1, gas));
 		this._brake = BRAKE_FORCE * Math.max(0, Math.min(1, brake));
 		const turn = Math.max(-1, Math.min(1, steering));
@@ -290,7 +298,7 @@ export class Car {
 			}
 			this._dirty_wheel(i, body, surface === "mud", delta_time, tracks[i]);
 			// TIRE GRIP
-			this._kill_orthogonal_velocity(body, delta_time, tracks[i], surface === "oil");
+			this._kill_orthogonal_velocity(body, delta_time, tracks[i], surface === "oil", i >= 2 ? this._drift : 0);
 		});
 		this._check_spring(delta_time);
 		this._in_water = this._engine.surface_at(this._p_body.getPosition()) === "water";
@@ -371,9 +379,13 @@ export class Car {
 	}
 
 	/** A tire doesn't slide sideways, except at high speed */
-	_kill_orthogonal_velocity(body, delta_time, tracks, on_oil = false) {
+	_kill_orthogonal_velocity(body, delta_time, tracks, on_oil = false, drift = 0) {
 		const local_velocity = Vec2.clone(body.getLocalVector(body.getLinearVelocity()));
-		if (on_oil) {
+		if (drift > 0 && !on_oil) {
+			// A rear wheel which slides: the sideways speed fades slowly, and the tire leaves its mark
+			local_velocity.x *= 1 - drift * (1 - DRIFT_SIDEWAYS_KEPT);
+			if (Math.abs(local_velocity.x) > 4) tracks.add(new TireTrack(body.getPosition(), Math.min(1, Math.abs(local_velocity.x) / 12)));
+		} else if (on_oil) {
 			// A tire doesn't grip: the sideways speed fades slowly, and it leaves no trace
 			local_velocity.x *= OIL_SIDEWAYS_KEPT;
 		} else if (local_velocity.length() > 30 && delta_time > 0) {
