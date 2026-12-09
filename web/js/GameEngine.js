@@ -415,7 +415,7 @@ export class GameEngine {
 	}
 
 	/**
-	* The car blows up where it is, and comes back after a moment, a little further on the way of the course (or at the last
+	* The car blows up where it is, and comes back after a moment, set back on the way of the course (or at the middle of the last
 	* gate it crossed when there is no way from here). on_back() is called when it is back. Nothing happens if it is out already.
 	*/
 	_wreck(car, race, on_back) {
@@ -462,7 +462,7 @@ export class GameEngine {
 		}
 	}
 
-	/** A car blows up and comes back a little further on, whoever it is (the player's or one of the AI) */
+	/** A car blows up and comes back set back, whoever it is (the player's or one of the AI) */
 	_wreck_car(car) {
 		if (car === this._car) {
 			if (this._race.active) this._wreck(car, this._race, () => { this._car_px = this._car_point(); });

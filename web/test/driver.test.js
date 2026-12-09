@@ -218,23 +218,32 @@ test("the view of the navigation: red for what nobody crosses, yellow to orange 
 	assert.deepEqual(calls.find(([name]) => name === "moveTo"), ["moveTo", 10, 10]);
 });
 
-test("a car which blew up comes back 10 to 17 m ahead on the way, looking along it, and not at all where nothing leads", async () => {
+test("a car which blew up comes back 10 to 17 m behind, on the way back, looking forward, and not at all where nothing leads", async () => {
 	const { respawn_place } = await import("../js/Respawn.js");
 	const level = ring_level();
 	const engine = new PhysicsEngine();
 	engine.init_level(level);
 	const navigation = new Navigation(engine, level);
 	const race = new Race(level.checkpoints);
-	const from = { x: 30, y: -25 };
+	// It has crossed the gate after the start line, and blows up some way after it
+	race.update([0, 0], [0, 0]);
+	const gate = level.checkpoints[race.next];
+	race.last = race.next;
+	race.next = (race.next + 1) % race.gates.length;
+	const middle = [(gate.a[0] + gate.b[0]) / 2, (gate.a[1] + gate.b[1]) / 2];
+	const [dx, dy] = [gate.b[1] - gate.a[1], gate.a[0] - gate.b[0]];
+	const length = Math.hypot(dx, dy);
+	// 40 m after the gate, in the way of the course (to the left of a to b, y down), in the world (y up)
+	const from = { x: (middle[0] + dx / length * 400) / 10, y: -(middle[1] + dy / length * 400) / 10 };
 	const place = respawn_place(navigation, race, from.x, from.y);
 	assert.ok(place, "a place");
 	const gone = Math.hypot(place.position.x - from.x, place.position.y - from.y);
-	assert.ok(gone > 8 && gone < 20, "10 to 17 m further: " + gone);
+	assert.ok(gone > 8 && gone < 20, "10 to 17 m back: " + gone);
 	assert.ok(navigation.open(place.position.x, place.position.y), "on the road");
-	// The car looks the way it goes: its heading (-sin, cos) points from the old place to the new one
+	// The car looks forward: its heading (-sin, cos) points from the new place to the old one
 	const heading = [-Math.sin(place.angle), Math.cos(place.angle)];
-	const way = [place.position.x - from.x, place.position.y - from.y];
-	assert.ok(heading[0] * way[0] + heading[1] * way[1] > 0, "looking ahead");
+	const way = [from.x - place.position.x, from.y - place.position.y];
+	assert.ok(heading[0] * way[0] + heading[1] * way[1] > 0, "looking forward, towards where it was");
 	assert.equal(respawn_place(navigation, race, -50, -50), null, "outside of the map");
 	assert.equal(respawn_place(navigation, new Race([]), from.x, from.y), null, "no course");
 });
