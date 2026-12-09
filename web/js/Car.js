@@ -81,13 +81,15 @@ export class Car {
 
 	set_resources(resources) { this._p_car_resources = resources; }
 
-	init_physics(physics_engine) {
+	/** start : where the car starts and where it goes back to ({ position, angle }, the usual start by default) */
+	init_physics(physics_engine, { position = START_POSITION, angle = START_ANGLE } = {}) {
+		this._start = { position: Vec2.clone(position), angle };
 		this._engine = physics_engine;
 		const world = physics_engine.get_world();
 
 		// CAR BODY
 		const body = world.createBody({
-			type: "dynamic", position: Vec2.clone(START_POSITION), angle: START_ANGLE,
+			type: "dynamic", position: Vec2.clone(position), angle,
 			angularDamping: 1, linearDamping: 1
 		});
 		body.createFixture({ shape: new Box(1.7, 2.5), density: 1, friction: 1 });
@@ -98,7 +100,7 @@ export class Car {
 		this._wheels = [];
 		const wheel = (x, y, half_width) => {
 			const result = world.createBody({
-				type: "dynamic", position: Vec2.clone(body.getWorldPoint(Vec2(x, y))), angle: START_ANGLE
+				type: "dynamic", position: Vec2.clone(body.getWorldPoint(Vec2(x, y))), angle
 			});
 			this._wheels.push({ body: result, offset: Vec2(x, y) });
 			result.createFixture({ shape: new Box(half_width, 0.5), density: 1 });
@@ -127,7 +129,7 @@ export class Car {
 	}
 
 	/** Put the car somewhere (the start by default) : still, with the wheels at their place */
-	reset(position = START_POSITION, angle = START_ANGLE) {
+	reset(position = this._start.position, angle = this._start.angle) {
 		this._p_body.setTransform(Vec2.clone(position), angle);
 		this._safe_places.clear();
 		this._in_water = false;
@@ -144,6 +146,11 @@ export class Car {
 		for (const { body, offset } of this._wheels) body.setTransform(this._p_body.getWorldPoint(offset), angle);
 	}
 
+	/** A car which is not active is not in the world: nothing hits it, it does not move (a car which is only there when it is asked for) */
+	set_active(active) {
+		for (const body of [this._p_body, ...this._wheels.map(({ body }) => body)]) body.setActive(active);
+	}
+
 	/** True when the middle of the car is in the water (as of the last step) */
 	is_in_water() { return this._in_water; }
 
@@ -154,7 +161,7 @@ export class Car {
 	recover() {
 		const fell_at = Vec2.clone(this._p_body.getPosition());
 		const place = this._safe_places.oldest();
-		this.reset(place ? Vec2(place.x, place.y) : START_POSITION, place ? place.angle : START_ANGLE);
+		this.reset(place ? Vec2(place.x, place.y) : this._start.position, place ? place.angle : this._start.angle);
 		return fell_at;
 	}
 

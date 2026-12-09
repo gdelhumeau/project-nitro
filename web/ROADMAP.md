@@ -127,7 +127,16 @@ a lap in a reasonable time; it does not fall in the water on a level where a
 road goes round it; it gets out when it is stuck; two levels of difficulty give
 two different times.
 
-## 4. Several cars
+## 4. Several cars (begun)
+
+Done: a second car, red (`RedF1.cres`), driven by the AI, joins the player on the
+grid when A is pressed (and leaves when it is pressed again); both are in the same
+physics world and hit each other; each has its own race, its own tracks, and falls
+in the water by itself; the screen says who leads (by `Race.progress`). The
+camera still follows the player. `Car.init_physics` takes a start (position and
+angle), `PhysicsEngine` has `add_car` and `remove_car`, `Car.set_active` takes a car out of the
+world. Not done: the camera for a group, the rules of a race (laps to win, what
+a car which is far behind does), a second human player.
 
 - `Car` and `GameEngine` now suppose one car: tracks, zones, sounds, camera,
   reset. Each car gets its own instance, its own controls (a player's keys, or

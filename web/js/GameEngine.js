@@ -47,10 +47,12 @@ export class GameEngine {
 		this._key_editor = new KeyboardKey(["KeyE"]);
 		/** R: the car goes back to the last gate it crossed */
 		this._key_back = new KeyboardKey(["KeyR"]);
-		/** A: a driver which is not a person drives the car (and again to take it back); D changes how good it is */
+		/** A: a red car driven by an AI joins the race, beside the player (and again to send it away); D changes how good it is */
 		this._key_auto = new KeyboardKey(["KeyA"]);
 		this._key_skill = new KeyboardKey(["KeyD"]);
-		this._driver = null;
+		/** The opponent: { car, race, driver, px } while it is in the race, or null */
+		this._ai = null;
+		this._ai_car = null;
 		this._skill = "normal";
 		/** The splashes of the car which fell in the water: where (pixels of the map) and for how long */
 		this._splashes = [];
@@ -71,6 +73,9 @@ export class GameEngine {
 		this._car.init(new CL_Sprite(await load_image(RESOURCES + "trace.png")));
 		this._car.set_resources(car_resources);
 		this._car.init_physics(this._physics_engine);
+		this._trace_sprite = new CL_Sprite(await load_image(RESOURCES + "trace.png"));
+		this._red_resources = new CarResources();
+		await this._red_resources.load_resources(RESOURCES + "cars/RedF1.cres");
 
 		const level = new Level();
 		await level.load_level_json(RESOURCES + "levels", level_name);
@@ -92,8 +97,8 @@ export class GameEngine {
 		this._physics_engine.init_level(this._level);
 		this._car.reset();
 		this._start_race();
-		// The walls and the gates may have changed: the driver learns the level again when it is asked for
-		this._driver = null;
+		// The walls and the gates may have changed: the opponent learns the level again when it is asked for
+		this._stop_ai();
 		this._splashes = [];
 		this._fall_pause = 0;
 		this._pending_time = 0;
@@ -111,12 +116,66 @@ export class GameEngine {
 		return [x * PIXELS_PER_METRE, -y * PIXELS_PER_METRE];
 	}
 
-	/** A driver for the car, which knows the level (this takes a moment: a field for each gate). Without gates there is no way to go. */
-	_make_driver() {
-		if (!this._race.active) return null;
+	/** Where a car is on the map, in pixels (y going down) */
+	_point_of(car) {
+		const { x, y } = car.get_position();
+		return [x * PIXELS_PER_METRE, -y * PIXELS_PER_METRE];
+	}
+
+	/**
+	* The red car joins the race, beside the player: both are on the grid at the start line, the races begin
+	* again. It knows the level (this takes a moment: a field for each gate). Without gates there is no course.
+	*/
+	_start_ai() {
+		if (!new Race(this._level.checkpoints).active) return;
+		if (!this._ai_car) {
+			this._ai_car = new Car();
+			this._ai_car.init(this._trace_sprite);
+			this._ai_car.set_resources(this._red_resources);
+			// Beside the player, on the grid: one car width and a half to the right of the way
+			this._ai_car.init_physics(this._physics_engine, { position: { x: 30, y: -37 }, angle: -Math.PI / 2 });
+		}
+		const car = this._ai_car;
+		car.set_active(true);
+		car.reset();
+		this._car.reset();
+		this._start_race();
+		this._fall_pause = 0;
+		this._physics_engine.add_car(car);
+		const race = new Race(this._level.checkpoints);
 		const navigation = new Navigation(this._physics_engine, this._level);
 		for (let i = 0; i < this._level.checkpoints.length; ++i) navigation.field(i);
-		return new Driver(navigation, this._race, SKILLS[this._skill]);
+		this._ai = { car, race, driver: new Driver(navigation, race, SKILLS[this._skill]), px: this._point_of(car), fall_pause: 0 };
+		this._world_display.set_other_cars([car]);
+	}
+
+	/** The red car leaves the race: it is not in the world any more */
+	_stop_ai() {
+		if (!this._ai) return;
+		this._physics_engine.remove_car(this._ai.car);
+		this._ai.car.set_active(false);
+		this._ai = null;
+		this._world_display.set_other_cars([]);
+	}
+
+	/** One step of the red car: its driver chooses the controls, the gates it crosses are counted, and it falls in the water too */
+	_ai_controls() {
+		this._ai.car.drive(this._ai.driver.controls(this._ai.car, TIME_STEP));
+	}
+
+	_ai_after_step() {
+		const ai = this._ai;
+		ai.fall_pause = Math.max(0, ai.fall_pause - TIME_STEP);
+		ai.car.take_bounce();
+		const here = this._point_of(ai.car);
+		ai.race.update(ai.px, here);
+		ai.px = here;
+		if (ai.car.is_in_water() && ai.fall_pause === 0) {
+			const at = ai.car.recover();
+			ai.fall_pause = FALL_PAUSE;
+			this._splashes.push({ x: at.x * PIXELS_PER_METRE, y: -at.y * PIXELS_PER_METRE, age: 0 });
+			ai.px = this._point_of(ai.car);
+		}
 	}
 
 	/** The car goes back to the last gate it crossed, still, facing the way of the course */
@@ -169,13 +228,16 @@ export class GameEngine {
 			this._draw();
 			return;
 		}
-		if (this._key_auto.get(ic)) this._driver = this._driver ? null : this._make_driver();
+		if (this._key_auto.get(ic)) {
+			if (this._ai) this._stop_ai();
+			else this._start_ai();
+		}
 		if (this._key_skill.get(ic)) {
 			const names = Object.keys(SKILLS);
 			this._skill = names[(names.indexOf(this._skill) + 1) % names.length];
-			if (this._driver) this._driver.skill = SKILLS[this._skill];
+			if (this._ai) this._ai.driver.skill = SKILLS[this._skill];
 		}
-		if (!this._driver) this._car.events(ic);
+		this._car.events(ic);
 		if (this._key_back.get(ic)) this.put_back();
 		if (this._key_physics.get(ic)) this._show_physics = !this._show_physics;
 		if (this._key_fullscreen.get(ic)) this._window.toggle_fullscreen();
@@ -186,8 +248,9 @@ export class GameEngine {
 		this._splashes = this._splashes.filter(({ age }) => age < SPLASH_DURATION);
 		this._pending_time += elapsed / 1000;
 		while (this._pending_time >= TIME_STEP) {
-			if (this._driver) this._car.drive(this._driver.controls(this._car, TIME_STEP));
+			if (this._ai) this._ai_controls();
 			this._physics_engine.step();
+			if (this._ai) this._ai_after_step();
 			this._fall_pause = Math.max(0, this._fall_pause - TIME_STEP);
 			// A pause between two falls: a car put in the water by a level which starts in it must not splash 80 times a second
 			if (this._car.is_in_water() && this._fall_pause === 0) this._fall();
@@ -254,7 +317,11 @@ export class GameEngine {
 			const { lap, next, gates } = this._race;
 			gc.fillText("Lap " + (lap + 1) + " · next gate " + (next + 1) + "/" + gates.length, 10, 90);
 		}
-		if (this._driver) gc.fillText("AUTO (" + this._skill + ", D to change, A to drive)", 10, 120);
+		if (this._ai) {
+			const { race, car } = this._ai;
+			const ahead = this._race.progress(this._car_point()) - race.progress(this._point_of(car));
+			gc.fillText("Red (" + this._skill + "): lap " + (race.lap + 1) + " · gate " + (race.next + 1) + " · " + (ahead >= 0 ? "you lead" : "red leads"), 10, 120);
+		}
 		this._window.display();
 	}
 }

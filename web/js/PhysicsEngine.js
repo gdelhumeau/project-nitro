@@ -70,7 +70,8 @@ export class PhysicsEngine {
 		this._polygons = [];
 		this._level_bodies = [];
 		this._level = null;
-		this._p_car = null;
+		/** The cars, all in the same world: they hit each other */
+		this._cars = [];
 	}
 
 	/**
@@ -98,7 +99,12 @@ export class PhysicsEngine {
 		this._boxes.push({ body, half_width, half_height, color });
 	}
 
-	set_car(car) { this._p_car = car; }
+	/** The only car of the world (the cars there were are taken away) */
+	set_car(car) { this._cars = [car]; }
+
+	add_car(car) { if (!this._cars.includes(car)) this._cars.push(car); }
+
+	remove_car(car) { this._cars = this._cars.filter((other) => other !== car); }
 
 	_add_static_polygon(points) {
 		const body = this._world.createBody({ type: "static" });
@@ -154,7 +160,7 @@ export class PhysicsEngine {
 
 	/** One step of 1/80 second */
 	step() {
-		this._p_car?.update_physics(TIME_STEP);
+		for (const car of this._cars) car.update_physics(TIME_STEP);
 		this._world.step(TIME_STEP, ITERATIONS, ITERATIONS);
 	}
 

@@ -36,7 +36,7 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 | Back to the last gate | R |                 |
-| An AI drives the car | A (again to take it back), D: easy, normal, hard | needs checkpoints; see ROADMAP.md |
+| A red car driven by an AI joins you on the grid | A (again to send it away), D: easy, normal, hard | needs checkpoints; see ROADMAP.md |
 
 On a touch screen, there are two sticks, as on the transmitter of a radio
 controlled car. The left thumb steers: the further from the centre, the more the
@@ -195,6 +195,14 @@ so running it again gives the same files, and the colours are numbers to change
 in the script. The other tiles, water included, are the original graphics,
 untouched. The tags `oil`, `mud` and `spring` only sort these tiles in the editor: what
 the car does comes from the zones.
+
+## The red car
+
+`resources/cars/RedF1.cres` (and the folder `RedF1/`) is **not** by Raphaël DELHUMEAU:
+it is his yellow car painted again by a script written by Claude in 2026
+(`node web/tools/make_red_car.mjs`): the yellow of the body becomes red, and the
+shape, the blue stripes, the greys and the wheels are those of the original, pixel
+for pixel. It is the car of the AI (A in the game). The original yellow car is untouched.
 
 ## The level editor
 

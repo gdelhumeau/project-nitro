@@ -36,6 +36,9 @@ export class WorldDisplay {
 
 	set_main_car(car) { this._p_main_car = car; }
 
+	/** The other cars, drawn with the main car (which the screen follows) */
+	set_other_cars(cars) { this._others = cars; }
+
 	_compute_scrolling(width, height) {
 		// If the screen has been resized, we have to update scrolling
 		if (width !== this._screen_width) {
@@ -55,7 +58,11 @@ export class WorldDisplay {
 		this._compute_scrolling(width, height);
 		const car = this._p_main_car.get_position();
 		this._p_level.draw(gc, width, height, this.scroll_x, this.scroll_y);
-		this._p_main_car.draw_tire_tracks(gc, this.scroll_x, this.scroll_y);
-		this._p_main_car.draw(gc, car.x * 10 - this.scroll_x, -car.y * 10 - this.scroll_y);
+		const others = this._others ?? [];
+		for (const other of [...others, this._p_main_car]) other.draw_tire_tracks(gc, this.scroll_x, this.scroll_y);
+		for (const other of [...others, this._p_main_car]) {
+			const { x, y } = other.get_position();
+			other.draw(gc, x * 10 - this.scroll_x, -y * 10 - this.scroll_y);
+		}
 	}
 }
