@@ -697,13 +697,18 @@ export class GameEngine {
 		gc.strokeText(text, 10, 10);
 		gc.fillStyle = "#fff";
 		gc.fillText(text, 10, 10);
-		// The rocket: green when it is ready, grey while it loads
+		// The rocket: a small bar which fills while it loads, and is green when it is ready
 		if (!this._pilot && !this._spectator) {
-			const ready = (this._reload.get(this._car) ?? 0) <= 0;
-			gc.font = "12px Verdana, sans-serif";
-			gc.fillStyle = ready ? "#7f7" : "#999";
-			gc.strokeText(ready ? "rocket ready" : "rocket loading", 10, 32);
-			gc.fillText(ready ? "rocket ready" : "rocket loading", 10, 32);
+			const loaded = 1 - Math.min(1, (this._reload.get(this._car) ?? 0) / ROCKET_RELOAD);
+			const ready = loaded >= 1;
+			gc.font = "11px Verdana, sans-serif";
+			gc.fillStyle = ready ? "#7f7" : "#bbb";
+			gc.strokeText("rocket", 10, 33);
+			gc.fillText("rocket", 10, 33);
+			gc.fillStyle = "rgba(0, 0, 0, 0.55)";
+			gc.fillRect(54, 34, 60, 8);
+			gc.fillStyle = ready ? "#7f7" : "#e8b84a";
+			gc.fillRect(55, 35, 58 * loaded, 6);
 		}
 		gc.restore();
 	}
