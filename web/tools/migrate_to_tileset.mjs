@@ -16,6 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { CL_VirtualFileSystem } from "../js/clanlib.js";
 import { parse_xml } from "../test/helpers.js";
+import { level_text, tileset_text } from "./json_format.mjs";
 
 const VALID_ROTATIONS = [0, 90, 180, 270];
 
@@ -161,24 +162,9 @@ export async function migrate_level(bytes, builder) {
 	};
 }
 
-/** One tile per line, to read the diffs */
-export function tileset_json(builder) {
-	const { tiles, ...header } = builder.toJSON();
-	return json_with_lines(header, "tiles", tiles);
-}
+export const tileset_json = (builder) => tileset_text(builder.toJSON());
 
-/** One row of the map per line; null is an empty cell */
-export function level_json(tileset_name, level) {
-	const { cells, ...rest } = level;
-	return json_with_lines({ version: 1, tileset: tileset_name, ...rest }, "cells", cells);
-}
-
-function json_with_lines(header, list_name, list) {
-	const lines = ["{"];
-	for (const [key, value] of Object.entries(header)) lines.push("\t" + JSON.stringify(key) + ": " + JSON.stringify(value) + ",");
-	lines.push("\t" + JSON.stringify(list_name) + ": [", list.map((item) => "\t\t" + JSON.stringify(item)).join(",\n"), "\t]", "}", "");
-	return lines.join("\n");
-}
+export const level_json = (tileset_name, { cols, rows, cells }) => level_text({ version: 1, tileset: tileset_name, cols, rows, cells });
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
 	const [ts_file, out, name, ...lvl_files] = process.argv.slice(2);

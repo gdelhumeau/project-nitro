@@ -118,3 +118,19 @@ level: `kazu`, which had no collision box, now has the walls of its tiles.
 The migration turns the rotation 260, which the Java editor wrote when it meant
 270, into 270. The `.lvl` files are still in `resources/levels/`, and the tests
 compare the new files with them.
+
+## The local server
+
+`./start_server.sh` runs `server.mjs` (Node, nothing to install). It serves the
+repository, and it saves what the editor sends, in two places only:
+
+* `PUT /save/levels/<name>.json`
+* `PUT /save/tilesets/<name>/tileset.json`
+
+The body is checked first (sizes, tile numbers, rotations, tags, pictures which
+exist) and a wrong one is refused without touching the file. The file is written
+beside the old one, then renamed, one tile or one row of the map per line. The
+server listens on 127.0.0.1 only; a save must come from a page of the server
+itself (Host and Origin) with the header `X-Nitro-Save: 1`, so another web
+page open in the same browser can't write here. Nothing is backed up: Git is
+the undo button. The port is `PORT=8081 ./start_server.sh`.
