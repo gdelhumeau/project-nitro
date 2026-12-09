@@ -76,8 +76,45 @@ car, the sticks and the scrolling. The display has to be checked by looking at i
 * `clanlib.js`, `KeyboardKey.js` and `Window.js` come from the web version of
   [OpenAlchemist](https://github.com/gdelhumeau/openalchemist).
 
-## Levels
+## Levels and tile sets
 
-Only the levels which carry their own tiles are read (`.lvl` files written up to
-version 0.3 of the editor), not those which use a separate tile set (`.ts`).
-`collision-line` is ignored, as in the C++ game.
+The tiles are kept once, in a tile set; a level only holds its map and names
+the tile set it uses.
+
+* `resources/tilesets/<name>/tileset.json` and `tiles/TID_000.png`…: the tiles.
+* `resources/levels/<name>.json`: the map. The game reads `?level=<name>`.
+
+```json
+{
+	"version": 1, "tile_width": 50, "tile_height": 50,
+	"tiles": [
+		{"image": "tiles/TID_075.png", "tags": ["pavement"],
+		 "collision_boxes": [{"x": 25, "y": 3, "width": 50, "height": 5, "angle": 0}]}
+	]
+}
+```
+```json
+{
+	"version": 1, "tileset": "default", "cols": 100, "rows": 100,
+	"cells": [ [[75, 90], null, [0, 0]], ... ]
+}
+```
+
+* A tile is numbered by its place in `tiles`, from 0. The tags are free words
+  (`grass`, `water`…): the game will read some of them to give an effect to a
+  tile. The collision boxes belong to the tile, so every level has them.
+* `cells`: one array per row of the map, from top to bottom. A cell is
+  `[tile number, rotation in degrees]`, or `null` when empty. The rotation is
+  0, 90, 180 or 270.
+* Not read by the game: the `angle` of a box and `collision_lines` (both
+  ignored, as in the C++ game). They are kept so that nothing is lost.
+
+`tools/migrate_to_tileset.mjs` made these files once, from the tile set
+`default.ts` and the levels `kazu.lvl` and `kazu-keph.lvl` of the Java editor
+(`.lvl`: a zip with an XML, where each level carried a copy of its tiles).
+The tiles of `default.ts` keep their numbers (0 to 119); the 93 pictures which
+only the levels had come after. A picture has the same tags and boxes in every
+level: `kazu`, which had no collision box, now has the walls of its tiles.
+The migration turns the rotation 260, which the Java editor wrote when it meant
+270, into 270. The `.lvl` files are still in `resources/levels/`, and the tests
+compare the new files with them.

@@ -9,7 +9,7 @@
 //
 // **********************************************************************
 
-import { CL_VirtualFileSystem, CL_Sprite, child_elements, parse_xml, image_from_bytes } from "./clanlib.js";
+import { CL_VirtualFileSystem, CL_Sprite, child_elements, parse_xml, image_from_bytes, load_image } from "./clanlib.js";
 
 function integer(element, name, default_value) {
 	const value = parseInt(element.getAttribute(name), 10);
@@ -79,6 +79,51 @@ export class Level {
 			if (rotation === 260) rotation = 270;
 			this.get_map_tile(col, row).push({ tile, rotation });
 		}
+	}
+
+	/** Read a level.json and the tileset.json it names (see "Levels" in web/README.md) */
+	load_json(data, tileset) {
+		if (data.version !== 1 || tileset.version !== 1) throw new Error("Unknown level version: " + data.version + "/" + tileset.version);
+		this.tiles_width = tileset.tile_width;
+		this.tiles_height = tileset.tile_height;
+		this.nb_cols = data.cols;
+		this.nb_rows = data.rows;
+		this.tiles = tileset.tiles.map((tile, index) => {
+			for (const line of tile.collision_lines ?? []) this.warnings.push("Tile " + index + ": collision-line is not supported");
+			return {
+				image_file: tile.image,
+				tags: tile.tags ?? [],
+				// The angle of a box is ignored, as in the C++ game
+				collision_boxes: (tile.collision_boxes ?? []).map(({ x, y, width, height }) => ({ x, y, width, height }))
+			};
+		});
+		if (data.cells.length !== this.nb_rows || data.cells.some((row) => row.length !== this.nb_cols)) {
+			throw new Error("The map is not " + this.nb_cols + " x " + this.nb_rows);
+		}
+		this._map = Array.from({ length: this.nb_cols * this.nb_rows }, () => []);
+		data.cells.forEach((row, row_index) => row.forEach((cell, col) => {
+			if (cell === null) return;
+			const [tile_index, rotation] = cell;
+			if (!this.tiles[tile_index]) throw new Error("Invalid map tile at " + col + "," + row_index);
+			this.get_map_tile(col, row_index).push({ tile: this.tiles[tile_index], rotation });
+		}));
+	}
+
+	/** Load a level (levels/<name>.json) with its tile set (tilesets/<name>/tileset.json) and the pictures */
+	async load_level_json(levels_url, name) {
+		const get_json = async (url) => {
+			const response = await fetch(url);
+			if (!response.ok) throw new Error("Can't load " + url);
+			return response.json();
+		};
+		const data = await get_json(levels_url + "/" + name + ".json");
+		if (!/^[\w-]+$/.test(data.tileset)) throw new Error("Invalid tile set name");
+		const tileset_url = levels_url + "/../tilesets/" + data.tileset;
+		this.load_json(data, await get_json(tileset_url + "/tileset.json"));
+		await Promise.all(this.tiles.map(async (tile) => {
+			tile.sprite = new CL_Sprite(await load_image(tileset_url + "/" + tile.image_file));
+		}));
+		for (const warning of this.warnings) console.warn(warning);
 	}
 
 	/** Load a .lvl file : level.xml and the pictures of its tiles */

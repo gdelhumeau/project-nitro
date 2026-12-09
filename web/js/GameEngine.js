@@ -49,7 +49,7 @@ export class GameEngine {
 		this._car.init_physics(this._physics_engine);
 
 		const level = new Level();
-		await level.load_level_file(RESOURCES + "levels/" + level_name + ".lvl");
+		await level.load_level_json(RESOURCES + "levels", level_name);
 		this._physics_engine.init_level(level);
 		this._physics_engine.set_car(this._car);
 
