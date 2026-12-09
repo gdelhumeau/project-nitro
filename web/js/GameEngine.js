@@ -557,8 +557,10 @@ export class GameEngine {
 		gc.lineJoin = "round";
 		gc.lineWidth = 3;
 		gc.globalAlpha = 0.6;
-		for (const { name, car, driver } of named) {
+		for (const { name, car, driver: own } of named) {
 			if (car.hidden) continue;
+			// The player's car has a driver only when the AI drives it
+			const driver = own ?? (car === this._car ? this._pilot : null);
 			const { x, y } = car.get_position();
 			// On the car, in its middle: the name and the character next to it
 			const [sx, sy] = [x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y];
