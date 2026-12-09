@@ -41,6 +41,9 @@ const STALL_TIME = 6;
 const STALL_PROGRESS = 0.04;
 
 /** The time between the cars on the grid and the start (s), and how long GO! stays on the screen */
+/** How far above the middle of a car its label is, in pixels */
+const LABEL_HEIGHT = 50;
+
 /** A car which is put back blows up, is out for this long (s), then comes back, a little transparent for a while (s) */
 const WRECK_TIME = 1.0;
 const GHOST_TIME = 1.0;
@@ -562,8 +565,8 @@ export class GameEngine {
 			// The player's car has a driver only when the AI drives it
 			const driver = own ?? (car === this._car ? this._pilot : null);
 			const { x, y } = car.get_position();
-			// On the car, in its middle: the name and the character next to it
-			const [sx, sy] = [x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y];
+			// Above the car: the place, the name and the character
+			const [sx, sy] = [x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y - LABEL_HEIGHT];
 			const text = (this._race.active ? place(car) + " · " : "") + (driver ? name + " (" + driver.personality.label + ")" : name);
 			gc.strokeStyle = "rgba(0, 0, 0, 0.8)";
 			gc.strokeText(text, sx, sy);
