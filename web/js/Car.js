@@ -52,6 +52,7 @@ export class Car {
 
 	constructor() {
 		this._p_car_resources = null;
+		this._viewpoint = () => this.get_position();
 		this._traction = 0;
 		this._brake = 0;
 		this._wheel_rotation = 0;
@@ -80,6 +81,18 @@ export class Car {
 	}
 
 	set_resources(resources) { this._p_car_resources = resources; }
+
+	/**
+	* Where the tracks of this car are looked at from, as a function which gives a point of the physics world: they are
+	* forgotten and not drawn when they are far from it. The screen follows one car, so the other cars give the position of
+	* that one: their tracks stay as long as the player can see them, wherever they are now. By default it is the car itself.
+	*/
+	set_viewpoint(viewpoint) { this._viewpoint = viewpoint; }
+
+	/** Wipe the tracks of the car (it starts again) */
+	clear_tracks() {
+		for (const manager of this._tire_tracks()) manager.tracks = [];
+	}
 
 	/** start : where the car starts and where it goes back to ({ position, angle }, the usual start by default) */
 	init_physics(physics_engine, { position = START_POSITION, angle = START_ANGLE } = {}) {
@@ -263,7 +276,7 @@ export class Car {
 		}
 
 		// TIRE TRACES
-		for (const manager of this._tire_tracks()) manager.update(this.get_position());
+		for (const manager of this._tire_tracks()) manager.update(this._viewpoint());
 
 		// STEERING
 		for (const joint of [this._p_joint_left, this._p_joint_right]) {
@@ -341,7 +354,7 @@ export class Car {
 	}
 
 	draw_tire_tracks(gc, scroll_x, scroll_y) {
-		for (const manager of this._tire_tracks()) manager.draw(gc, scroll_x, scroll_y, this.get_position());
+		for (const manager of this._tire_tracks()) manager.draw(gc, scroll_x, scroll_y, this._viewpoint());
 	}
 
 	/** x, y : position of the car on the screen */

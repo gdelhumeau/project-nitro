@@ -126,3 +126,25 @@ test("a car which is not active does not move and is not hit; active again, it i
 	assert.equal(parked.get_position().x, 112);
 	assert.ok(TIME_STEP > 0);
 });
+
+test("the tracks of another car stay as long as the screen of the player can see them, wherever that car has gone", () => {
+	const { engine, make } = empty_world();
+	const [player, other] = [make({ x: 100, y: -200 }), make({ x: 100, y: -160 })];
+	engine.add_car(player);
+	engine.add_car(other);
+	other.set_viewpoint(() => player.get_position());
+	other.tire_tracks_rl.add({ pos: { x: 105, y: -200 }, m: 0.5 });
+	other.tire_tracks_rl.add({ pos: { x: 300, y: -200 }, m: 0.5 });
+	// The other car goes 300 m away, much further than a track is kept from the car which made it
+	other.reset({ x: 390, y: -380 });
+	engine.step();
+	assert.equal(other.tire_tracks_rl.tracks.length, 1, "the track near the player is kept, the one 200 m from the player is forgotten");
+	assert.equal(other.tire_tracks_rl.tracks[0].pos.x, 105);
+	const drawn = [];
+	other.tire_tracks_rl.init({ set_alpha() {}, draw: (gc, x, y) => drawn.push([x, y]) });
+	other.tire_tracks_rl.add({ pos: { x: 105, y: -200 }, m: 0.5 });
+	other.draw_tire_tracks({}, 0, 0);
+	assert.equal(drawn.length, 1, "and it is drawn, though the car which made it is 300 m away");
+	other.clear_tracks();
+	assert.equal(other.tire_tracks_rl.tracks.length, 0);
+});

@@ -175,6 +175,8 @@ export class GameEngine {
 			if (!this._rival_cars.has(name)) {
 				const car = new Car();
 				car.init(this._trace_sprite);
+				// The tracks of the cars of the AI stay as long as the screen of the player shows them
+				car.set_viewpoint(() => this._car.get_position());
 				car.set_resources(this._rival_resources.get(file));
 				car.init_physics(this._physics_engine, { position: start, angle: -Math.PI / 2 });
 				this._rival_cars.set(name, car);
@@ -182,6 +184,7 @@ export class GameEngine {
 			const car = this._rival_cars.get(name);
 			car.set_active(true);
 			car.reset();
+			car.clear_tracks();
 			this._physics_engine.add_car(car);
 			const race = new Race(this._level.checkpoints);
 			this._rivals.push({ name, car, race, driver: new Driver(this._get_navigation(), race, SKILLS[this._skill]), px: this._point_of(car), fall_pause: 0 });

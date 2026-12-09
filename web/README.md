@@ -184,7 +184,9 @@ driving. The sound of the splash is made with the Web Audio API (`js/Sound.js`).
 The tags of the tiles play no part here.
 
 The skid tracks are not wiped any more while they can be seen: a track is
-forgotten only when it is more than 150 m from the car (`js/TireTrack.js`).
+forgotten only when it is more than 150 m from the car the screen follows
+(`js/TireTrack.js`): the tracks of the cars of the AI are kept as long as the
+player can see them, not as long as the car which made them is near.
 
 ## Tiles of oil, mud and spring
 
