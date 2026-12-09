@@ -11,7 +11,7 @@
 //
 // **********************************************************************
 
-import { World, Vec2, Box } from "../vendor/planck.mjs";
+import { World, Vec2, Box, Polygon } from "../vendor/planck.mjs";
 
 /** One metre of the physics world is 10 pixels. Its y axis goes up. */
 export const PIXELS_PER_METRE = 10;
@@ -44,11 +44,30 @@ export function tile_boxes(tile, rotation, col, row, tile_width, tile_height) {
 	});
 }
 
+/**
+* The polygons of walls of a map tile, in the physics world (metres, y going up):
+* the points of its picture, turned with the tile.
+*/
+export function tile_polygons(tile, rotation, col, row, tile_width, tile_height) {
+	const angle = rotation * Math.PI / 180;
+	const cos = Math.round(Math.cos(angle) * 1e9) / 1e9;
+	const sin = Math.round(Math.sin(angle) * 1e9) / 1e9;
+	return (tile.collision_polygons ?? []).map(({ points }) => points.map(([px, py]) => {
+		const dx = px - tile_width / 2;
+		const dy = py - tile_height / 2;
+		return {
+			x: col * tile_width / 10 + tile_width / 20 + (dx * cos - dy * sin) / 10,
+			y: -row * tile_height / 10 - tile_height / 20 - (dx * sin + dy * cos) / 10
+		};
+	}));
+}
+
 export class PhysicsEngine {
 
 	constructor() {
 		this._world = new World({ gravity: Vec2(0, 0), allowSleep: false });
 		this._boxes = [];
+		this._polygons = [];
 		this._level_bodies = [];
 		this._level = null;
 		this._p_car = null;
@@ -72,6 +91,13 @@ export class PhysicsEngine {
 
 	set_car(car) { this._p_car = car; }
 
+	_add_static_polygon(points) {
+		const body = this._world.createBody({ type: "static" });
+		body.createFixture({ shape: new Polygon(points.map(({ x, y }) => Vec2(x, y))) });
+		this._level_bodies.push(body);
+		return body;
+	}
+
 	_add_static_box(x, y, half_width, half_height, angle) {
 		const body = this._world.createBody({ position: Vec2(x, y), angle });
 		body.createFixture({ shape: new Box(half_width, half_height) });
@@ -84,6 +110,7 @@ export class PhysicsEngine {
 		for (const body of this._level_bodies) this._world.destroyBody(body);
 		const removed = new Set(this._level_bodies);
 		this._boxes = this._boxes.filter(({ body }) => !removed.has(body));
+		this._polygons = this._polygons.filter(({ body }) => !removed.has(body));
 		this._level_bodies = [];
 	}
 
@@ -108,6 +135,9 @@ export class PhysicsEngine {
 						const body = this._add_static_box(box.x, box.y, box.half_width, box.half_height, box.angle);
 						this.add_box(body, box.half_width, box.half_height, "blue");
 					}
+					for (const points of tile_polygons(tile, rotation, col, row, level.tiles_width, level.tiles_height)) {
+						this._polygons.push({ body: this._add_static_polygon(points), points, color: "blue" });
+					}
 				}
 			}
 		}
@@ -121,6 +151,14 @@ export class PhysicsEngine {
 
 	/** Debug view : the outline of every box */
 	draw(gc, scroll_x, scroll_y) {
+		for (const { points, color } of this._polygons) {
+			gc.beginPath();
+			for (const { x, y } of points) gc.lineTo(x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y);
+			gc.closePath();
+			gc.strokeStyle = color;
+			gc.lineWidth = 1;
+			gc.stroke();
+		}
 		for (const { body, half_width, half_height, color } of this._boxes) {
 			const corners = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([sx, sy]) =>
 				body.getWorldPoint(Vec2(sx * half_width, sy * half_height)));

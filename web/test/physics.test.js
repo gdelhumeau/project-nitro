@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CL_InputContext, CL_KEY_UP, CL_KEY_DOWN, CL_KEY_LEFT, CL_KEY_RIGHT } from "../js/clanlib.js";
-import { PhysicsEngine, tile_boxes } from "../js/PhysicsEngine.js";
+import { PhysicsEngine, tile_boxes, tile_polygons } from "../js/PhysicsEngine.js";
 import { Car } from "../js/Car.js";
 import { scroll_axis } from "../js/WorldDisplay.js";
 import { box_from_wall } from "../js/Boxes.js";
@@ -356,4 +356,24 @@ test("a car stops against a wall in biais, and slides along it rather than going
 	const { car, drive } = new_car(level);
 	drive(3, CL_KEY_UP);
 	assert.ok(car.get_position().x < 41, "the car did not go through: x = " + car.get_position().x);
+});
+
+test("a polygon of walls turns with its tile, in the physics world", () => {
+	// The triangle of the top left corner of a tile of 50 pixels
+	const corner = { collision_polygons: [{ points: [[0, 0], [30, 0], [0, 30]] }] };
+	const at = (rotation) => tile_polygons(corner, rotation, 2, 1, 50, 50)[0].map(({ x, y }) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+	// The tile at column 2, row 1 is from x 10 to 15 m, from y -5 to -10 m
+	assert.deepEqual(at(0), [[10, -5], [13, -5], [10, -8]]);
+	assert.deepEqual(at(90), [[15, -5], [15, -8], [12, -5]], "the top left corner goes to the top right");
+	assert.deepEqual(at(180), [[15, -10], [12, -10], [15, -7]]);
+});
+
+test("a car stops against a triangle of walls and does not go through", () => {
+	const level = new Level();
+	const cells = Array.from({ length: 10 }, (_, row) => Array.from({ length: 40 }, (_, col) => (row >= 5 && row <= 6 && col === 7) ? [0, 0] : null));
+	level.load_json({ version: 1, tileset: "t", cols: 40, rows: 10, cells },
+		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png", collision_polygons: [{ points: [[0, 0], [50, 0], [50, 50], [0, 50]] }] }] });
+	const { car, drive } = new_car(level);
+	drive(3, CL_KEY_UP);
+	assert.ok(car.get_position().x < 36, "x = " + car.get_position().x);
 });

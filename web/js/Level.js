@@ -26,7 +26,7 @@ function tile_number(id) {
 
 function read_tile(element, index, warnings) {
 	if (tile_number(element.getAttribute("id")) !== index) throw new Error("Error with tile ID " + index);
-	const tile = { image_file: element.getAttribute("image"), collision_boxes: [], zones: [] };
+	const tile = { image_file: element.getAttribute("image"), collision_boxes: [], collision_polygons: [], zones: [] };
 	for (const collisions of child_elements(element, "collisions")) {
 		for (const collision of child_elements(collisions)) {
 			if (collision.tagName === "collision-box") {
@@ -99,6 +99,8 @@ export class Level {
 				image_file: tile.image,
 				tags: tile.tags ?? [],
 				collision_boxes: (tile.collision_boxes ?? []).map(({ x, y, width, height, angle }) => ({ x, y, width, height, angle: angle ?? 0 })),
+				// Convex polygons of walls: { points: [[x, y], ...] } in pixels of the picture
+				collision_polygons: (tile.collision_polygons ?? []).map(({ points }) => ({ points: points.map(([x, y]) => [x, y]) })),
 				// Where the tile is water, oil or mud: rectangles of its picture, in pixels
 				zones: (tile.zones ?? []).map((zone) => {
 					const error = zone_error(zone, tileset.tile_width, tileset.tile_height);
@@ -211,6 +213,36 @@ export class Level {
 		const boxes = this.tiles[index].collision_boxes;
 		if (boxes.length) this._tileset.tiles[index].collision_boxes = boxes.map((box) => ({ ...box }));
 		else delete this._tileset.tiles[index].collision_boxes;
+	}
+
+	/** Add a polygon of walls to a tile ({ points }); returns its number in the tile */
+	add_tile_polygon(index, polygon) {
+		const polygons = this._polygons_of(index);
+		polygons.push({ points: polygon.points.map(([x, y]) => [x, y]) });
+		this._write_polygons(index);
+		return polygons.length - 1;
+	}
+
+	insert_tile_polygon(index, number, polygon) {
+		this._polygons_of(index).splice(number, 0, { points: polygon.points.map(([x, y]) => [x, y]) });
+		this._write_polygons(index);
+	}
+
+	remove_tile_polygon(index, number) {
+		const [polygon] = this._polygons_of(index).splice(number, 1);
+		this._write_polygons(index);
+		return polygon;
+	}
+
+	_polygons_of(index) {
+		if (!this.tiles[index]) throw new Error("No tile " + index);
+		return this.tiles[index].collision_polygons;
+	}
+
+	_write_polygons(index) {
+		const polygons = this.tiles[index].collision_polygons;
+		if (polygons.length) this._tileset.tiles[index].collision_polygons = polygons.map(({ points }) => ({ points: points.map(([x, y]) => [x, y]) }));
+		else delete this._tileset.tiles[index].collision_polygons;
 	}
 
 	/** Give a tile its tags (free words, which the game reads to give an effect to the tile) */

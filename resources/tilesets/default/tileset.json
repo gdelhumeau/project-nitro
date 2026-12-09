@@ -43,7 +43,7 @@
 		{"image":"tiles/TID_037.png","tags":["pavement"]},
 		{"image":"tiles/TID_038.png","tags":["pavement"]},
 		{"image":"tiles/TID_039.png","tags":["pavement"]},
-		{"image":"tiles/TID_040.png","tags":["pavement"],"collision_boxes":[{"x":25,"y":25,"width":70.71,"height":4,"angle":-45}]},
+		{"image":"tiles/TID_040.png","tags":["pavement"],"collision_polygons":[{"points":[[0,0],[50,0],[0,50]]}]},
 		{"image":"tiles/TID_041.png","tags":["pavement"]},
 		{"image":"tiles/TID_042.png","tags":["pavement"]},
 		{"image":"tiles/TID_043.png","tags":["pavement"]},

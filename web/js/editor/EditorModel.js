@@ -12,12 +12,12 @@
 // **********************************************************************
 
 import { ZONE_SNAP, zone_at } from "../Zones.js";
-import { box_contains, box_from_corners, box_from_wall } from "../Boxes.js";
+import { box_contains, box_from_corners, box_from_wall, convex_hull, polygon_contains } from "../Boxes.js";
 
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
 
-const kind = (entry) => entry.cells ? "cells" : entry.tags ? "tags" : entry.boxes ? "boxes" : "zones";
+const kind = (entry) => entry.cells ? "cells" : entry.tags ? "tags" : (entry.boxes || entry.polygons) ? "boxes" : "zones";
 
 const same_cell = (a, b) => (a === null || b === null) ? a === b : a[0] === b[0] && a[1] === b[1];
 
@@ -210,10 +210,27 @@ export class EditorModel {
 	/** A wall from one point to another, with a thickness: a box which can be turned any way */
 	add_box_wall(from, to, thickness) { return this.add_box(box_from_wall(from, to, thickness)); }
 
-	/** Erase the box of the tile in the hand at a point of its picture (the last drawn, which is seen on top); false when there is none */
+	/**
+	* A polygon of walls on the tile in the hand, with the points which were clicked: it is the convex
+	* hull of them, as the physics takes no other. False when they make no surface.
+	*/
+	add_polygon(points) {
+		const hull = convex_hull(points);
+		if (this.tile === null || !hull.length) return false;
+		const polygon = { points: hull };
+		this._record({ polygons: { op: "add", tile: this.tile, index: this.level.add_tile_polygon(this.tile, polygon), polygon } });
+		return true;
+	}
+
+	/** Erase the box or the polygon of the tile in the hand at a point of its picture (the last drawn, which is seen on top); false when there is none */
 	remove_box_at(x, y) {
 		if (this.tile === null) return false;
-		const boxes = this.level.tiles[this.tile].collision_boxes;
+		const { collision_boxes: boxes, collision_polygons: polygons } = this.level.tiles[this.tile];
+		const polygon = polygons.findLastIndex((p) => polygon_contains(p, x, y));
+		if (polygon >= 0) {
+			this._record({ polygons: { op: "remove", tile: this.tile, index: polygon, polygon: this.level.remove_tile_polygon(this.tile, polygon) } });
+			return true;
+		}
 		const index = boxes.findLastIndex((box) => box_contains(box, x, y));
 		if (index < 0) return false;
 		this._record({ boxes: { op: "remove", tile: this.tile, index, box: this.level.remove_tile_box(this.tile, index) } });
@@ -255,6 +272,10 @@ export class EditorModel {
 			for (const change of entry.cells) this.level.set_cell(change.col, change.row, change[side]);
 		} else if (entry.tags) {
 			this.level.set_tags(entry.tags.index, entry.tags[side]);
+		} else if (entry.polygons) {
+			const { op, tile, index, polygon } = entry.polygons;
+			if ((op === "add") === (side === "before")) this.level.remove_tile_polygon(tile, index);
+			else this.level.insert_tile_polygon(tile, index, polygon);
 		} else if (entry.boxes) {
 			const { op, tile, index, box } = entry.boxes;
 			if ((op === "add") === (side === "before")) this.level.remove_tile_box(tile, index);

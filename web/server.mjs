@@ -75,7 +75,7 @@ export function check_tileset(root, name, data) {
 	if (!Array.isArray(data.tiles) || data.tiles.length > 10000) throw new Refused("Invalid tiles");
 	for (const [index, tile] of data.tiles.entries()) {
 		const what = "tile " + index;
-		only_keys(tile, ["image", "tags", "collision_boxes", "collision_lines", "zones"], what);
+		only_keys(tile, ["image", "tags", "collision_boxes", "collision_lines", "collision_polygons", "zones"], what);
 		if (typeof tile.image !== "string" || !/^tiles\/TID_\d{3,}\.png$/.test(tile.image)
 			|| !existsSync(join(root, "resources", "tilesets", name, tile.image))) {
 			throw new Refused(what + ": unknown picture");
@@ -91,6 +91,13 @@ export function check_tileset(root, name, data) {
 		for (const [i, zone] of (tile.zones ?? []).entries()) {
 			const error = zone_error(zone, data.tile_width, data.tile_height);
 			if (error) throw new Refused(what + ": zone " + i + ": " + error);
+		}
+		if (tile.collision_polygons !== undefined && (!Array.isArray(tile.collision_polygons) || tile.collision_polygons.length > 100)) throw new Refused(what + ": invalid polygons");
+		for (const polygon of tile.collision_polygons ?? []) {
+			only_keys(polygon, ["points"], what + " polygon");
+			const ok = Array.isArray(polygon.points) && polygon.points.length >= 3 && polygon.points.length <= 12
+				&& polygon.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(is_number));
+			if (!ok) throw new Refused(what + ": invalid polygon");
 		}
 		for (const line of tile.collision_lines ?? []) {
 			only_keys(line, ["x1", "y1", "x2", "y2"], what + " line");

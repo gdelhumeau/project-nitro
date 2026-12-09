@@ -361,3 +361,22 @@ test("erasing a box takes the one on top under the point, turned as it is, and a
 	m.mark_tileset_saved();
 	assert.equal(m.modified, false);
 });
+
+test("a polygon of walls is the hull of the points clicked, and is undone and erased like a box", () => {
+	const m = model();
+	m.tile = 2;
+	assert.equal(m.add_polygon([[0, 0], [30, 0]]), false, "two points are no surface");
+	assert.equal(m.add_polygon([[0, 0], [40, 0], [0, 40]]), true);
+	assert.equal(m.level.tiles[2].collision_polygons.length, 1);
+	assert.equal(m.level.to_tileset_json().tiles[2].collision_polygons[0].points.length, 3);
+	assert.equal(m.tileset_modified, true);
+	assert.equal(m.undo(), "boxes");
+	assert.equal(m.level.tiles[2].collision_polygons.length, 0);
+	assert.equal("collision_polygons" in m.level.to_tileset_json().tiles[2], false, "no polygon, no key");
+	m.redo();
+	assert.equal(m.remove_box_at(35, 35), false, "outside of the triangle");
+	assert.equal(m.remove_box_at(10, 10), true);
+	assert.equal(m.level.tiles[2].collision_polygons.length, 0);
+	m.undo();
+	assert.equal(m.level.tiles[2].collision_polygons.length, 1, "back");
+});

@@ -113,3 +113,9 @@ test("the water of the game is in its tiles: all of tile 91, the left 32 pixels 
 	assert.deepEqual(tileset.tiles[193].zones, [{ type: "water", x: 0, y: 0, width: 32, height: 50 }]);
 	for (const [index, tile] of tileset.tiles.entries()) for (const zone of tile.zones ?? []) assert.equal(zone_error(zone, 50, 50), null, "tile " + index);
 });
+
+test("the diagonal tile 40 is walled on its grey side, with a polygon which covers the whole triangle", async () => {
+	const { readFileSync } = await import("node:fs");
+	const tileset = JSON.parse(readFileSync(new URL("../../resources/tilesets/default/tileset.json", import.meta.url), "utf8"));
+	assert.deepEqual(tileset.tiles[40].collision_polygons, [{ points: [[0, 0], [50, 0], [0, 50]] }]);
+});

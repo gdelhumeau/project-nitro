@@ -118,6 +118,11 @@ the tile set it uses.
   rotation of a tile. A wall in biais, like the diagonal of tile 40, is a thin
   box with an angle. The angle turns with the tile on the map. (The C++ game
   ignored the angle; none of the 213 original tiles had one.)
+* A tile can also have `collision_polygons`: `{"points": [[x, y], ...]}` in
+  pixels of the picture, from 3 to 12 corners, convex (the editor keeps the
+  convex hull of the corners clicked). For a wall which is a triangle, like the
+  grey side of the diagonal tile 40, which a rectangle cannot cover. They turn
+  with the tile.
 * Not read by the game: `collision_lines` (ignored, as in the C++ game). They
   are kept so that nothing is lost.
 
@@ -184,7 +189,7 @@ tried as it is on the screen, saved or not.
 | Show the whole map                  | 0, or *Fit*                                       |
 | Give or take away a tag of a tile   | right panel, for the tile in the hand: type a tag and Enter, × to remove it |
 | Draw the zones of a tile            | right panel, *Zones*, for the tile in the hand: choose water, oil or mud, then drag a rectangle on the big tile; *erase*, or Shift, removes the zone under the mouse |
-| Draw the collision boxes of a tile  | right panel, *Collisions*: *wall* (drag from one end to the other, with a thickness: any direction), *rectangle*, or *erase* (or Shift) |
+| Draw the collision boxes of a tile  | right panel, *Collisions*: *wall* (drag from one end to the other, with a thickness: any direction), *rectangle*, *polygon* (click the corners, double-click or click the first one to close) or *erase* (or Shift) |
 | Show the zones on the map           | Z, or *Zones*                                     |
 | Undo, redo                          | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y           |
 | Show the collision boxes, the grid  | B, G                                              |

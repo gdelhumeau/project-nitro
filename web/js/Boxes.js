@@ -55,3 +55,37 @@ export function box_corners({ x, y, width, height, angle = 0 }) {
 		return [x + lx * cos - ly * sin, y + lx * sin + ly * cos];
 	});
 }
+
+/************************** Polygons **************************/
+
+/** The most vertices of a polygon (the limit of the physics engine) */
+export const MAX_POLYGON_POINTS = 12;
+
+const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+
+/**
+* The convex hull of some points of the picture of a tile (a polygon of the
+* walls is convex: the physics engine takes no other), turning clockwise on the
+* screen; [] when the points make no surface.
+*/
+export function convex_hull(points) {
+	const sorted = [...new Map(points.map((p) => [p.join(), p])).values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+	if (sorted.length < 3) return [];
+	const half = (list) => {
+		const hull = [];
+		for (const p of list) {
+			while (hull.length >= 2 && cross(hull.at(-2), hull.at(-1), p) <= 0) hull.pop();
+			hull.push(p);
+		}
+		hull.pop();
+		return hull;
+	};
+	const hull = [...half(sorted), ...half([...sorted].reverse())];
+	return hull.length >= 3 ? hull : [];
+}
+
+/** Is a point of the picture in the polygon ({ points }, convex) ? */
+export function polygon_contains({ points }, x, y) {
+	const turns = points.map((p, i) => cross(p, points[(i + 1) % points.length], [x, y]));
+	return turns.every((t) => t >= 0) || turns.every((t) => t <= 0);
+}

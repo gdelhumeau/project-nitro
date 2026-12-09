@@ -37,3 +37,21 @@ test("the corners of a turned box", () => {
 	const expected = [[15, 0], [15, 20], [5, 20], [5, 0]];
 	corners.forEach(([x, y], i) => { close(x, expected[i][0], "x" + i); close(y, expected[i][1], "y" + i); });
 });
+
+import { convex_hull, polygon_contains } from "../js/Boxes.js";
+
+test("the hull of the points of a polygon is convex, and a polygon with no surface is nothing", () => {
+	assert.deepEqual(convex_hull([[0, 0], [40, 0], [0, 40]]).length, 3);
+	assert.equal(convex_hull([[0, 0], [40, 0], [40, 40], [0, 40], [20, 20]]).length, 4, "the point inside is dropped");
+	assert.equal(convex_hull([[0, 0], [10, 10], [20, 20]]).length, 0, "aligned points");
+	assert.equal(convex_hull([[0, 0], [0, 0], [5, 5]]).length, 0, "two points");
+	const dent = convex_hull([[0, 0], [50, 0], [25, 10], [50, 50], [0, 50]]);
+	assert.equal(dent.length, 4, "the dent of a concave drawing is filled");
+});
+
+test("a point is in a polygon, whichever way it was drawn", () => {
+	const triangle = { points: convex_hull([[0, 0], [40, 0], [0, 40]]) };
+	assert.equal(polygon_contains(triangle, 10, 10), true);
+	assert.equal(polygon_contains(triangle, 30, 30), false);
+	assert.equal(polygon_contains(triangle, 41, 0), false);
+});

@@ -13,7 +13,7 @@
 
 import { EditorModel, normalize_tag } from "./EditorModel.js";
 import { level_text, tileset_text } from "../../tools/json_format.mjs";
-import { tile_boxes } from "../PhysicsEngine.js";
+import { tile_boxes, tile_polygons } from "../PhysicsEngine.js";
 import { ZONE_TYPES } from "../Zones.js";
 import { box_from_corners, box_from_wall } from "../Boxes.js";
 
@@ -65,8 +65,10 @@ export class Editor {
 		/** What is edited on the tile in the hand: "zones" or "boxes" (the collision boxes) */
 		this._edit_mode = "zones";
 		/** The tool for the boxes: "rect", "wall" (a segment and a thickness: any direction) or "erase" */
-		this._box_tool = "wall";
+		this._box_tool = "polygon";
 		this._thickness = 4;
+		/** The points of the polygon being drawn, and where the mouse is: { points, cursor } or null */
+		this._polygon = null;
 		this._point = null;
 		this._message = "";
 		this._build_page();
@@ -137,16 +139,17 @@ export class Editor {
 		this._thickness_input = element("input", { type: "number", min: 1, max: 50, value: this._thickness, title: "Thickness of a wall, in pixels",
 			oninput: () => { this._thickness = Math.max(1, Math.min(50, Number(this._thickness_input.value) || 1)); } });
 		this._box_tools = element("div", { className: "types" },
-			...[["wall", "wall", "Drag from one end of a wall to the other: it can go any way, like the diagonal of tile 40"],
+			...[["polygon", "polygon", "Click the corners of a wall; double-click, or click the first corner, to close it. For a triangle of wall, like the grey side of tile 40"],
+				["wall", "wall", "Drag from one end of a wall to the other: it can go any way, with a thickness"],
 				["rect", "rectangle", "Drag between two corners: a box which is not turned"],
 				["erase", "erase", "Click a box to remove it (Shift does it too)"]].map(([tool, label, title]) => {
-				const choice = element("button", { type: "button", className: "zone box-" + tool, textContent: label, title, onclick: () => { this._box_tool = tool; this._refresh(); } });
+				const choice = element("button", { type: "button", className: "zone box-" + tool, textContent: label, title, onclick: () => { this._box_tool = tool; this._polygon = null; this._refresh(); } });
 				choice.dataset.tool = tool;
 				return choice;
 			}),
 			element("label", { className: "thickness" }, "thickness ", this._thickness_input));
 		this._edit_tabs = element("div", { className: "tabs" }, ...[["zones", "Zones"], ["boxes", "Collisions"]].map(([mode, label]) => {
-			const tab = element("button", { type: "button", textContent: label, onclick: () => { this._edit_mode = mode; this._zone_drag = null; this._refresh(); } });
+			const tab = element("button", { type: "button", textContent: label, onclick: () => { this._edit_mode = mode; this._zone_drag = null; this._polygon = null; this._refresh(); } });
 			tab.dataset.mode = mode;
 			return tab;
 		}));
@@ -255,8 +258,9 @@ export class Editor {
 		for (const choice of this._zone_types.children) choice.classList.toggle("selected", choice.dataset.type === String(model.zone_type ?? ""));
 		for (const choice of this._box_tools.querySelectorAll("button")) choice.classList.toggle("selected", choice.dataset.tool === this._box_tool);
 		this._thickness_input.parentElement.style.display = this._box_tool === "wall" ? "" : "none";
+		if (!boxes) this._polygon = null;
 		this._edit_help.textContent = boxes
-			? "Walls the car bumps into. Drag along a wall: it can go in any direction, and it turns with the tile on the map (B shows them)."
+			? "Walls the car bumps into. They turn with the tile on the map (B shows them). A polygon is always convex: the car cannot be in a dent."
 			: "Where the tile is water, oil or mud: drag a rectangle on it. The last one drawn wins; zones turn with the tile (Z shows them).";
 		this._draw_zone_canvas();
 	}
@@ -464,7 +468,8 @@ export class Editor {
 			else if (command && key === "y") this._act(e, () => this._redo());
 			else if (command && key === "s") this._act(e, () => this.save());
 			else if (command || e.altKey) return;
-			else if (key === "escape" && this._drag) this._act(e, () => { this._drag = null; this._refresh(); });
+			else if (key === "escape" && (this._drag || this._polygon)) this._act(e, () => { this._drag = null; this._polygon = null; this._refresh(); });
+			else if (key === "enter" && this._polygon) this._act(e, () => this._close_polygon());
 			else if (key === "z") this._act(e, () => { this._show_zones = !this._show_zones; });
 			else if (key === "r") this._act(e, () => this._rotate(e.shiftKey ? -90 : 90));
 			else if (key === "b") this._act(e, () => { this._show_boxes = !this._show_boxes; });
@@ -578,6 +583,8 @@ export class Editor {
 		gc.scale(scale, scale);
 		this._fill_zones(gc, tile.zones, boxes ? 0.45 : 1, line);
 		this._stroke_boxes(gc, tile.collision_boxes, boxes ? 1 : 0.5, line, boxes);
+		this._stroke_polygons(gc, tile.collision_polygons.map(({ points }) => points), boxes ? 1 : 0.5, line, boxes);
+		if (this._polygon) this._draw_polygon_in_progress(gc, line);
 		if (this._zone_drag) {
 			const { from, to } = this._zone_drag;
 			gc.setLineDash([3, 2]);
@@ -594,6 +601,48 @@ export class Editor {
 	/** The box which the tool in the hand would make between two points of the picture */
 	_box_between(from, to) {
 		return this._box_tool === "rect" ? box_from_corners(from, to) : box_from_wall(from, to, this._thickness);
+	}
+
+	/** Polygons (lists of points) in the coordinates of the context */
+	_stroke_polygons(gc, polygons, alpha, line_width, filled) {
+		gc.globalAlpha = alpha;
+		gc.strokeStyle = "#4af";
+		gc.fillStyle = "rgba(60, 160, 255, 0.35)";
+		gc.lineWidth = line_width;
+		for (const points of polygons) {
+			gc.beginPath();
+			points.forEach(([x, y], i) => i ? gc.lineTo(x, y) : gc.moveTo(x, y));
+			gc.closePath();
+			if (filled) gc.fill();
+			gc.stroke();
+		}
+		gc.globalAlpha = 1;
+	}
+
+	/** The corners clicked so far, joined, and a line to the mouse */
+	_draw_polygon_in_progress(gc, line) {
+		const { points, cursor } = this._polygon;
+		gc.strokeStyle = "#fc0";
+		gc.fillStyle = "#fc0";
+		gc.lineWidth = line;
+		gc.setLineDash([3, 2]);
+		gc.beginPath();
+		points.forEach(([x, y], i) => i ? gc.lineTo(x, y) : gc.moveTo(x, y));
+		if (cursor) gc.lineTo(...cursor);
+		gc.stroke();
+		gc.setLineDash([]);
+		for (const [x, y] of points) {
+			gc.beginPath();
+			gc.arc(x, y, line * 1.5, 0, 2 * Math.PI);
+			gc.fill();
+		}
+	}
+
+	/** The polygon being drawn is finished (or given up when it makes no surface) */
+	_close_polygon() {
+		if (this._polygon) this.model.add_polygon(this._polygon.points);
+		this._polygon = null;
+		this._refresh();
 	}
 
 	/** Boxes in the coordinates of the context: the rectangle, turned around its centre */
@@ -625,8 +674,17 @@ export class Editor {
 			if (e.button !== 0 || this.model.tile === null) return;
 			canvas.setPointerCapture(e.pointerId);
 			if (this._edit_mode === "boxes") {
-				if (e.shiftKey || this._box_tool === "erase") this.model.remove_box_at(...point(e));
-				else this._zone_drag = { from: snap(e), to: snap(e) };
+				if (e.shiftKey || this._box_tool === "erase") {
+					this.model.remove_box_at(...point(e));
+				} else if (this._box_tool === "polygon") {
+					const clicked = snap(e);
+					const points = this._polygon?.points ?? [];
+					// Clicking the first corner again closes the polygon
+					if (points.length >= 3 && Math.hypot(clicked[0] - points[0][0], clicked[1] - points[0][1]) < 3) this._close_polygon();
+					else this._polygon = { points: [...points, clicked], cursor: clicked };
+				} else {
+					this._zone_drag = { from: snap(e), to: snap(e) };
+				}
 			} else if (e.shiftKey || this.model.zone_type === null) {
 				this.model.remove_zone_at(...point(e));
 			} else {
@@ -634,7 +692,12 @@ export class Editor {
 			}
 			this._refresh();
 		});
+		canvas.addEventListener("dblclick", () => this._close_polygon());
 		canvas.addEventListener("pointermove", (e) => {
+			if (this._polygon) {
+				this._polygon.cursor = snap(e);
+				this._refresh();
+			}
 			if (!this._zone_drag) return;
 			this._zone_drag.to = snap(e);
 			this._refresh();
@@ -702,6 +765,15 @@ export class Editor {
 						gc.rotate(-box.angle);
 						gc.strokeRect(-box.half_width * 10 * zoom, -box.half_height * 10 * zoom, box.half_width * 20 * zoom, box.half_height * 20 * zoom);
 						gc.restore();
+					}
+					for (const points of tile_polygons(tile, rotation, col, row, level.tiles_width, level.tiles_height)) {
+						gc.beginPath();
+						points.forEach(({ x, y }, i) => {
+							const screen = [(x * 10 - scroll_x) * zoom, (-y * 10 - scroll_y) * zoom];
+							if (i) gc.lineTo(...screen); else gc.moveTo(...screen);
+						});
+						gc.closePath();
+						gc.stroke();
 					}
 				}
 			}
