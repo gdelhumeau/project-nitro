@@ -57,7 +57,14 @@ finite numbers, a gate shorter than 1 pixel.
 through a save and a load; the editor can add, move, remove and reorder them and
 undo each.
 
-## 2. Race tracking
+## 2. Race tracking (done)
+
+Done in `js/Race.js` and `GameEngine`. What was decided while writing it:
+the car starts before or on the start line, and the first gate it has to
+cross is gate 2 (crossing gate 1 first counts for nothing); the car is put back
+**facing the way of the last gate**, not towards the next one, which can be round a
+corner and point through a wall; R does it by hand for now. A move of the car by
+the game (a fall in the water, R) is not a walk through the gates.
 
 For each car: the lap, the next gate, and a **progress** = (lap, gate, distance
 to the next gate). Comparing progress gives who leads.

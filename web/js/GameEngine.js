@@ -18,6 +18,7 @@ import { CarResources } from "./CarResources.js";
 import { Car } from "./Car.js";
 import { Level } from "./Level.js";
 import { Editor } from "./editor/Editor.js";
+import { Race, facing_angle } from "./Race.js";
 import { play_boing, play_splash } from "./Sound.js";
 
 const RESOURCES = "../resources/";
@@ -42,6 +43,8 @@ export class GameEngine {
 		this._key_physics = new KeyboardKey([CL_KEY_F7, CL_KEY_P]);
 		this._key_fullscreen = new KeyboardKey([CL_KEY_F11, CL_KEY_F]);
 		this._key_editor = new KeyboardKey(["KeyE"]);
+		/** R: the car goes back to the last gate it crossed */
+		this._key_back = new KeyboardKey(["KeyR"]);
 		/** The splashes of the car which fell in the water: where (pixels of the map) and for how long */
 		this._splashes = [];
 		/** Seconds before the car can fall again */
@@ -71,6 +74,7 @@ export class GameEngine {
 		this._world_display.set_main_car(this._car);
 
 		this._level = level;
+		this._start_race();
 		this._editor = new Editor({ level, name: level_name, window: this._window, on_play: () => this.play() });
 	}
 
@@ -80,9 +84,30 @@ export class GameEngine {
 		this._editor.hide();
 		this._physics_engine.init_level(this._level);
 		this._car.reset();
+		this._start_race();
 		this._splashes = [];
 		this._fall_pause = 0;
 		this._pending_time = 0;
+	}
+
+	/** The course of the level (its checkpoints) begins again, with the car at the start */
+	_start_race() {
+		this._race = new Race(this._level.checkpoints);
+		this._car_px = this._car_point();
+	}
+
+	/** Where the car is on the map, in pixels (y going down) */
+	_car_point() {
+		const { x, y } = this._car.get_position();
+		return [x * PIXELS_PER_METRE, -y * PIXELS_PER_METRE];
+	}
+
+	/** The car goes back to the last gate it crossed, still, facing the way of the course */
+	put_back() {
+		if (!this._race.active) return;
+		const { x, y, direction } = this._race.recovery();
+		this._car.reset({ x: x / PIXELS_PER_METRE, y: -y / PIXELS_PER_METRE }, facing_angle(direction));
+		this._car_px = this._car_point();
 	}
 
 	/** The car is in the water: plouf, and it goes back where it was a moment ago */
@@ -90,6 +115,8 @@ export class GameEngine {
 		const at = this._car.recover();
 		this._fall_pause = FALL_PAUSE;
 		this._splashes.push({ x: at.x * PIXELS_PER_METRE, y: -at.y * PIXELS_PER_METRE, age: 0 });
+		// It was moved: this is not a walk through the gates
+		this._car_px = this._car_point();
 		play_splash();
 	}
 
@@ -126,6 +153,7 @@ export class GameEngine {
 			return;
 		}
 		this._car.events(ic);
+		if (this._key_back.get(ic)) this.put_back();
 		if (this._key_physics.get(ic)) this._show_physics = !this._show_physics;
 		if (this._key_fullscreen.get(ic)) this._window.toggle_fullscreen();
 		this._window.end_frame();
@@ -140,6 +168,9 @@ export class GameEngine {
 			// A pause between two falls: a car put in the water by a level which starts in it must not splash 80 times a second
 			if (this._car.is_in_water() && this._fall_pause === 0) this._fall();
 			if (this._car.take_bounce()) play_boing();
+			const here = this._car_point();
+			this._race.update(this._car_px, here);
+			this._car_px = here;
 			this._pending_time -= TIME_STEP;
 		}
 
@@ -195,6 +226,10 @@ export class GameEngine {
 		gc.textBaseline = "top";
 		gc.fillText(String(this._framerate), 10, 30);
 		gc.fillText(this._car.get_speed().toFixed(2), 10, 60);
+		if (this._race.active) {
+			const { lap, next, gates } = this._race;
+			gc.fillText("Lap " + (lap + 1) + " · next gate " + (next + 1) + "/" + gates.length, 10, 90);
+		}
 		this._window.display();
 	}
 }

@@ -35,6 +35,7 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Turn         | Left, Right | Left stick    |
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
+| Back to the last gate | R |                 |
 
 On a touch screen, there are two sticks, as on the transmitter of a radio
 controlled car. The left thumb steers: the further from the centre, the more the
@@ -116,8 +117,9 @@ the tile set it uses.
   `{"a": [x, y], "b": [x, y]}`, whole pixels of the map. A gate is a segment;
   the first one is the start and finish line; the way of the course is to the
   left of the walk from `a` to `b` (y going down). At most 100. They belong to
-  the level, not to the tiles. Nothing in the game reads them yet: see
-  [`ROADMAP.md`](ROADMAP.md).
+  the level, not to the tiles. The game follows them (`js/Race.js`): the screen
+  says the lap and the next gate, and R puts the car back on the last gate it
+  crossed, still, facing the way of the course. See [`ROADMAP.md`](ROADMAP.md).
 * A tile can have `zones` (optional), like its collision boxes: rectangles of
   its picture, in pixels (`x`, `y`, `width`, `height`, from the top left), with
   a type: `water`, `oil`, `mud` or `spring`. They are what changes how the car behaves,
