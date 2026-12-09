@@ -504,6 +504,8 @@ export class GameEngine {
 		this._effects.list = [];
 		this._rockets = new Rockets();
 		this._reload.clear();
+		// Without a countdown (no course): the same wait from the start
+		this._reload.set(this._car, ROCKET_RELOAD);
 	}
 
 	/** The car is in the water: plouf, and it goes back where it was a moment ago */
@@ -584,7 +586,11 @@ export class GameEngine {
 				// On the grid: every car holds still until the start (no brake: at rest it would back the car up)
 				for (const { car } of this._entries()) car.drive({ gas: 0, brake: 0, steering: 0 });
 				this._countdown -= TIME_STEP;
-				if (this._countdown <= 0) this._go = GO_TIME;
+				if (this._countdown <= 0) {
+					this._go = GO_TIME;
+					// No rocket in the first seconds of the race: every car has to load it first
+					for (const { car } of this._entries()) this._reload.set(car, ROCKET_RELOAD);
+				}
 			} else {
 				this._go = Math.max(0, this._go - TIME_STEP);
 				if (this._pilot && !this._is_out(this._car)) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
