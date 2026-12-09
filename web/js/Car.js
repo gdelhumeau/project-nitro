@@ -30,9 +30,9 @@ export function steering_lock(speed) {
 const START_POSITION = Vec2(30, -30);
 const START_ANGLE = -Math.PI / 2;
 const SEUIL_SENSIBILITE_JOYSTICK = 0.5;
-const ENGINE_FORCE = 700;
+const ENGINE_FORCE = 340;
 /** The turbo: the engine pushes this many times harder, even with no gas */
-const BOOST_FACTOR = 2.6;
+const BOOST_FACTOR = 1.7;
 const BRAKE_FORCE = 500;
 /**
 * Drifting: the rear wheels keep this part of their sideways speed at each step when the driver lets them slide
@@ -56,7 +56,10 @@ const OIL_SPIN = 12;
 /** The tires stay slick this long after they leave the oil (s), as the oil is on them */
 const OIL_SLICK_TIME = 0.9;
 /** Spring: the car is thrown away from it, at this speed (m/s) at least or 1.2 times its own, and it can be thrown again after a moment */
-const SPRING_SPEED = 55;
+const SPRING_SPEED = 34;
+/** A tire starts to slide sideways above this speed (m/s), and leaves a trace when it slides sideways faster than SLIDE_TRACE (m/s, after the grip) */
+const SLIDE_SPEED = 20;
+const SLIDE_TRACE = 2;
 const SPRING_PAUSE = 0.4;
 const SPRING_SPIN = 7;
 /** Mud: each wheel in it is pulled back with this force for each m/s of its speed */
@@ -412,10 +415,10 @@ export class Car {
 		} else if (on_oil) {
 			// A tire doesn't grip: the sideways speed fades slowly, and it leaves no trace
 			local_velocity.x *= OIL_SIDEWAYS_KEPT;
-		} else if (local_velocity.length() > 30 && delta_time > 0) {
+		} else if (local_velocity.length() > SLIDE_SPEED && delta_time > 0) {
 			local_velocity.x *= 35 * delta_time;
-			if (Math.abs(local_velocity.x) > 10) {
-				tracks.add(new TireTrack(body.getPosition(), Math.abs(local_velocity.x) / 30));
+			if (Math.abs(local_velocity.x) > SLIDE_TRACE) {
+				tracks.add(new TireTrack(body.getPosition(), Math.min(1, Math.abs(local_velocity.x) / (3 * SLIDE_TRACE))));
 			}
 		} else {
 			local_velocity.x = 0;

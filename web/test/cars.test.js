@@ -113,7 +113,7 @@ test("a car which is not active does not move and is not hit; active again, it i
 	engine.add_car(driver);
 	engine.add_car(parked);
 	parked.set_active(false);
-	for (let i = 0; i < 80; ++i) {
+	for (let i = 0; i < 120; ++i) {
 		driver.drive({ gas: 1 });
 		engine.step();
 	}

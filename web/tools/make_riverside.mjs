@@ -1,4 +1,4 @@
-// Draws the level `riverside`, with a script: wide roads (6 tiles, 30 m), a figure of eight with a
+// Draws the level `riverside`, with a script: wide roads (8 tiles, 40 m), a figure of eight with a
 // crossroads, two bridges over a river, forests, mud, oil, arrows, a start grid, gates, and dogs.
 //
 //   node web/tools/make_riverside.mjs
@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 import { level_text } from "./json_format.mjs";
 
 const [COLS, ROWS, T] = [68, 54, 50];
-/** The middle lines of the roads, in tiles: a road is 6 tiles wide, 3 on each side of the line, which is the edge of tile c */
-const [BEFORE, AFTER] = [3, 2];
+/** The middle lines of the roads, in tiles: a road is 8 tiles wide, 4 on each side of the line, which is the edge of tile c */
+const [BEFORE, AFTER] = [4, 3];
 const [XL, XM, XR, YT, YM, YB] = [10, 34, 58, 8, 26, 44];
 /** The river: its columns */
 const [RIVER_FROM, RIVER_TO] = [22, 26];
@@ -48,7 +48,7 @@ const is_road = (x, y) => road.has(x + "," + y);
 const near_road = (x, y, d) => { for (let i = -d; i <= d; ++i) for (let j = -d; j <= d; ++j) if (is_road(x + i, y + j)) return true; return false; };
 
 /** Soft corners: the outer corner of each bend is cut at 45 degrees (the tile 136 is half road, half brick kerb, along a diagonal) */
-const CUT = 4;
+const CUT = 5;
 for (const [i, { from: [vx, vy], to }] of segments.entries()) {
 	const before = segments[(i + path.length - 1) % path.length];
 	const d_in = [sign(vx - before.from[0]), sign(vy - before.from[1])];
@@ -82,8 +82,8 @@ const dogs_at = [];
 for (const { from: [x1, y1], to: [x2, y2] } of segments) {
 	const [dx, dy] = [sign(x2 - x1), sign(y2 - y1)];
 	for (let [x, y] = [x1, y1]; ; [x, y] = [x + dx, y + dy]) {
-		const corner = Math.min(Math.abs(x - x1) + Math.abs(y - y1), Math.abs(x - x2) + Math.abs(y - y2)) < 4;
-		const at_cross = Math.abs(x - XM) <= 5 && Math.abs(y - YM) <= 5;
+		const corner = Math.min(Math.abs(x - x1) + Math.abs(y - y1), Math.abs(x - x2) + Math.abs(y - y2)) < 5;
+		const at_cross = Math.abs(x - XM) <= 6 && Math.abs(y - YM) <= 6;
 		const on_bridge = dy === 0 && x >= RIVER_FROM - 1 && x <= RIVER_TO + 1;
 		if (!corner && !at_cross && !on_bridge) put(x, y, 2, dx === 0 ? 90 : 0);
 		if (x === x2 && y === y2) break;
@@ -106,15 +106,15 @@ for (const [i, { from: [x1, y1], to: [x2, y2] }] of segments.entries()) {
 	const next = [sign(nx - x2), sign(ny - y2)];
 	const length = Math.abs(x2 - x1) + Math.abs(y2 - y1);
 	// The two lanes of the way: on each side of the dashes, 2 and 1 tiles from the line
-	const sides = d[0] === 0 ? [[-2, 0], [1, 0]] : [[0, -2], [0, 1]];
+	const sides = d[0] === 0 ? [[-3, 0], [2, 0]] : [[0, -3], [0, 2]];
 	for (let k = 8; k < length - 6; k += 6) {
 		const [x, y] = [x1 + d[0] * k, y1 + d[1] * k];
-		if (Math.abs(x - XM) <= 6 && Math.abs(y - YM) <= 6 || x >= RIVER_FROM - 2 && x <= RIVER_TO + 2 && d[1] === 0) continue;
+		if (Math.abs(x - XM) <= 7 && Math.abs(y - YM) <= 7 || x >= RIVER_FROM - 2 && x <= RIVER_TO + 2 && d[1] === 0) continue;
 		if (i === 0 && x < 19) continue;
 		for (const [sx, sy] of sides) if (get(x + sx, y + sy) === id(0)) put(x + sx, y + sy, ARROW[d.join()]);
 	}
 	// Before the corner
-	const [tx, ty] = [x2 - d[0] * 6, y2 - d[1] * 6];
+	const [tx, ty] = [x2 - d[0] * 7, y2 - d[1] * 7];
 	for (const [sx, sy] of sides) if (get(tx + sx, ty + sy) === id(0)) put(tx + sx, ty + sy, turning(d, next), ROTATION[d.join()]);
 }
 
@@ -167,8 +167,8 @@ for (const [x, y, tile, rotation] of fences) put(x, y, tile, rotation);
 const px = (tile) => (tile + 0.5) * T;
 /** The middle line of a road, in pixels */
 const line = (c) => c * T;
-const spawns = [[830, 1230], [830, 1370], [760, 1300], [690, 1230], [690, 1370], [620, 1300], [550, 1230], [550, 1370], [480, 1300], [480, 1400]].map(([x, y]) => ({ x, y, angle: 0 }));
-const gate_at = ([x, y], d, half = 150) => {
+const spawns = [[830, 1190], [830, 1410], [760, 1300], [690, 1190], [690, 1410], [620, 1300], [550, 1190], [550, 1410], [480, 1300], [480, 1410]].map(([x, y]) => ({ x, y, angle: 0 }));
+const gate_at = ([x, y], d, half = 200) => {
 	const r = [-d[1], d[0]];
 	return { a: [x - r[0] * half, y - r[1] * half], b: [x + r[0] * half, y + r[1] * half] };
 };
@@ -183,8 +183,8 @@ const checkpoints = [
 	gate_at([line(XL), px(35)], [0, -1])
 ];
 
-/** The dogs: they cross the road to and fro, from one verge to the other (a road is 150 px from its line to its edge) */
-const REACH = 190;
+/** The dogs: they cross the road to and fro, from one verge to the other (a road is 200 px from its line to its edge) */
+const REACH = 250;
 const dogs = [
 	{ a: [px(44), line(YM) - REACH], b: [px(44), line(YM) + REACH] },
 	{ a: [px(50), line(YM) + REACH], b: [px(50), line(YM) - REACH] },
@@ -202,8 +202,8 @@ const cows = [
 	{ a: [line(XL) - REACH, px(35)], b: [line(XL) + REACH, px(35)] }
 ];
 
-/** The crates: in rows across the road (three of them, 8 m apart, so that there is one for everybody), after the start, the bends and the bridges */
-const across = (x, y, vertical) => [-1, 0, 1].map((k) => (vertical ? { x: Math.round(x + k * 80), y: Math.round(y) } : { x: Math.round(x), y: Math.round(y + k * 80) }));
+/** The crates: in rows across the road (four of them, 9 m apart, so that there is one for everybody), after the start, the bends and the bridges */
+const across = (x, y, vertical) => [-135, -45, 45, 135].map((k) => (vertical ? { x: Math.round(x + k), y: Math.round(y) } : { x: Math.round(x), y: Math.round(y + k) }));
 const crates = [
 	...across(px(30), line(YM), false), ...across(px(55), line(YM), false),
 	...across(line(XR), px(20), true), ...across(px(46), line(YT), false),
