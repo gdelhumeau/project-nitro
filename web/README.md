@@ -36,7 +36,7 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 | Back to the last gate | R |                 |
-| A red car driven by an AI joins you on the grid | A (again to send it away), D: easy, normal, hard | needs checkpoints; see ROADMAP.md |
+| Cars driven by an AI join you on the grid | A: a red one; again, a blue one; again, a green one; once more, they leave. D: easy, normal, hard | needs checkpoints; see ROADMAP.md. The screen says your place |
 | The AI drives your car | Shift+A (again to take it back) | from where the car is; the red car is not needed |
 
 On a touch screen, there are two sticks, as on the transmitter of a radio
@@ -197,13 +197,14 @@ in the script. The other tiles, water included, are the original graphics,
 untouched. The tags `oil`, `mud` and `spring` only sort these tiles in the editor: what
 the car does comes from the zones.
 
-## The red car
+## The red, blue and green cars
 
-`resources/cars/RedF1.cres` (and the folder `RedF1/`) is **not** by Raphaël DELHUMEAU:
-it is his yellow car painted again by a script written by Claude in 2026
-(`node web/tools/make_red_car.mjs`): the yellow of the body becomes red, and the
-shape, the blue stripes, the greys and the wheels are those of the original, pixel
-for pixel. It is the car of the AI (A in the game). The original yellow car is untouched.
+`resources/cars/RedF1.cres`, `BlueF1.cres` and `GreenF1.cres` (and their folders) are
+**not** by Raphaël DELHUMEAU: they are his yellow car painted again by a script written
+by Claude in 2026 (`node web/tools/make_coloured_cars.mjs`). The yellow of the body
+changes its hue; the shape, the greys and the wheels are those of the original, pixel for pixel,
+and so are the blue stripes, except on the blue car where they are yellow (blue on blue is not seen).
+They are the cars of the AI (A in the game). The original yellow car is untouched.
 
 ## The level editor
 

@@ -3,36 +3,47 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { decode_png, encode_png } from "../tools/png.mjs";
-import { redden, red_body, stored_zip } from "../tools/make_red_car.mjs";
+import { CARS, recolour, coloured_body, stored_zip } from "../tools/make_coloured_cars.mjs";
 import { Level } from "../js/Level.js";
 import { PhysicsEngine, TIME_STEP } from "../js/PhysicsEngine.js";
 import { Car } from "../js/Car.js";
 
 const cars = new URL("../../resources/cars/", import.meta.url);
 
-test("the yellow of the body becomes red, and the blue, the black and the greys stay", () => {
-	const [r, g, b] = redden([233, 188, 10, 255]);
-	assert.ok(r > 200 && g < 40 && b < 40, "yellow gives red: " + [r, g, b]);
-	for (const colour of [[6, 114, 244, 255], [64, 0, 254, 255], [0, 0, 0, 255], [148, 148, 148, 255], [63, 63, 63, 255], [0, 0, 0, 0]]) {
-		assert.deepEqual(redden(colour), colour);
+test("the yellow of the body changes its hue, and the black, the greys and the transparency stay", () => {
+	const yellow = [233, 188, 10, 255];
+	const [r, g, b] = recolour(yellow, CARS.RedF1);
+	assert.ok(r > 200 && g < 40 && b < 40, "red: " + [r, g, b]);
+	const [br, bg, bb] = recolour(yellow, CARS.BlueF1);
+	assert.ok(bb > 200 && bb > br + 80 && bb > bg, "blue: " + [br, bg, bb]);
+	const [gr, gg, gb] = recolour(yellow, CARS.GreenF1);
+	assert.ok(gg > 200 && gg > gr + 80 && gg > gb + 80, "green: " + [gr, gg, gb]);
+	for (const colour of [[0, 0, 0, 255], [148, 148, 148, 255], [63, 63, 63, 255], [0, 0, 0, 0]]) {
+		for (const colours of Object.values(CARS)) assert.deepEqual(recolour(colour, colours), colour);
 	}
 });
 
-test("the red car is the yellow one painted again, with the same size, and the files are what the script gives", () => {
+test("the blue stripes stay blue, except on the blue car where blue on blue would not be seen: they are yellow", () => {
+	const stripe = [6, 114, 244, 255];
+	assert.deepEqual(recolour(stripe, CARS.RedF1), stripe);
+	assert.deepEqual(recolour(stripe, CARS.GreenF1), stripe);
+	const [r, g, b] = recolour(stripe, CARS.BlueF1);
+	assert.ok(r > 150 && g > 100 && b < 80, "yellow: " + [r, g, b]);
+});
+
+test("the cars are the yellow one painted again, with the same size, and the files are what the script gives", () => {
 	const yellow = decode_png(readFileSync(new URL("YellowF1/body.png", cars)));
-	const red = decode_png(readFileSync(new URL("RedF1/body.png", cars)));
-	assert.deepEqual([red.width, red.height], [yellow.width, yellow.height]);
-	assert.deepEqual([...red.pixels], [...red_body(yellow).pixels]);
-	// What is not yellow is the same pixel for pixel: the shape, the stripes, the wheels
-	for (let i = 0; i < yellow.pixels.length; i += 4) {
-		assert.equal(red.pixels[i + 3], yellow.pixels[i + 3], "the same shape");
+	for (const [name, colours] of Object.entries(CARS)) {
+		const painted = decode_png(readFileSync(new URL(name + "/body.png", cars)));
+		assert.deepEqual([painted.width, painted.height], [yellow.width, yellow.height]);
+		for (let i = 3; i < yellow.pixels.length; i += 4) assert.equal(painted.pixels[i], yellow.pixels[i], name + ": the same shape");
+		assert.deepEqual(readFileSync(new URL(name + "/body.png", cars)), encode_png(coloured_body(yellow, colours)));
+		assert.deepEqual(readFileSync(new URL(name + "/wheel.png", cars)), readFileSync(new URL("YellowF1/wheel.png", cars)));
 	}
-	assert.deepEqual(readFileSync(new URL("RedF1/wheel.png", cars)), readFileSync(new URL("YellowF1/wheel.png", cars)));
-	assert.deepEqual(readFileSync(new URL("RedF1/body.png", cars)), encode_png(red_body(yellow)));
 });
 
-test("RedF1.cres is a zip which has the three files, read as the game reads them", () => {
-	const bytes = readFileSync(new URL("RedF1.cres", cars));
+/** The files of a .cres, read as the game reads them */
+function read_zip(bytes) {
 	const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
 	const count = bytes.readUInt16LE(end + 10);
 	let offset = bytes.readUInt32LE(end + 16);
@@ -45,9 +56,16 @@ test("RedF1.cres is a zip which has the three files, read as the game reads them
 		files[name] = method === 8 ? inflateRawSync(data) : data;
 		offset += 46 + name_length + extra + comment;
 	}
-	assert.deepEqual(Object.keys(files).sort(), ["body.png", "car_resources.xml", "wheel.png"]);
-	assert.deepEqual(files["body.png"], readFileSync(new URL("RedF1/body.png", cars)));
-	assert.match(files["car_resources.xml"].toString(), /center-x/);
+	return files;
+}
+
+test("each .cres is a zip which has the three files", () => {
+	for (const name of Object.keys(CARS)) {
+		const files = read_zip(readFileSync(new URL(name + ".cres", cars)));
+		assert.deepEqual(Object.keys(files).sort(), ["body.png", "car_resources.xml", "wheel.png"]);
+		assert.deepEqual(files["body.png"], readFileSync(new URL(name + "/body.png", cars)));
+		assert.match(files["car_resources.xml"].toString(), /center-x/);
+	}
 	assert.deepEqual(stored_zip([["a", Buffer.from("x")]]).subarray(0, 4), Buffer.from([0x50, 0x4b, 0x03, 0x04]));
 });
 

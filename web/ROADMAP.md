@@ -129,10 +129,10 @@ two different times.
 
 ## 4. Several cars (begun)
 
-Done: a second car, red (`RedF1.cres`), driven by the AI, joins the player on the
-grid when A is pressed (and leaves when it is pressed again); both are in the same
+Done: up to three more cars (red, blue, green: `RedF1.cres`…), driven by the AI, join the player on the
+grid, two by two, one more each time A is pressed (and all leave at the fourth press); both are in the same
 physics world and hit each other; each has its own race, its own tracks, and falls
-in the water by itself; the screen says who leads (by `Race.progress`). The
+in the water by itself; the screen says the place of the player among the cars (by `Race.progress`) and the lap and gate of each. The AI cars do not avoid each other: on the same line they hit, which is part of the fun. The
 camera still follows the player. `Car.init_physics` takes a start (position and
 angle), `PhysicsEngine` has `add_car` and `remove_car`, `Car.set_active` takes a car out of the
 world. Not done: the camera for a group, the rules of a race (laps to win, what

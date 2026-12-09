@@ -31,6 +31,13 @@ const MAX_DELTA_TIME = 100;
 /** Seconds without a fall after one: a level which puts the start in the water gives a splash a second, not 80 */
 const FALL_PAUSE = 1;
 
+/** The cars of the AI, in the order they join: their colour, the car, and the place on the grid (metres; the player is at 30, -30, and they all face the right of the screen) */
+const RIVALS = [
+	{ name: "Red", file: "RedF1", start: { x: 30, y: -37 } },
+	{ name: "Blue", file: "BlueF1", start: { x: 20, y: -30 } },
+	{ name: "Green", file: "GreenF1", start: { x: 20, y: -37 } }
+];
+
 /** How long the rings of a splash last, in seconds */
 const SPLASH_DURATION = 0.9;
 
@@ -47,15 +54,16 @@ export class GameEngine {
 		this._key_editor = new KeyboardKey(["KeyE"]);
 		/** R: the car goes back to the last gate it crossed */
 		this._key_back = new KeyboardKey(["KeyR"]);
-		/** A: a red car driven by an AI joins the race, beside the player (and again to send it away); D changes how good it is */
+		/** A: a car driven by an AI joins the race beside the player (red, then blue, then green; once more takes them away); D changes how good they are */
 		this._key_auto = new KeyboardKey(["KeyA"]);
 		this._key_skill = new KeyboardKey(["KeyD"]);
 		/** Shift+A: the AI drives the player's car (a Driver), until Shift+A again */
 		this._pilot = null;
 		this._navigation = null;
-		/** The opponent: { car, race, driver, px } while it is in the race, or null */
-		this._ai = null;
-		this._ai_car = null;
+		/** The cars of the AI which are in the race: { name, car, race, driver, px, fall_pause } */
+		this._rivals = [];
+		/** Their cars, made once, by name */
+		this._rival_cars = new Map();
 		this._skill = "normal";
 		/** The splashes of the car which fell in the water: where (pixels of the map) and for how long */
 		this._splashes = [];
@@ -77,8 +85,12 @@ export class GameEngine {
 		this._car.set_resources(car_resources);
 		this._car.init_physics(this._physics_engine);
 		this._trace_sprite = new CL_Sprite(await load_image(RESOURCES + "trace.png"));
-		this._red_resources = new CarResources();
-		await this._red_resources.load_resources(RESOURCES + "cars/RedF1.cres");
+		this._rival_resources = new Map();
+		for (const { file } of RIVALS) {
+			const resources = new CarResources();
+			await resources.load_resources(RESOURCES + "cars/" + file + ".cres");
+			this._rival_resources.set(file, resources);
+		}
 
 		const level = new Level();
 		await level.load_level_json(RESOURCES + "levels", level_name);
@@ -101,7 +113,7 @@ export class GameEngine {
 		this._car.reset();
 		this._start_race();
 		// The walls and the gates may have changed: the drivers learn the level again when it is asked for
-		this._stop_ai();
+		this._set_rivals(0);
 		this._pilot = null;
 		this._navigation = null;
 		this._splashes = [];
@@ -145,56 +157,58 @@ export class GameEngine {
 	}
 
 	/**
-	* The red car joins the race, beside the player: both are on the grid at the start line, the races begin
-	* again. It knows the level (this takes a moment: a field for each gate). Without gates there is no course.
+	* The first `count` cars of the AI are in the race (0 to 3), beside the player on the grid at the start line:
+	* every race begins again. They know the level (this takes a moment: a field for each gate). Without gates there is no course.
 	*/
-	_start_ai() {
-		if (!new Race(this._level.checkpoints).active) return;
-		if (!this._ai_car) {
-			this._ai_car = new Car();
-			this._ai_car.init(this._trace_sprite);
-			this._ai_car.set_resources(this._red_resources);
-			// Beside the player, on the grid: one car width and a half to the right of the way
-			this._ai_car.init_physics(this._physics_engine, { position: { x: 30, y: -37 }, angle: -Math.PI / 2 });
+	_set_rivals(count) {
+		for (const { car } of this._rivals) {
+			this._physics_engine.remove_car(car);
+			car.set_active(false);
 		}
-		const car = this._ai_car;
-		car.set_active(true);
-		car.reset();
+		this._rivals = [];
+		this._world_display.set_other_cars([]);
+		if (count === 0 || !new Race(this._level.checkpoints).active) return;
 		this._car.reset();
 		this._start_race();
 		this._fall_pause = 0;
-		this._physics_engine.add_car(car);
-		const race = new Race(this._level.checkpoints);
-		this._ai = { car, race, driver: new Driver(this._get_navigation(), race, SKILLS[this._skill]), px: this._point_of(car), fall_pause: 0 };
-		this._world_display.set_other_cars([car]);
+		for (const { name, file, start } of RIVALS.slice(0, count)) {
+			if (!this._rival_cars.has(name)) {
+				const car = new Car();
+				car.init(this._trace_sprite);
+				car.set_resources(this._rival_resources.get(file));
+				car.init_physics(this._physics_engine, { position: start, angle: -Math.PI / 2 });
+				this._rival_cars.set(name, car);
+			}
+			const car = this._rival_cars.get(name);
+			car.set_active(true);
+			car.reset();
+			this._physics_engine.add_car(car);
+			const race = new Race(this._level.checkpoints);
+			this._rivals.push({ name, car, race, driver: new Driver(this._get_navigation(), race, SKILLS[this._skill]), px: this._point_of(car), fall_pause: 0 });
+		}
+		this._world_display.set_other_cars(this._rivals.map(({ car }) => car));
 	}
 
-	/** The red car leaves the race: it is not in the world any more */
-	_stop_ai() {
-		if (!this._ai) return;
-		this._physics_engine.remove_car(this._ai.car);
-		this._ai.car.set_active(false);
-		this._ai = null;
-		this._world_display.set_other_cars([]);
+	/** Each car of the AI chooses its controls for the next step */
+	_rivals_controls() {
+		for (const { car, driver } of this._rivals) car.drive(driver.controls(car, TIME_STEP));
 	}
 
-	/** One step of the red car: its driver chooses the controls, the gates it crosses are counted, and it falls in the water too */
-	_ai_controls() {
-		this._ai.car.drive(this._ai.driver.controls(this._ai.car, TIME_STEP));
-	}
-
-	_ai_after_step() {
-		const ai = this._ai;
-		ai.fall_pause = Math.max(0, ai.fall_pause - TIME_STEP);
-		ai.car.take_bounce();
-		const here = this._point_of(ai.car);
-		ai.race.update(ai.px, here);
-		ai.px = here;
-		if (ai.car.is_in_water() && ai.fall_pause === 0) {
-			const at = ai.car.recover();
-			ai.fall_pause = FALL_PAUSE;
-			this._splashes.push({ x: at.x * PIXELS_PER_METRE, y: -at.y * PIXELS_PER_METRE, age: 0 });
-			ai.px = this._point_of(ai.car);
+	/** After a step: the gates they crossed are counted, and they fall in the water too */
+	_rivals_after_step() {
+		for (const rival of this._rivals) {
+			const { car, race } = rival;
+			rival.fall_pause = Math.max(0, rival.fall_pause - TIME_STEP);
+			car.take_bounce();
+			const here = this._point_of(car);
+			race.update(rival.px, here);
+			rival.px = here;
+			if (car.is_in_water() && rival.fall_pause === 0) {
+				const at = car.recover();
+				rival.fall_pause = FALL_PAUSE;
+				this._splashes.push({ x: at.x * PIXELS_PER_METRE, y: -at.y * PIXELS_PER_METRE, age: 0 });
+				rival.px = this._point_of(car);
+			}
 		}
 	}
 
@@ -250,13 +264,13 @@ export class GameEngine {
 		}
 		if (this._key_auto.get(ic)) {
 			if (this._window.shift) this._toggle_pilot();
-			else if (this._ai) this._stop_ai();
-			else this._start_ai();
+			// A adds a car of the AI, one more each time, and after the last takes them all away
+			else this._set_rivals((this._rivals.length + 1) % (RIVALS.length + 1));
 		}
 		if (this._key_skill.get(ic)) {
 			const names = Object.keys(SKILLS);
 			this._skill = names[(names.indexOf(this._skill) + 1) % names.length];
-			if (this._ai) this._ai.driver.skill = SKILLS[this._skill];
+			for (const { driver } of this._rivals) driver.skill = SKILLS[this._skill];
 			if (this._pilot) this._pilot.skill = SKILLS[this._skill];
 		}
 		if (!this._pilot) this._car.events(ic);
@@ -271,9 +285,9 @@ export class GameEngine {
 		this._pending_time += elapsed / 1000;
 		while (this._pending_time >= TIME_STEP) {
 			if (this._pilot) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
-			if (this._ai) this._ai_controls();
+			this._rivals_controls();
 			this._physics_engine.step();
-			if (this._ai) this._ai_after_step();
+			this._rivals_after_step();
 			this._fall_pause = Math.max(0, this._fall_pause - TIME_STEP);
 			// A pause between two falls: a car put in the water by a level which starts in it must not splash 80 times a second
 			if (this._car.is_in_water() && this._fall_pause === 0) this._fall();
@@ -340,11 +354,13 @@ export class GameEngine {
 			const { lap, next, gates } = this._race;
 			gc.fillText("Lap " + (lap + 1) + " · next gate " + (next + 1) + "/" + gates.length, 10, 90);
 		}
-		if (this._pilot) gc.fillText("AUTO (" + this._skill + "): Shift+A to drive yourself", 10, 150);
-		if (this._ai) {
-			const { race, car } = this._ai;
-			const ahead = this._race.progress(this._car_point()) - race.progress(this._point_of(car));
-			gc.fillText("Red (" + this._skill + "): lap " + (race.lap + 1) + " · gate " + (race.next + 1) + " · " + (ahead >= 0 ? "you lead" : "red leads"), 10, 120);
+		if (this._pilot) gc.fillText("AUTO (" + this._skill + "): Shift+A to drive yourself", 10, 270);
+		if (this._rivals.length) {
+			// Where the player is among all the cars, by how far each has gone
+			const mine = this._race.progress(this._car_point());
+			const place = 1 + this._rivals.filter(({ car, race }) => race.progress(this._point_of(car)) > mine).length;
+			gc.fillText("Place " + place + "/" + (this._rivals.length + 1) + " (" + this._skill + ")", 10, 120);
+			this._rivals.forEach(({ name, race }, i) => gc.fillText(name + ": lap " + (race.lap + 1) + " · gate " + (race.next + 1), 10, 150 + 30 * i));
 		}
 		this._window.display();
 	}

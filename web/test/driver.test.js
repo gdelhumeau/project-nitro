@@ -110,3 +110,32 @@ test("the controls of a driver are those of a player: gas and brake from 0 to 1,
 	}
 	assert.ok(facing_angle([1, 0]) !== undefined);
 });
+
+test("four cars at once: they hit each other, and all of them still do a lap", () => {
+	const level = ring_level();
+	const engine = new PhysicsEngine();
+	engine.init_level(level);
+	const navigation = new Navigation(engine, level);
+	// The grid: two by two, as in the game
+	const slots = [{ x: 70, y: -25 }, { x: 70, y: -32 }, { x: 60, y: -25 }, { x: 60, y: -32 }];
+	const racers = slots.map((position, i) => {
+		const car = new Car();
+		car.init({ set_alpha() {}, draw() {} });
+		car.init_physics(engine, { position, angle: -Math.PI / 2 });
+		engine.add_car(car);
+		const race = new Race(level.checkpoints);
+		return { car, race, driver: new Driver(navigation, race, "normal", seeded(i + 1)), last: [position.x * 10, -position.y * 10], lap_time: null };
+	});
+	for (let i = 0; i < 150 / TIME_STEP; ++i) {
+		for (const racer of racers) racer.car.drive(racer.driver.controls(racer.car, TIME_STEP));
+		engine.step();
+		for (const racer of racers) {
+			const here = [racer.car.get_position().x * 10, -racer.car.get_position().y * 10];
+			racer.race.update(racer.last, here);
+			racer.last = here;
+			if (racer.race.lap === 1 && racer.lap_time === null) racer.lap_time = i * TIME_STEP;
+		}
+		if (racers.every(({ lap_time }) => lap_time !== null)) break;
+	}
+	assert.deepEqual(racers.map(({ lap_time }) => lap_time !== null), [true, true, true, true], "lap times: " + racers.map(({ lap_time }) => lap_time));
+});
