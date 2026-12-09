@@ -193,3 +193,34 @@ test("an explosion goes on for its time, is the same with the same chance, and e
 	assert.equal(fire_colour(0), "#fff8c0");
 	assert.equal(fire_colour(1), "#5a1c10");
 });
+
+test("the slower the car, the tighter it turns; at speed nothing changes", async () => {
+	const { steering_lock, WHEEL_MAX_ROTATION } = await import("../js/Car.js");
+	assert.ok(WHEEL_MAX_ROTATION > 0);
+	assert.ok(steering_lock(0) > 1.8 && steering_lock(0) <= 1.9, "still: " + steering_lock(0));
+	assert.equal(steering_lock(22), 1);
+	assert.equal(steering_lock(40), 1);
+	let last = Infinity;
+	for (const speed of [0, 4, 8, 12, 16, 20, 22]) {
+		assert.ok(steering_lock(speed) <= last, "never more as the car goes faster");
+		last = steering_lock(speed);
+	}
+	// The turning circle, measured: full lock for a while at 8 and at 30 m/s
+	const radius = (target) => {
+		const { engine, make } = empty_world();
+		const car = make({ x: 200, y: -200 });
+		engine.add_car(car);
+		const points = [];
+		for (let i = 0; i < 14 / TIME_STEP; ++i) {
+			const speed = car.get_speed();
+			const turning = i * TIME_STEP > 3;
+			car.drive({ gas: speed < target ? 1 : 0, brake: speed > target + 2 ? 0.5 : 0, steering: turning ? 1 : 0 });
+			engine.step();
+			if (i * TIME_STEP > 5) points.push({ ...car.get_position() });
+		}
+		const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
+		return (Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys)) / 4;
+	};
+	const [slow, fast] = [radius(8), radius(30)];
+	assert.ok(slow < 7 && fast > 10 && fast < 13, "radius at 8 m/s: " + slow + ", at 30 m/s: " + fast);
+});

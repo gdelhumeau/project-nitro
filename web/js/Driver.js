@@ -14,6 +14,8 @@
 //
 // **********************************************************************
 
+import { steering_lock } from "./Car.js";
+
 /** The levels of difficulty: what the driver aims at, and how well it does it */
 export const SKILLS = {
 	easy: { top_speed: 30, bend: 16, look: 1, noise: 0.25 },
@@ -130,7 +132,8 @@ export class Driver {
 		}
 
 		const { steer, speed_limit } = this._keep_away(car, heading, speed);
-		const steering = clamp(error * STEER_GAIN - car.get_angular_velocity() * SPIN_DAMPING + steer, -1, 1);
+		// The wheels turn more when the car is slow: the driver asks for less, so that it steers as it was tuned to
+		const steering = clamp((error * STEER_GAIN - car.get_angular_velocity() * SPIN_DAMPING + steer) / steering_lock(speed), -1, 1);
 
 		// How fast it can go now so as to take every bend of the way ahead at the speed it allows
 		let allowed = this.skill.top_speed;

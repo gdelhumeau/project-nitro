@@ -16,6 +16,16 @@ import { SafePlaces } from "./SafePlaces.js";
 
 /** 20 degrees in the C++ game, which turned too wide in the browser */
 export const WHEEL_MAX_ROTATION = 22 * Math.PI / 180;
+
+/** Slowly the wheels turn more: up to this much more than WHEEL_MAX_ROTATION when still, going down to nothing at SLOW_SPEED (m/s) */
+const SLOW_LOCK_BONUS = 0.9;
+const SLOW_SPEED = 22;
+
+/** How much more the wheels turn at this speed (m/s): 1 at a good speed, up to 1 + SLOW_LOCK_BONUS when slow, so the turning circle is smaller */
+export function steering_lock(speed) {
+	const slow = Math.max(0, 1 - speed / SLOW_SPEED);
+	return 1 + SLOW_LOCK_BONUS * slow * slow * (3 - 2 * slow);
+}
 // The car starts at 30 m, 30 m (y goes up in the physics world), facing the right of the screen
 const START_POSITION = Vec2(30, -30);
 const START_ANGLE = -Math.PI / 2;
@@ -58,6 +68,7 @@ export class Car {
 		this._traction = 0;
 		this._brake = 0;
 		this._wheel_rotation = 0;
+		this._turn = 0;
 		this._is_turning = false;
 		this.tire_tracks_fl = new TireTrackManager();
 		this.tire_tracks_fr = new TireTrackManager();
@@ -243,6 +254,7 @@ export class Car {
 		this._traction = ENGINE_FORCE * Math.max(0, Math.min(1, gas));
 		this._brake = BRAKE_FORCE * Math.max(0, Math.min(1, brake));
 		const turn = Math.max(-1, Math.min(1, steering));
+		this._turn = turn;
 		this._wheel_rotation = turn * WHEEL_MAX_ROTATION;
 		this._is_turning = turn !== 0;
 	}
@@ -291,6 +303,8 @@ export class Car {
 		for (const manager of this._tire_tracks()) manager.update(this._viewpoint());
 
 		// STEERING
+		// The slower the car, the more the wheels turn
+		this._wheel_rotation = this._turn * WHEEL_MAX_ROTATION * steering_lock(this.get_speed());
 		for (const joint of [this._p_joint_left, this._p_joint_right]) {
 			joint.setMotorSpeed((this._wheel_rotation - joint.getJointAngle()) * 10);
 		}

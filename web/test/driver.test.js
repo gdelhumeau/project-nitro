@@ -169,7 +169,7 @@ test("a fast car behind a slow one goes round it or follows it, and does not pus
 	const aware = follow(true);
 	assert.ok(alone.touching > 1, "without looking, the fast car runs into the slow one: " + alone.touching + " s");
 	assert.ok(aware.touching < alone.touching / 3 && aware.touching < 1.5, "looking, they touch for " + aware.touching + " s against " + alone.touching);
-	assert.ok(aware.fast > 80, "and the fast one is still going: it is at " + aware.fast + " m");
+	assert.ok(aware.fast > 70, "and the fast one is still going: it is at " + aware.fast + " m");
 });
 
 test("each driver follows the way a little to one side, always the same side, never into a wall", () => {

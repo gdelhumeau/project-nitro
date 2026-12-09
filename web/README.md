@@ -74,6 +74,11 @@ car, the sticks and the scrolling. The display has to be checked by looking at i
   the car didn't turn enough. At full lock and full throttle, the radius of the
   turn goes from about 155 to 130 pixels. 25 degrees was tried too. The other
   constants are those of the C++ game. The value is `WHEEL_MAX_ROTATION` in `js/Car.js`.
+* Slowly the wheels turn more (up to 1.9 times the lock when still, nothing
+  more from 22 m/s: `steering_lock` in `js/Car.js`), so the turning circle is
+  smaller at low speed, which the C++ game did not do: measured 5.2 m at 6 m/s,
+  8.1 m at 15 m/s, 12 m at 36 m/s (it was 8.3, 9.6 and 12.2 m). The AI asks for
+  less steering by the same factor, so that it drives as it was tuned.
 * The front wheels are centred on the car, at -1.65 and 1.65. In the C++ game
   they were at -1.7 and 1.6, and the car turned more to the right than to the
   left: with a progressive stick, a small push to the right turned three times
