@@ -17,9 +17,9 @@ export const DOG_SPEED = 5;
 export const DOG_WAIT = 1.5;
 export const DOG_DAZE = 1.2;
 /** The size of a dog for a car: the radius of the circle (m) */
-export const DOG_RADIUS = 1.6;
-/** A dog is drawn this much bigger than its picture says, with an outline: it has to be seen on the grass and on the road */
-const DRAW_SCALE = 1.7;
+export const DOG_RADIUS = 0.9;
+/** The picture of a dog is drawn for 10 px to the metre at this scale: about 2 m from the nose to the tail, 1.3 m for the body */
+const DRAW_SCALE = 0.5;
 
 /** Why the dogs are wrong, or null. A dog is { a: [x, y], b: [x, y] }: the two ends of its way, in whole pixels of the map */
 export function dogs_error(dogs, map_width, map_height) {
@@ -118,7 +118,7 @@ export class Dogs {
 			for (const [lx, ly, s] of [[7, -6, 1], [7, 6, -1], [-7, -6, -1], [-7, 6, 1]]) gc.fillRect(lx - 3 + s * step, ly - 1.5, 6, 3);
 			gc.fillStyle = dazed ? "#f0d8a8" : "#d9923f";
 			gc.strokeStyle = "#2a1a0a";
-			gc.lineWidth = 1.2;
+			gc.lineWidth = 2;
 			gc.beginPath();
 			gc.ellipse(0, 0, 13, 6.5, 0, 0, 2 * Math.PI);
 			gc.fill();
