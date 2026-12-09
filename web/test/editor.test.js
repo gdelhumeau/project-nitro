@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Level } from "../js/Level.js";
-import { EditorModel, MAX_ZOOM, MIN_ZOOM } from "../js/editor/EditorModel.js";
+import { EditorModel, MAX_ZOOM, MIN_ZOOM, normalize_tag } from "../js/editor/EditorModel.js";
 
-const TILESET = { version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }, { image: "b.png" }, { image: "c.png" }] };
+const TILESET = {
+	version: 1, tile_width: 50, tile_height: 50,
+	tiles: [{ image: "a.png", tags: ["grass"] }, { image: "b.png", collision_boxes: [{ x: 1, y: 2, width: 3, height: 4, angle: 0.5 }] }, { image: "c.png" }]
+};
 
 /** A map of 4 x 3 cells with the tile 0 everywhere, except an empty cell at 3,2 */
 function model() {
@@ -216,4 +219,53 @@ test("the cell under a point outside of the map is the nearest cell of the map",
 	assert.deepEqual(m.cell_clamped(5000, 70), [3, 1]);
 	assert.deepEqual(m.cell_clamped(120, 9999), [2, 2]);
 	assert.deepEqual(m.cell_clamped(120, 60), [2, 1], "inside, it is the cell under the point");
+});
+
+test("the tags of a tile change, in the history of the cells", () => {
+	const m = model();
+	m.tile = 1;
+	stroke(m, [0, 0]);
+	assert.equal(m.set_tags(0, ["grass", "mud"]), true);
+	assert.deepEqual(m.level.tiles[0].tags, ["grass", "mud"]);
+	assert.equal(m.set_tags(0, ["grass", "mud", "mud"]), false, "the same tags change nothing");
+	m.undo();
+	assert.deepEqual(m.level.tiles[0].tags, ["grass"]);
+	assert.deepEqual(m.level.get_cell(0, 0), [1, 0], "the cells were painted before the tags: they stay");
+	m.undo();
+	assert.deepEqual(m.level.get_cell(0, 0), [0, 0]);
+	m.redo();
+	m.redo();
+	assert.deepEqual(m.level.tiles[0].tags, ["grass", "mud"]);
+	assert.deepEqual(m.level.get_cell(0, 0), [1, 0]);
+});
+
+test("the tags and the map are saved apart", () => {
+	const m = model();
+	m.tile = 1;
+	stroke(m, [0, 0]);
+	m.set_tags(2, ["water"]);
+	assert.deepEqual([m.level_modified, m.tileset_modified, m.modified], [true, true, true]);
+	m.mark_saved();
+	assert.deepEqual([m.level_modified, m.tileset_modified, m.modified], [false, true, true]);
+	m.mark_tileset_saved();
+	assert.equal(m.modified, false);
+	m.undo();
+	assert.deepEqual([m.level_modified, m.tileset_modified], [false, true], "the undo of the tags: the tile set is not the saved one");
+});
+
+test("the tile set is written back whole, with the new tags and without the empty ones", () => {
+	const { level } = model();
+	level.set_tags(0, []);
+	level.set_tags(1, ["oil"]);
+	const written = level.to_tileset_json();
+	assert.deepEqual(written.tiles[0], { image: "a.png" });
+	assert.deepEqual(written.tiles[1], { image: "b.png", tags: ["oil"], collision_boxes: [{ x: 1, y: 2, width: 3, height: 4, angle: 0.5 }] });
+	assert.deepEqual(TILESET.tiles[0].tags, ["grass"], "what was given to the level is not changed");
+	assert.throws(() => level.set_tags(9, []), /No tile/);
+});
+
+test("a tag is lower case letters, digits, - and _", () => {
+	assert.equal(normalize_tag("  Water "), "water");
+	assert.equal(normalize_tag("mud_2-b"), "mud_2-b");
+	for (const wrong of ["", "  ", "two words", "a/b", "é", "<b>"]) assert.equal(normalize_tag(wrong), null, JSON.stringify(wrong));
 });

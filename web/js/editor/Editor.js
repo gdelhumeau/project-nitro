@@ -11,8 +11,8 @@
 //
 // **********************************************************************
 
-import { EditorModel } from "./EditorModel.js";
-import { level_text } from "../../tools/json_format.mjs";
+import { EditorModel, normalize_tag } from "./EditorModel.js";
+import { level_text, tileset_text } from "../../tools/json_format.mjs";
 import { tile_boxes } from "../PhysicsEngine.js";
 
 /** Where the car starts, in pixels of the map (see Car.js) */
@@ -20,6 +20,8 @@ const START = [300, 300];
 const GRID_MIN_ZOOM = 0.4;
 const PALETTE_TILE = 40;
 const NO_TAG = "(no tag)";
+/** The types of tiles the game knows or will know: suggested when a tag is typed */
+const KNOWN_TAGS = ["water", "oil", "mud", "bonus"];
 /** What the tools hide of the canvas: the bar on top, the palette on the left (see style.css) */
 const COVERED = { left: 214, top: 42 };
 
@@ -89,16 +91,38 @@ export class Editor {
 
 		this._tag_filter = element("select", { title: "Show only the tiles with this tag", onchange: () => this._fill_palette() });
 		this._tiles = element("div", { className: "tiles" });
-		this._palette = element("div", { id: "editor-palette" }, this._tag_filter, this._tiles);
+		this._tag_title = element("strong");
+		this._tag_list = element("div", { className: "tags" });
+		this._tag_input = element("input", { type: "text", placeholder: "new tag", maxLength: 30 });
+		this._tag_input.setAttribute("list", "editor-known-tags");
+		this._tag_input.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				this._add_tag();
+			}
+		});
+		this._known_tags = element("datalist", { id: "editor-known-tags" });
+		this._props = element("div", { id: "editor-props" }, this._tag_title, this._tag_list,
+			element("div", { className: "add" }, this._tag_input, button("Add", "Enter", () => this._add_tag())), this._known_tags);
+		this._palette = element("div", { id: "editor-palette" }, this._tag_filter, this._tiles, this._props);
 		this._root = element("div", { id: "editor" }, bar, this._palette);
 		document.body.append(this._root);
 
-		const tags = new Set();
-		for (const tile of model.level.tiles) for (const tag of tile.tags ?? []) tags.add(tag);
-		this._tag_filter.append(element("option", { value: "", textContent: "All the tiles" }),
-			...[...tags].sort().map((tag) => element("option", { value: tag, textContent: tag })),
-			element("option", { value: NO_TAG, textContent: NO_TAG }));
+		this._fill_tag_lists();
 		this._fill_palette();
+	}
+
+	/** The list to filter the palette, and the tags suggested when one is typed: the tags in use, and the known types */
+	_fill_tag_lists() {
+		const in_use = new Set();
+		for (const tile of this.model.level.tiles) for (const tag of tile.tags ?? []) in_use.add(tag);
+		const chosen = this._tag_filter.value;
+		this._tag_filter.replaceChildren(element("option", { value: "", textContent: "All the tiles" }),
+			...[...in_use].sort().map((tag) => element("option", { value: tag, textContent: tag })),
+			element("option", { value: NO_TAG, textContent: NO_TAG }));
+		// The list of a tag which is not used any more is gone: back to all the tiles
+		this._tag_filter.value = [...this._tag_filter.options].some((o) => o.value === chosen) ? chosen : "";
+		this._known_tags.replaceChildren(...[...new Set([...KNOWN_TAGS, ...in_use])].sort().map((tag) => element("option", { value: tag })));
 	}
 
 	/** The pictures of the palette are the pictures of the tiles, rotated as in the hand */
@@ -146,6 +170,7 @@ export class Editor {
 			// The tile in the hand is shown turned, as it will be put
 			choice.firstChild.style.transform = selected && model.tile !== null ? "rotate(" + model.rotation + "deg)" : "";
 		}
+		this._refresh_props();
 		const [col, row] = this._hover ?? [];
 		const cell = this._hover ? model.level.get_cell(col, row) : null;
 		const rect = this._drag?.kind === "rect"
@@ -160,15 +185,52 @@ export class Editor {
 		this._save_button.classList.toggle("modified", model.modified);
 	}
 
+	/** The tags of the tile in the hand: they are rebuilt only when the tile or its tags change */
+	_refresh_props() {
+		const index = this.model.tile;
+		const tags = index === null ? [] : this.model.level.tiles[index].tags ?? [];
+		const key = index + ":" + tags.join();
+		if (key === this._props_key) return;
+		this._props_key = key;
+		this._props.style.display = index === null ? "none" : "";
+		if (index === null) return;
+		this._tag_title.textContent = "Tile " + index + ": tags";
+		this._tag_list.replaceChildren(...(tags.length ? tags.map((tag) => element("span", { className: "tag" }, tag,
+			element("button", { type: "button", textContent: "×", title: "Remove " + tag, onclick: () => this._set_tags(index, tags.filter((t) => t !== tag)) })))
+			: [element("span", { className: "none", textContent: "none" })]));
+	}
+
+	_add_tag() {
+		const index = this.model.tile;
+		if (index === null) return;
+		const tag = normalize_tag(this._tag_input.value);
+		if (tag === null) {
+			this._set_message("A tag is made of letters, digits, - and _", 5000);
+			return;
+		}
+		this._tag_input.value = "";
+		this._set_tags(index, [...(this.model.level.tiles[index].tags ?? []), tag]);
+	}
+
+	_set_tags(index, tags) {
+		if (this.model.set_tags(index, tags)) this._tags_changed();
+	}
+
+	/** The tags of a tile changed (or were undone): the lists and the tooltips of the palette follow */
+	_tags_changed() {
+		this._fill_tag_lists();
+		this._fill_palette();
+	}
+
 	/************************** Actions **************************/
 
 	_undo() {
-		this.model.undo();
+		if (this.model.undo() === "tags") this._tags_changed();
 		this._refresh();
 	}
 
 	_redo() {
-		this.model.redo();
+		if (this.model.redo() === "tags") this._tags_changed();
 		this._refresh();
 	}
 
@@ -187,34 +249,62 @@ export class Editor {
 		this._refresh();
 	}
 
-	/** On the server of the game the level is written in the repository; elsewhere it is downloaded */
+	/**
+	* On the server of the game the level, and the tile set when its tags changed,
+	* are written in the repository; elsewhere they are downloaded
+	*/
 	async save() {
-		const level = this.model.level.to_json();
+		const { model } = this;
+		const { level } = model;
+		const files = [];
+		if (model.tileset_modified) {
+			files.push({ path: "tilesets/" + level.tileset_name + "/tileset.json", data: level.to_tileset_json(), text: tileset_text,
+				done: () => model.mark_tileset_saved() });
+		}
+		files.push({ path: "levels/" + this._name + ".json", data: level.to_json(), text: level_text, done: () => model.mark_saved() });
+
 		this._set_message("Saving…");
+		const saved = [];
+		for (const file of files) {
+			const result = await this._put(file);
+			if (result === "refused") return;
+			if (result === "unavailable") {
+				this._download(files.filter((f) => !saved.includes(f)));
+				return;
+			}
+			file.done();
+			saved.push(file);
+		}
+		this._set_message("Saved: " + saved.map((f) => f.path).join(", "), 4000);
+	}
+
+	/** "ok", "refused" (the server of the game says why, and nothing is downloaded), or "unavailable" (no such server) */
+	async _put({ path, data }) {
 		try {
-			const response = await fetch("/save/levels/" + this._name + ".json", {
-				method: "PUT", body: JSON.stringify(level),
+			const response = await fetch("/save/" + path, {
+				method: "PUT", body: JSON.stringify(data),
 				headers: { "Content-Type": "application/json", "X-Nitro-Save": "1" }
 			});
-			if (response.ok) {
-				this.model.mark_saved();
-				this._set_message("Saved in resources/levels/" + this._name + ".json", 4000);
-				return;
-			}
-			// The server of the game refused the level: say why, don't download a level it refuses
+			if (response.ok) return "ok";
 			if ([400, 403, 413].includes(response.status)) {
 				this._set_message("Refused: " + ((await response.json().catch(() => ({}))).error ?? response.status), 8000);
-				return;
+				return "refused";
 			}
-		} catch { /* no server to save: downloaded below */ }
-		const link = element("a", {
-			href: URL.createObjectURL(new Blob([level_text(level)], { type: "application/json" })),
-			download: this._name + ".json"
-		});
-		link.click();
-		URL.revokeObjectURL(link.href);
-		this.model.mark_saved();
-		this._set_message("Downloaded " + this._name + ".json: put it in resources/levels/", 8000);
+		} catch { /* no server to save */ }
+		return "unavailable";
+	}
+
+	_download(files) {
+		for (const { path, data, text, done } of files) {
+			const link = element("a", {
+				href: URL.createObjectURL(new Blob([text(data)], { type: "application/json" })),
+				download: path.split("/").at(-1)
+			});
+			link.click();
+			URL.revokeObjectURL(link.href);
+			done();
+		}
+		this._set_message("Downloaded " + files.map((f) => f.path.split("/").at(-1)).join(", ") + ": put them in resources/", 8000);
 	}
 
 	_set_message(message, duration = 0) {

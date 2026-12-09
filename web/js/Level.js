@@ -89,6 +89,8 @@ export class Level {
 		this.nb_cols = data.cols;
 		this.nb_rows = data.rows;
 		this.tileset_name = data.tileset;
+		// What is written in tileset.json, kept whole (angles of the boxes, lines...) to be written back
+		this._tileset = structuredClone(tileset);
 		this.tiles = tileset.tiles.map((tile, index) => {
 			for (const line of tile.collision_lines ?? []) this.warnings.push("Tile " + index + ": collision-line is not supported");
 			return {
@@ -121,6 +123,20 @@ export class Level {
 		if (!(col >= 0 && col < this.nb_cols && row >= 0 && row < this.nb_rows)) throw new Error("No cell at " + col + "," + row);
 		if (cell !== null && !this.tiles[cell[0]]) throw new Error("No tile " + cell[0]);
 		this._map[col + this.nb_cols * row] = cell === null ? [] : [{ tile: this.tiles[cell[0]], rotation: cell[1] }];
+	}
+
+	/** Give a tile its tags (free words, which the game reads to give an effect to the tile) */
+	set_tags(index, tags) {
+		if (!this.tiles[index]) throw new Error("No tile " + index);
+		this.tiles[index].tags = [...tags];
+		if (tags.length) this._tileset.tiles[index].tags = [...tags];
+		else delete this._tileset.tiles[index].tags;
+	}
+
+	/** The content of a tileset.json, with the tags as they are now */
+	to_tileset_json() {
+		if (!this._tileset) throw new Error("This level was not read from a tile set");
+		return structuredClone(this._tileset);
 	}
 
 	/** The content of a level.json, with the map as it is now */

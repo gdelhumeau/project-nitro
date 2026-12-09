@@ -30,8 +30,9 @@ export class EditorModel {
 		this._undo = [];
 		this._redo = [];
 		this._stroke = null;
-		this._revision = 0;
-		this._saved_revision = 0;
+		// How many changes of each kind there are, and how many there were when it was saved
+		this._revision = { cells: 0, tags: 0 };
+		this._saved = { cells: 0, tags: 0 };
 	}
 
 	/************************** View **************************/
@@ -137,38 +138,70 @@ export class EditorModel {
 	end_stroke() {
 		const changes = [...this._stroke.values()].filter(({ before, after }) => !same_cell(before, after));
 		this._stroke = null;
-		if (changes.length) {
-			this._undo.push(changes);
-			this._redo = [];
-			++this._revision;
-		}
+		if (changes.length) this._record({ cells: changes });
 		return changes.length;
+	}
+
+	/** Change the tags of a tile, in the same history as the cells; false when nothing changes */
+	set_tags(index, tags) {
+		const before = [...(this.level.tiles[index].tags ?? [])];
+		const after = [...new Set(tags)];
+		if (before.join() === after.join()) return false;
+		this.level.set_tags(index, after);
+		this._record({ tags: { index, before, after } });
+		return true;
+	}
+
+	_record(entry) {
+		this._undo.push(entry);
+		this._redo = [];
+		++this._revision[entry.cells ? "cells" : "tags"];
 	}
 
 	can_undo() { return this._undo.length > 0; }
 
 	can_redo() { return this._redo.length > 0; }
 
+	/** Takes back the last change: returns what it was ("cells" or "tags"), or false when there is none */
 	undo() {
-		const changes = this._undo.pop();
-		if (!changes) return false;
-		for (const { col, row, before } of changes) this.level.set_cell(col, row, before);
-		this._redo.push(changes);
-		--this._revision;
-		return true;
+		const entry = this._undo.pop();
+		if (!entry) return false;
+		this._apply(entry, "before");
+		this._redo.push(entry);
+		--this._revision[entry.cells ? "cells" : "tags"];
+		return entry.cells ? "cells" : "tags";
 	}
 
+	/** Does again what was undone: returns what it was ("cells" or "tags"), or false when there is none */
 	redo() {
-		const changes = this._redo.pop();
-		if (!changes) return false;
-		for (const { col, row, after } of changes) this.level.set_cell(col, row, after);
-		this._undo.push(changes);
-		++this._revision;
-		return true;
+		const entry = this._redo.pop();
+		if (!entry) return false;
+		this._apply(entry, "after");
+		this._undo.push(entry);
+		++this._revision[entry.cells ? "cells" : "tags"];
+		return entry.cells ? "cells" : "tags";
 	}
 
-	/** True when the level is not the one which was saved last */
-	get modified() { return this._revision !== this._saved_revision; }
+	_apply(entry, side) {
+		if (entry.cells) for (const change of entry.cells) this.level.set_cell(change.col, change.row, change[side]);
+		else this.level.set_tags(entry.tags.index, entry.tags[side]);
+	}
 
-	mark_saved() { this._saved_revision = this._revision; }
+	/** True when the map is not the one which was saved last */
+	get level_modified() { return this._revision.cells !== this._saved.cells; }
+
+	/** True when the tags are not the ones which were saved last */
+	get tileset_modified() { return this._revision.tags !== this._saved.tags; }
+
+	get modified() { return this.level_modified || this.tileset_modified; }
+
+	mark_saved() { this._saved.cells = this._revision.cells; }
+
+	mark_tileset_saved() { this._saved.tags = this._revision.tags; }
+}
+
+/** A tag as the game knows it: letters, digits, - and _, in lower case; null when it is not one */
+export function normalize_tag(text) {
+	const tag = text.trim().toLowerCase();
+	return /^[\w-]+$/.test(tag) ? tag : null;
 }

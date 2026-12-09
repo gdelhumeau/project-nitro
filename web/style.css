@@ -232,3 +232,65 @@ html, body {
     border-color: #fc0;
     outline: 2px solid #fc0;
 }
+
+/* The palette: filter, tiles (which scroll), and the tags of the tile in the hand */
+#editor-palette {
+    display: flex;
+    flex-direction: column;
+}
+
+#editor-palette .tiles {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: flex-start;
+}
+
+#editor-props {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #555;
+}
+
+#editor-props .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 6px 0;
+}
+
+#editor-props .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 2px 1px 7px;
+    background: #2d5d8a;
+    border-radius: 10px;
+}
+
+#editor-props .tag button {
+    padding: 0 5px;
+    border: 0;
+    background: transparent;
+}
+
+#editor-props .none {
+    opacity: 0.6;
+}
+
+#editor-props .add {
+    display: flex;
+    gap: 4px;
+}
+
+#editor-props input {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 4px 6px;
+    color: white;
+    background: #1c1c1c;
+    border: 1px solid #666;
+    border-radius: 4px;
+}
