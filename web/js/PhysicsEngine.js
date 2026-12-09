@@ -72,6 +72,8 @@ export class PhysicsEngine {
 		this._level = null;
 		/** The cars, all in the same world: they hit each other */
 		this._cars = [];
+		/** Zones which are there for a while (the mud of a bomb): { type, x, y, radius, life } */
+		this._temporary_zones = [];
 	}
 
 	/**
@@ -80,6 +82,8 @@ export class PhysicsEngine {
 	* one drawn in the editor is seen at once.
 	*/
 	surface_at(position) {
+		const temporary = this._temporary_zones.find(({ x, y, radius }) => Math.hypot(position.x - x, position.y - y) < radius);
+		if (temporary) return temporary.type;
 		return this._level?.zone_at(position.x * PIXELS_PER_METRE, -position.y * PIXELS_PER_METRE)?.type ?? null;
 	}
 
@@ -88,6 +92,17 @@ export class PhysicsEngine {
 		const hit = this._level?.zone_hit_at(position.x * PIXELS_PER_METRE, -position.y * PIXELS_PER_METRE);
 		return hit ? { type: hit.zone.type, x: hit.x / PIXELS_PER_METRE, y: -hit.y / PIXELS_PER_METRE } : null;
 	}
+
+	/** A zone of this type ("mud"), round, in metres, for so many seconds */
+	add_zone(type, x, y, radius, seconds) {
+		this._temporary_zones.push({ type, x, y, radius, life: seconds });
+	}
+
+	/** The mud of the bombs is gone (the race starts again) */
+	clear_zones() { this._temporary_zones = []; }
+
+	/** The zones which are there for a while (to draw them) */
+	temporary_zones() { return this._temporary_zones; }
 
 	get_world() { return this._world; }
 
@@ -172,6 +187,8 @@ export class PhysicsEngine {
 
 	/** One step of 1/80 second */
 	step() {
+		for (const zone of this._temporary_zones) zone.life -= TIME_STEP;
+		if (this._temporary_zones.some(({ life }) => life <= 0)) this._temporary_zones = this._temporary_zones.filter(({ life }) => life > 0);
 		for (const car of this._cars) car.update_physics(TIME_STEP);
 		this._world.step(TIME_STEP, ITERATIONS, ITERATIONS);
 	}

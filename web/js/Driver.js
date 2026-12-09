@@ -14,6 +14,7 @@
 //
 // **********************************************************************
 
+import { harpoon_target } from "./Weapons.js";
 import { steering_lock } from "./Car.js";
 
 /** The levels of difficulty: what the driver aims at, and how well it does it */
@@ -84,6 +85,8 @@ const FIRE_NEAR = 6;
 const FIRE_FAR = 60;
 const FIRE_WIDTH = 2.2;
 const FIRE_RATE = 3;
+/** A driver which has a good moment to use a weapon does it at about this many times a second */
+const ITEM_RATE = 2.5;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const turn_between = (a, b) => Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
@@ -110,6 +113,7 @@ export class Driver {
 		/** How many times the driver has been stuck and backed up */
 		this.stuck_count = 0;
 		this._error = 0;
+		this._open = false;
 		/** What it decided last, to see it in the tests and on the screen */
 		this.target = null;
 	}
@@ -147,6 +151,32 @@ export class Driver {
 			return ahead > FIRE_NEAR && ahead < FIRE_FAR && Math.abs(across) < FIRE_WIDTH;
 		});
 		return target && this._random() < this.personality.fire * FIRE_RATE * dt;
+	}
+
+	/**
+	* Does the driver use the weapon it holds now? Each weapon has its moment: a shockwave when cars are all round,
+	* a mine when one is right behind, a mud bomb or a fragmentation rocket at a car ahead, a harpoon when one can be hooked,
+	* a turbo on an open straight. Not at once: by chance, as often as its character likes (even a careful driver does, in time).
+	*/
+	item_wanted(car, held, dt) {
+		if (!held) return false;
+		const { x, y } = car.get_position();
+		const heading = { x: -Math.sin(car.get_angle()), y: Math.cos(car.get_angle()) };
+		const cars = this._others().map((other) => {
+			const there = other.get_position();
+			const [dx, dy] = [there.x - x, there.y - y];
+			return { other, distance: Math.hypot(dx, dy), ahead: dx * heading.x + dy * heading.y, across: dx * -heading.y + dy * heading.x };
+		});
+		const moment = {
+			shockwave: () => cars.filter(({ distance }) => distance < 10).length >= 1,
+			mine: () => cars.some(({ ahead, across, distance }) => ahead < -4 && Math.abs(across) < 5 && distance < 20),
+			mud: () => cars.some(({ ahead, across }) => ahead > 14 && ahead < 40 && Math.abs(across) < 3.5),
+			turbo: () => this._open && car.get_speed() > 10,
+			harpoon: () => harpoon_target(car, this._others()) !== null,
+			frag: () => cars.some(({ ahead, across }) => ahead > 15 && ahead < 55 && Math.abs(across) < 3.5)
+		}[held];
+		if (!moment || !moment()) return false;
+		return this._random() < (0.4 + 0.6 * this.personality.fire) * ITEM_RATE * dt;
 	}
 
 	/** The cars the driver has to keep away from: a function which gives them (not its own) */
@@ -209,6 +239,8 @@ export class Driver {
 		}
 		// The bend it is in now counts too
 		allowed = Math.min(allowed, top_speed * (1 - 0.5 * Math.min(1, Math.abs(error))), speed_limit);
+		// Is the road open ahead (nothing slows it down): a good place for a turbo
+		this._open = allowed >= top_speed * 0.95;
 		if (speed > allowed + 1) return { gas: 0, brake: clamp((speed - allowed) / 6, 0.2, 1), steering, drift };
 		return { gas: speed < allowed ? 1 : 0.3, brake: 0, steering, drift };
 	}

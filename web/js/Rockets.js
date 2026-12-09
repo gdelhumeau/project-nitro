@@ -19,6 +19,9 @@ export const ROCKET_RELOAD = 5;
 export const ROCKET_MUZZLE = 3.3;
 const OWN_CAR_SAFE_TIME = 0.3;
 const SMOKE_TIME = 0.5;
+/** A rocket which breaks up does it after this long (s), into three which go this far apart (rad) */
+export const FRAG_TIME = 0.8;
+export const FRAG_FAN = 0.3;
 /** The body of a car, for a rocket: half length and half width (m), a little more than the car */
 const HIT_HALF_LENGTH = 2.6;
 const HIT_HALF_WIDTH = 1.5;
@@ -45,12 +48,12 @@ export class Rockets {
 	}
 
 	/** A rocket leaves the nose of the car, in the way it looks, faster than the car */
-	fire(car) {
+	fire(car, { frag = false } = {}) {
 		const heading = heading_of(car);
 		const { x, y } = car.get_position();
 		const speed = ROCKET_SPEED + Math.max(0, car.get_speed());
 		const rocket = {
-			owner: car, age: 0, travelled: 0,
+			owner: car, age: 0, travelled: 0, frag,
 			x: x + heading.x * ROCKET_MUZZLE, y: y + heading.y * ROCKET_MUZZLE,
 			vx: heading.x * speed, vy: heading.y * speed
 		};
@@ -65,6 +68,7 @@ export class Rockets {
 	*/
 	update(dt, cars, wall, targets = []) {
 		const events = [];
+		const spawned = [];
 		for (const puff of this.smoke) puff.age += dt;
 		this.smoke = this.smoke.filter((puff) => puff.age < SMOKE_TIME);
 		this.list = this.list.filter((rocket) => {
@@ -95,11 +99,23 @@ export class Rockets {
 				return false;
 			}
 			this.smoke.push({ x: from.x, y: from.y, age: 0 });
+			if (rocket.frag && rocket.age >= FRAG_TIME) {
+				// It breaks up: three rockets in a fan, each as fast as it was
+				const speed = Math.hypot(rocket.vx, rocket.vy);
+				const angle = Math.atan2(rocket.vy, rocket.vx);
+				for (const turn of [-FRAG_FAN, 0, FRAG_FAN]) {
+					spawned.push({ owner: rocket.owner, age: OWN_CAR_SAFE_TIME + 0.1, travelled: rocket.travelled + length, frag: false,
+						x: to.x, y: to.y, vx: Math.cos(angle + turn) * speed, vy: Math.sin(angle + turn) * speed });
+				}
+				events.push({ type: "split", x: to.x, y: to.y, owner: rocket.owner });
+				return false;
+			}
 			rocket.x = to.x;
 			rocket.y = to.y;
 			rocket.travelled += length;
 			return rocket.travelled < ROCKET_RANGE;
 		});
+		this.list.push(...spawned);
 		return events;
 	}
 

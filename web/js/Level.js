@@ -13,6 +13,7 @@ import { map_point, tile_point, zone_at, zone_error } from "./Zones.js";
 import { checkpoints_error } from "./Checkpoints.js";
 import { spawns_error } from "./Spawns.js";
 import { dogs_error } from "./Dogs.js";
+import { crates_error } from "./Crates.js";
 import { CL_VirtualFileSystem, CL_Sprite, child_elements, parse_xml, image_from_bytes, load_image } from "./clanlib.js";
 
 function integer(element, name, default_value) {
@@ -66,6 +67,8 @@ export class Level {
 		this.dogs = [];
 		/** The cows, the same way: [{ a, b }]: slow, big, they stay long on the road */
 		this.cows = [];
+		/** The crates with a weapon in them: [{ x, y }] in pixels of the map */
+		this.crates = [];
 		this._map = [];
 	}
 
@@ -136,6 +139,9 @@ export class Level {
 		const herd_error = dogs_error(data.cows ?? [], data.cols * tileset.tile_width, data.rows * tileset.tile_height, "cow");
 		if (herd_error) throw new Error("Cows: " + herd_error);
 		this.cows = (data.cows ?? []).map(({ a, b }) => ({ a: [...a], b: [...b] }));
+		const boxes_error = crates_error(data.crates ?? [], data.cols * tileset.tile_width, data.rows * tileset.tile_height);
+		if (boxes_error) throw new Error("Crates: " + boxes_error);
+		this.crates = (data.crates ?? []).map((crate) => ({ ...crate }));
 		if (data.zones !== undefined) throw new Error("The zones belong to the tiles now, not to the level");
 		if (data.cells.length !== this.nb_rows || data.cells.some((row) => row.length !== this.nb_cols)) {
 			throw new Error("The map is not " + this.nb_cols + " x " + this.nb_rows);
@@ -338,7 +344,8 @@ export class Level {
 		const spawns = this.spawns.map((spawn) => ({ ...spawn }));
 		const dogs = this.dogs.map(({ a, b }) => ({ a: [...a], b: [...b] }));
 		const cows = this.cows.map(({ a, b }) => ({ a: [...a], b: [...b] }));
-		return { ...json, ...(checkpoints.length ? { checkpoints } : {}), ...(spawns.length ? { spawns } : {}), ...(dogs.length ? { dogs } : {}), ...(cows.length ? { cows } : {}), cells };
+		const crates = this.crates.map((crate) => ({ ...crate }));
+		return { ...json, ...(checkpoints.length ? { checkpoints } : {}), ...(spawns.length ? { spawns } : {}), ...(dogs.length ? { dogs } : {}), ...(cows.length ? { cows } : {}), ...(crates.length ? { crates } : {}), cells };
 	}
 
 	/** Load a level (levels/<name>.json) with its tile set (tilesets/<name>/tileset.json) and the pictures */

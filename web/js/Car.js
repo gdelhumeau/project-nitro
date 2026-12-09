@@ -31,6 +31,8 @@ const START_POSITION = Vec2(30, -30);
 const START_ANGLE = -Math.PI / 2;
 const SEUIL_SENSIBILITE_JOYSTICK = 0.5;
 const ENGINE_FORCE = 700;
+/** The turbo: the engine pushes this many times harder, even with no gas */
+const BOOST_FACTOR = 2.6;
 const BRAKE_FORCE = 500;
 /**
 * Drifting: the rear wheels keep this part of their sideways speed at each step when the driver lets them slide
@@ -77,6 +79,8 @@ export class Car {
 		this._wheel_rotation = 0;
 		this._turn = 0;
 		this._is_turning = false;
+		/** How long the turbo goes on (s) */
+		this._boost = 0;
 		/** How long the tires are still slick from the oil (s) */
 		this._slick = 0;
 		/** How much the rear wheels slide, 0 to 1 (see drive) */
@@ -279,7 +283,9 @@ export class Car {
 		this._p_body.setAngularDamping(1 - (1 - OIL_ANGULAR_DAMPING) * oil);
 		this._spin_on_oil(oil >= 0.5);
 		this._slick = oil >= 0.5 ? OIL_SLICK_TIME : Math.max(0, this._slick - delta_time);
-		const force = Vec2(0, (this._traction - this._brake) * (1 - (1 - OIL_TRACTION) * oil));
+		this._boost = Math.max(0, this._boost - delta_time);
+		const traction = this._boost > 0 ? ENGINE_FORCE * BOOST_FACTOR : this._traction;
+		const force = Vec2(0, (traction - this._brake) * (1 - (1 - OIL_TRACTION) * oil));
 		const front_wheels = [this._p_wheel_front_left, this._p_wheel_front_right];
 
 		// APPLYING FORCE WITH DIFFERENTIAL
@@ -363,6 +369,19 @@ export class Car {
 		this._spring_pause = SPRING_PAUSE;
 		this._bounce = { x: hit.x, y: hit.y };
 		return true;
+	}
+
+	/** The turbo for so many seconds */
+	boost(seconds) { this._boost = Math.max(this._boost, seconds); }
+
+	get boosting() { return this._boost > 0; }
+
+	/** Added to the speed of the car (m/s, physics world): a harpoon pulls with it */
+	add_velocity(dx, dy) {
+		for (const body of [this._p_body, ...this._wheels.map(({ body: wheel }) => wheel)]) {
+			const v = body.getLinearVelocity();
+			body.setLinearVelocity(Vec2(v.x + dx, v.y + dy));
+		}
 	}
 
 	/** Where the car was thrown by a spring since this was last asked (physics world), or null */

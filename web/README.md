@@ -34,6 +34,7 @@ browser keeps an old file. The level is `riverside`; `?level=kazu` is the old on
 | Reverse      | Down     | Button 0         |
 | Turn         | Left, Right | Left stick    |
 | Fire a rocket | Space   |                  |
+| Use the weapon of a crate | X | drive into a crate (`?`) to take one weapon at random (one at a time); X uses it. Shockwave: throws the cars within 14 m away, and dazes the dogs and cows. Mine: left behind, goes off on the first car (yours too) after 1 s. Mud bomb: lobbed 24 m ahead, a patch of mud for 14 s. Turbo: 2 s, the engine pushes 2.6 times harder. Harpoon: hooks the nearest car ahead (6 to 45 m, in line) and pulls you to it for 1.8 s; with nobody to hook you keep it. Frag rocket: breaks up into three after 0.8 s. The crate is back after 12 s. The AI uses them at their moment (`Driver.item_wanted`), as often as its character likes (`js/Crates.js`, `js/Weapons.js`) |  |
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
 | Rocket | Space | goes straight ahead from the nose, faster than the car (`js/Rockets.js`), 110 m at most; a wall stops it (small explosion), a car which it hits blows up and comes back as with R. One every 5 s for each car (the same for all: it is the rule of the game), and none in the first 5 s of the race. The AI fires at a car in front of it, in line, as often as its character says (`fire`: the Bully and the Hothead the most, the Careful hardly ever) |
@@ -145,6 +146,7 @@ the tile set it uses.
   way than the others. A car which touches one (middle, nose or tail) is thrown away
   from it as by a spring (`Car.throw_from`), and the dog is dazed for 1.2 s
   (`js/Dogs.js`). A rocket (Space) which hits a dog blows it up: it is gone for 8 s, then starts again from its first end. A dog barks when it sets off across the road and yelps when it is hit (`play_bark`, louder the nearer it is to the car on the screen). At most 30. There is no tool for them in the editor yet: write them in the file.
+* `crates` (optional): `{"x": 1525, "y": 1220}`, whole pixels of the map, one per line, at most 60. A crate holds a weapon at random (see the table of the keys).
 * `cows` (optional): the same format as `dogs`, for cows: big (a car touches one from 2.1 m), slow
   (1.4 m/s, so about 27 s to cross the road), and they wait 4 s at each end. A car which hits one
   is thrown away like with a dog; a rocket blows it up (8 s). It moos (`play_moo`) when it sets off.

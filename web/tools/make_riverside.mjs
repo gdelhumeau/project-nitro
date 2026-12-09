@@ -202,12 +202,21 @@ const cows = [
 	{ a: [line(XL) - REACH, px(35)], b: [line(XL) + REACH, px(35)] }
 ];
 
+/** The crates: in rows across the road (three of them, 8 m apart, so that there is one for everybody), after the start, the bends and the bridges */
+const across = (x, y, vertical) => [-1, 0, 1].map((k) => (vertical ? { x: Math.round(x + k * 80), y: Math.round(y) } : { x: Math.round(x), y: Math.round(y + k * 80) }));
+const crates = [
+	...across(px(30), line(YM), false), ...across(px(55), line(YM), false),
+	...across(line(XR), px(20), true), ...across(px(46), line(YT), false),
+	...across(line(XM), px(22) - 50, true), ...across(line(XM), px(34), true),
+	...across(px(30), line(YB), false), ...across(line(XL), px(30), true)
+];
+
 export function riverside() {
 	const round = ([x, y]) => [Math.round(x), Math.round(y)];
 	return {
 		version: 2, tileset: "default", cols: COLS, rows: ROWS,
 		checkpoints: checkpoints.map(({ a, b }) => ({ a: round(a), b: round(b) })), spawns,
-		dogs: dogs.map(({ a, b }) => ({ a: round(a), b: round(b) })), cows: cows.map(({ a, b }) => ({ a: round(a), b: round(b) })), cells
+		dogs: dogs.map(({ a, b }) => ({ a: round(a), b: round(b) })), cows: cows.map(({ a, b }) => ({ a: round(a), b: round(b) })), crates, cells
 	};
 }
 

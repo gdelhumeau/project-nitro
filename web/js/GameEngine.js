@@ -28,6 +28,8 @@ import { Effects } from "./Effects.js";
 import { LeaderTracker, pick_car } from "./Leader.js";
 import { ROCKET_RELOAD, Rockets } from "./Rockets.js";
 import { COW, Dogs } from "./Dogs.js";
+import { Crates, WEAPONS, weapon_label } from "./Crates.js";
+import { Weapons } from "./Weapons.js";
 import { respawn_place } from "./Respawn.js";
 
 const RESOURCES = "../resources/";
@@ -117,6 +119,12 @@ export class GameEngine {
 		/** Space: the player fires a rocket; the rockets in the air, and the time each car has to wait before firing again (s) */
 		this._key_fire = new KeyboardKey(["Space"]);
 		this._fire_wanted = false;
+		/** X: the player uses the weapon from a crate. What each car holds (a weapon id), the crates and the weapons in the air. */
+		this._key_use = new KeyboardKey(["KeyX"]);
+		this._use_wanted = false;
+		this._held = new Map();
+		this._crates = new Crates();
+		this._weapons = null;
 		this._dogs = new Dogs();
 		this._cows = new Dogs([], COW);
 		this._rockets = new Rockets();
@@ -173,6 +181,8 @@ export class GameEngine {
 
 		this._level = level;
 		this._dogs = new Dogs(level.dogs);
+		this._crates = new Crates(level.crates);
+		this._weapons = new Weapons(this._physics_engine);
 		this._cows = new Dogs(level.cows, COW);
 		this._place_player();
 		this._start_race();
@@ -462,6 +472,43 @@ export class GameEngine {
 		for (const { car, driver } of this._rivals) if (!this._is_out(car) && driver.should_fire(car, TIME_STEP)) this._fire(car);
 	}
 
+	/** A car uses the weapon it holds (not before the start, not when it is out) */
+	_use(car) {
+		const weapon = this._held.get(car);
+		if (!weapon || !this._weapons || this._is_out(car) || car.hidden || this._countdown > 0) return;
+		const cars = this._entries().map((entry) => entry.car).filter((other) => !this._is_out(other) && !other.hidden);
+		if (!this._weapons.use(weapon, car, { cars, herds: [this._dogs, this._cows], rockets: this._rockets })) return;
+		this._held.delete(car);
+		if (weapon === "shockwave") play_explosion();
+		else play_rocket();
+	}
+
+	/** Who uses a weapon now: the player when X was pressed, the AI when it has a good moment (its character counts) */
+	_use_weapons() {
+		if (this._use_wanted) this._use(this._car);
+		this._use_wanted = false;
+		if (this._pilot && this._pilot.item_wanted(this._car, this._held.get(this._car), TIME_STEP)) this._use(this._car);
+		for (const { car, driver } of this._rivals) if (!this._is_out(car) && driver.item_wanted(car, this._held.get(car), TIME_STEP)) this._use(car);
+	}
+
+	/** The crates: a car which drives into one takes a weapon, if it holds none; the mines and the others go on */
+	_weapons_step(dt) {
+		if (!this._weapons) return;
+		const cars = this._entries().map((entry) => entry.car).filter((car) => !this._is_out(car) && !car.hidden);
+		this._crates.update(dt);
+		for (const { car, weapon } of this._crates.take(cars.map((car) => ({ car, free: !this._held.has(car) })))) {
+			this._held.set(car, weapon);
+			if (car === this._car) play_boing();
+		}
+		for (const event of this._weapons.update(dt, cars)) {
+			if (event.type === "mine") {
+				this._effects.explode(event.x * PIXELS_PER_METRE, -event.y * PIXELS_PER_METRE, 0.9);
+				play_explosion();
+				this._wreck_car(event.car);
+			}
+		}
+	}
+
 	/** The dogs trot; a car which touches one (the middle, the nose or the tail) is thrown away as by a spring */
 	_dogs_step(dt) {
 		// A dog which sets off barks, and one which is hit yelps; the nearer to the car on the screen, the louder
@@ -542,6 +589,10 @@ export class GameEngine {
 		this._effects.list = [];
 		this._rockets = new Rockets();
 		this._reload.clear();
+		this._held.clear();
+		this._physics_engine.clear_zones();
+		if (this._weapons) this._weapons = new Weapons(this._physics_engine);
+		for (const crate of this._crates.crates) crate.back = 0;
 		// Without a countdown (no course): the same wait from the start
 		this._reload.set(this._car, ROCKET_RELOAD);
 	}
@@ -610,6 +661,7 @@ export class GameEngine {
 		if (!this._pilot) this._car.events(ic);
 		if (this._key_back.get(ic)) this.put_back();
 		if (this._key_fire.get(ic) && !this._pilot) this._fire_wanted = true;
+		if (this._key_use.get(ic) && !this._pilot) this._use_wanted = true;
 		if (this._key_physics.get(ic)) this._show_physics = !this._show_physics;
 		if (this._key_navigation.get(ic)) this._show_navigation = !this._show_navigation;
 		if (this._key_fullscreen.get(ic)) this._window.toggle_fullscreen();
@@ -636,9 +688,11 @@ export class GameEngine {
 				if (this._pilot && !this._is_out(this._car)) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
 				this._rivals_controls();
 				this._fire_rockets();
+				this._use_weapons();
 			}
 			this._physics_engine.step();
 			this._rockets_step(TIME_STEP);
+			this._weapons_step(TIME_STEP);
 			this._dogs_step(TIME_STEP);
 			this._wrecks_step(TIME_STEP);
 			this._effects.update(TIME_STEP);
@@ -717,6 +771,32 @@ export class GameEngine {
 		}
 	}
 
+	/** The flame of the turbo behind a car */
+	_draw_turbos(gc) {
+		const { scroll_x, scroll_y } = this._world_display;
+		for (const { car } of this._entries()) {
+			if (!car.boosting || car.hidden) continue;
+			const { x, y } = car.get_position();
+			gc.save();
+			gc.translate(x * PIXELS_PER_METRE - scroll_x, -y * PIXELS_PER_METRE - scroll_y);
+			gc.rotate(-car.get_angle());
+			const flicker = 6 * Math.random();
+			for (const side of [-1, 1]) {
+				gc.fillStyle = "#ff8a1c";
+				gc.beginPath();
+				gc.moveTo(side * 8 - 4, 25); gc.lineTo(side * 8 + 4, 25); gc.lineTo(side * 8, 42 + flicker);
+				gc.closePath();
+				gc.fill();
+				gc.fillStyle = "#ffe46a";
+				gc.beginPath();
+				gc.moveTo(side * 8 - 2, 25); gc.lineTo(side * 8 + 2, 25); gc.lineTo(side * 8, 33 + flicker / 2);
+				gc.closePath();
+				gc.fill();
+			}
+			gc.restore();
+		}
+	}
+
 	/** A red arrow over the player's car at the start, bobbing, to say which one it is */
 	_draw_arrow(gc) {
 		const { x, y } = this._car.get_position();
@@ -777,6 +857,14 @@ export class GameEngine {
 			gc.fillRect(54, 34, 60, 8);
 			gc.fillStyle = ready ? "#7f7" : "#e8b84a";
 			gc.fillRect(55, 35, 58 * loaded, 6);
+			// The weapon from a crate
+			const held = this._held.get(this._car);
+			gc.font = "12px Verdana, sans-serif";
+			const colour = WEAPONS.find((weapon) => weapon.id === held)?.colour;
+			gc.fillStyle = held ? colour : "#999";
+			const text_held = held ? "X: " + weapon_label(held) : "X: nothing (take a crate)";
+			gc.strokeText(text_held, 10, 49);
+			gc.fillText(text_held, 10, 49);
 		}
 		gc.restore();
 	}
@@ -791,6 +879,9 @@ export class GameEngine {
 		}
 		this._world_display.draw(gc, this._window.width, this._window.height);
 		this._draw_splashes(gc);
+		this._crates.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y, performance.now() / 1000);
+		this._weapons?.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y, performance.now() / 1000);
+		this._draw_turbos(gc);
 		for (const herd of [this._dogs, this._cows]) herd.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y, performance.now() / 1000);
 		this._rockets.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		this._effects.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
