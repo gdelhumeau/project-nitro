@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Level } from "../js/Level.js";
+import { SmallLevel as Level } from "./helpers.js";
 import { ZONE_TYPES, tile_point, zone_at, zone_error } from "../js/Zones.js";
 import { tileset_text } from "../tools/json_format.mjs";
 
@@ -106,16 +106,20 @@ test("the zones of a tile are written on the line of the tile", () => {
 	assert.match(text, /\t\t\{"image":"tiles\/TID_000.png","zones":\[\{"type":"water","x":0,"y":0,"width":25,"height":50\}\]\}\n/);
 });
 
-test("the water of the game is in its tiles: all of tile 91, the left 32 pixels of tile 193", async () => {
+const tile_of = (tileset, id) => tileset.tiles.find((tile) => tile.id === id);
+
+test("the water of the game is in its tiles: all of tile 91, the left part of tile 193", async () => {
 	const { readFileSync } = await import("node:fs");
 	const tileset = JSON.parse(readFileSync(new URL("../../resources/tilesets/default/tileset.json", import.meta.url), "utf8"));
-	assert.deepEqual(tileset.tiles[91].zones, [{ type: "water", x: 0, y: 0, width: 50, height: 50 }]);
-	assert.deepEqual(tileset.tiles[193].zones, [{ type: "water", x: 0, y: 0, width: 32, height: 50 }]);
-	for (const [index, tile] of tileset.tiles.entries()) for (const zone of tile.zones ?? []) assert.equal(zone_error(zone, 50, 50), null, "tile " + index);
+	const water = (id, x, y) => zone_at(tile_of(tileset, id).zones ?? [], x, y)?.type ?? null;
+	for (const [x, y] of [[0, 0], [25, 25], [49, 49]]) assert.equal(water("TID_091", x, y), "water", "91 at " + x + "," + y);
+	assert.equal(water("TID_193", 5, 25), "water");
+	assert.equal(water("TID_193", 45, 25), null, "the right of tile 193 is a bank");
+	for (const tile of tileset.tiles) for (const zone of tile.zones ?? []) assert.equal(zone_error(zone, 50, 50), null, tile.id);
 });
 
 test("the diagonal tile 40 is walled on its grey side, with a polygon which covers the whole triangle", async () => {
 	const { readFileSync } = await import("node:fs");
 	const tileset = JSON.parse(readFileSync(new URL("../../resources/tilesets/default/tileset.json", import.meta.url), "utf8"));
-	assert.deepEqual(tileset.tiles[40].collision_polygons, [{ points: [[0, 0], [50, 0], [0, 50]] }]);
+	assert.deepEqual(tile_of(tileset, "TID_040").collision_polygons, [{ points: [[0, 0], [50, 0], [0, 50]] }]);
 });

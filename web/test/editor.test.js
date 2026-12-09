@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Level } from "../js/Level.js";
+import { SmallLevel as Level } from "./helpers.js";
 import { EditorModel, MAX_ZOOM, MIN_ZOOM, normalize_tag } from "../js/editor/EditorModel.js";
 
 const TILESET = {
@@ -25,12 +25,12 @@ const stroke = (m, ...cells) => {
 
 test("a level gives back what it was given, once its cells have been changed", () => {
 	const { level } = model();
-	assert.deepEqual(level.to_json().cells[2], [[0, 0], [0, 0], [0, 0], null]);
+	assert.deepEqual(level.to_json().cells[2], [["T0", 0], ["T0", 0], ["T0", 0], null], "the file says the id of the tile");
 	level.set_cell(3, 2, [2, 270]);
 	level.set_cell(0, 0, null);
 	assert.deepEqual(level.to_json(), {
-		version: 1, tileset: "default", cols: 4, rows: 3,
-		cells: [[null, [0, 0], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [0, 0]], [[0, 0], [0, 0], [0, 0], [2, 270]]]
+		version: 2, tileset: "default", cols: 4, rows: 3,
+		cells: [[null, ["T0", 0], ["T0", 0], ["T0", 0]], [["T0", 0], ["T0", 0], ["T0", 0], ["T0", 0]], [["T0", 0], ["T0", 0], ["T0", 0], ["T2", 270]]]
 	});
 	assert.throws(() => level.set_cell(4, 0, null), /No cell/);
 	assert.throws(() => level.set_cell(0, 0, [9, 0]), /No tile/);
@@ -258,8 +258,8 @@ test("the tile set is written back whole, with the new tags and without the empt
 	level.set_tags(0, []);
 	level.set_tags(1, ["oil"]);
 	const written = level.to_tileset_json();
-	assert.deepEqual(written.tiles[0], { image: "a.png" });
-	assert.deepEqual(written.tiles[1], { image: "b.png", tags: ["oil"], collision_boxes: [{ x: 1, y: 2, width: 3, height: 4, angle: 0.5 }] });
+	assert.deepEqual(written.tiles[0], { id: "T0", image: "a.png" });
+	assert.deepEqual(written.tiles[1], { id: "T1", image: "b.png", tags: ["oil"], collision_boxes: [{ x: 1, y: 2, width: 3, height: 4, angle: 0.5 }] });
 	assert.deepEqual(TILESET.tiles[0].tags, ["grass"], "what was given to the level is not changed");
 	assert.throws(() => level.set_tags(9, []), /No tile/);
 });

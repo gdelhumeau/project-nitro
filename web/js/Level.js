@@ -85,7 +85,7 @@ export class Level {
 
 	/** Read a level.json and the tileset.json it names (see "Levels" in web/README.md) */
 	load_json(data, tileset) {
-		if (data.version !== 1 || tileset.version !== 1) throw new Error("Unknown level version: " + data.version + "/" + tileset.version);
+		if (data.version !== 2 || tileset.version !== 2) throw new Error("Unknown level version: " + data.version + "/" + tileset.version);
 		this.tiles_width = tileset.tile_width;
 		this.tiles_height = tileset.tile_height;
 		this.nb_cols = data.cols;
@@ -95,7 +95,10 @@ export class Level {
 		this._tileset = structuredClone(tileset);
 		this.tiles = tileset.tiles.map((tile, index) => {
 			for (const line of tile.collision_lines ?? []) this.warnings.push("Tile " + index + ": collision-line is not supported");
+			if (typeof tile.id !== "string" || !/^[\w-]+$/.test(tile.id)) throw new Error("Tile " + index + ": it has no valid id");
 			return {
+				// What the files call the tile: it never changes, whatever the place of the tile in the list
+				id: tile.id,
 				image_file: tile.image,
 				tags: tile.tags ?? [],
 				collision_boxes: (tile.collision_boxes ?? []).map(({ x, y, width, height, angle }) => ({ x, y, width, height, angle: angle ?? 0 })),
@@ -109,6 +112,7 @@ export class Level {
 				})
 			};
 		});
+		if (new Set(this.tiles.map(({ id }) => id)).size !== this.tiles.length) throw new Error("Two tiles have the same id");
 		if (data.zones !== undefined) throw new Error("The zones belong to the tiles now, not to the level");
 		if (data.cells.length !== this.nb_rows || data.cells.some((row) => row.length !== this.nb_cols)) {
 			throw new Error("The map is not " + this.nb_cols + " x " + this.nb_rows);
@@ -116,13 +120,14 @@ export class Level {
 		this._map = Array.from({ length: this.nb_cols * this.nb_rows }, () => []);
 		data.cells.forEach((row, row_index) => row.forEach((cell, col) => {
 			if (cell === null) return;
-			const [tile_index, rotation] = cell;
-			if (!this.tiles[tile_index]) throw new Error("Invalid map tile at " + col + "," + row_index);
+			const [tile_id, rotation] = cell;
+			const tile_index = this.tiles.findIndex(({ id }) => id === tile_id);
+			if (tile_index < 0) throw new Error("Invalid map tile " + JSON.stringify(tile_id) + " at " + col + "," + row_index);
 			this.get_map_tile(col, row_index).push({ tile: this.tiles[tile_index], rotation });
 		}));
 	}
 
-	/** What is in a cell : [tile number, rotation], or null when it is empty */
+	/** What is in a cell : [place of the tile in the list, rotation], or null when it is empty (the files say the id of the tile, not its place) */
 	get_cell(col, row) {
 		const [top] = this.get_map_tile(col, row);
 		return top ? [this.tiles.indexOf(top.tile), top.rotation] : null;
@@ -262,8 +267,11 @@ export class Level {
 	/** The content of a level.json, with the map as it is now */
 	to_json() {
 		const cells = Array.from({ length: this.nb_rows }, (_, row) =>
-			Array.from({ length: this.nb_cols }, (_, col) => this.get_cell(col, row)));
-		const json = { version: 1, tileset: this.tileset_name, cols: this.nb_cols, rows: this.nb_rows };
+			Array.from({ length: this.nb_cols }, (_, col) => {
+				const [top] = this.get_map_tile(col, row);
+				return top ? [top.tile.id, top.rotation] : null;
+			}));
+		const json = { version: 2, tileset: this.tileset_name, cols: this.nb_cols, rows: this.nb_rows };
 		return { ...json, cells };
 	}
 

@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { create_server } from "../server.mjs";
 
-const TILESET = { version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "tiles/TID_000.png" }, { image: "tiles/TID_001.png", tags: ["water"] }] };
-const LEVEL = { version: 1, tileset: "default", cols: 2, rows: 2, cells: [[[0, 0], null], [[1, 90], [0, 270]]] };
+const TILESET = { version: 2, tile_width: 50, tile_height: 50, tiles: [{ id: "TID_000", image: "tiles/TID_000.png" }, { id: "TID_001", image: "tiles/TID_001.png", tags: ["water"] }] };
+const LEVEL = { version: 2, tileset: "default", cols: 2, rows: 2, cells: [[["TID_000", 0], null], [["TID_001", 90], ["TID_000", 270]]] };
 
 /** A small repository in a temporary folder, with the server listening on it */
 async function with_server(run) {
@@ -58,12 +58,12 @@ test("a level is saved, one row of the map per line", () => with_server(async ({
 	assert.equal(response.status, 200);
 	const written = readFileSync(join(repository, "resources/levels/mine.json"), "utf8");
 	assert.deepEqual(JSON.parse(written), LEVEL);
-	assert.match(written, /"cells": \[\n\t\t\[\[0,0\],null\],\n\t\t\[\[1,90\],\[0,270\]\]\n\t\]/);
+	assert.match(written, /"cells": \[\n\t\t\[\["TID_000",0\],null\],\n\t\t\[\["TID_001",90\],\["TID_000",270\]\]\n\t\]/);
 	assert.deepEqual(readdirSync(join(repository, "resources/levels")), ["mine.json"], "no temporary file is left");
 }));
 
 test("a tile set is saved with its tags", () => with_server(async ({ put, repository }) => {
-	const tileset = { ...TILESET, tiles: [{ image: "tiles/TID_000.png", tags: ["mud"], collision_boxes: [{ x: 1, y: 2, width: 3, height: 4, angle: 0 }] }, TILESET.tiles[1]] };
+	const tileset = { ...TILESET, tiles: [{ id: "TID_000", image: "tiles/TID_000.png", tags: ["mud"], collision_boxes: [{ x: 1, y: 2, width: 3, height: 4, angle: 0 }] }, TILESET.tiles[1]] };
 	assert.equal((await put("/save/tilesets/default/tileset.json", tileset)).status, 200);
 	assert.deepEqual(JSON.parse(readFileSync(join(repository, "resources/tilesets/default/tileset.json"), "utf8")), tileset);
 }));
@@ -73,13 +73,13 @@ test("a level which is wrong is refused and the file is not touched", () => with
 	const file = join(repository, "resources/levels/mine.json");
 	const before = readFileSync(file, "utf8");
 	const wrong = [
-		{ ...LEVEL, version: 2 },
+		{ ...LEVEL, version: 1 },
 		{ ...LEVEL, tileset: "../default" },
 		{ ...LEVEL, tileset: "unknown" },
 		{ ...LEVEL, rows: 3 },
-		{ ...LEVEL, cells: [[[0, 0]], [[1, 90], [0, 270]]] },
-		{ ...LEVEL, cells: [[[2, 0], null], [null, null]] },
-		{ ...LEVEL, cells: [[[0, 45], null], [null, null]] },
+		{ ...LEVEL, cells: [[["TID_000", 0]], [["TID_001", 90], ["TID_000", 270]]] },
+		{ ...LEVEL, cells: [[["TID_999", 0], null], [null, null]] },
+		{ ...LEVEL, cells: [[["TID_000", 45], null], [null, null]] },
 		{ ...LEVEL, extra: true },
 		{ ...LEVEL, cols: 2.5 }
 	];
@@ -90,11 +90,15 @@ test("a level which is wrong is refused and the file is not touched", () => with
 
 test("a tile set which is wrong is refused", () => with_server(async ({ put }) => {
 	const wrong = [
-		{ ...TILESET, tiles: [{ image: "tiles/TID_009.png" }] },
-		{ ...TILESET, tiles: [{ image: "../../secret.txt" }] },
-		{ ...TILESET, tiles: [{ image: "tiles/TID_000.png", tags: ["a b"] }] },
-		{ ...TILESET, tiles: [{ image: "tiles/TID_000.png", collision_boxes: [{ x: "1" }] }] },
-		{ ...TILESET, tiles: [{ image: "tiles/TID_000.png", script: "x" }] }
+		{ ...TILESET, tiles: [{ id: "a", image: "tiles/TID_009.png" }] },
+		{ ...TILESET, tiles: [{ id: "a", image: "../../secret.txt" }] },
+		{ ...TILESET, tiles: [{ id: "a", image: "tiles/TID_000.png", tags: ["a b"] }] },
+		{ ...TILESET, version: 1 },
+		{ ...TILESET, tiles: [{ image: "tiles/TID_000.png" }] },
+		{ ...TILESET, tiles: [{ id: "a b", image: "tiles/TID_000.png" }] },
+		{ ...TILESET, tiles: [{ id: "a", image: "tiles/TID_000.png" }, { id: "a", image: "tiles/TID_001.png" }] },
+		{ ...TILESET, tiles: [{ id: "a", image: "tiles/TID_000.png", collision_boxes: [{ x: "1" }] }] },
+		{ ...TILESET, tiles: [{ id: "a", image: "tiles/TID_000.png", script: "x" }] }
 	];
 	for (const tileset of wrong) assert.equal((await put("/save/tilesets/default/tileset.json", tileset)).status, 400, JSON.stringify(tileset));
 }));
@@ -126,12 +130,12 @@ test("a body which is too big is refused", () => with_server(async ({ put }) => 
 
 test("the zones of a tile are saved on its line, and a zone which is wrong refuses the tile set", () => with_server(async ({ put, repository }) => {
 	const zones = [{ type: "water", x: 0, y: 0, width: 50, height: 25 }, { type: "oil", x: 5, y: 5, width: 40, height: 40 }];
-	const tileset = { ...TILESET, tiles: [{ image: "tiles/TID_000.png", zones }, TILESET.tiles[1]] };
+	const tileset = { ...TILESET, tiles: [{ id: "TID_000", image: "tiles/TID_000.png", zones }, TILESET.tiles[1]] };
 	assert.equal((await put("/save/tilesets/default/tileset.json", tileset)).status, 200);
 	const file = join(repository, "resources/tilesets/default/tileset.json");
 	const written = readFileSync(file, "utf8");
 	assert.deepEqual(JSON.parse(written), tileset);
-	assert.match(written, /\{"image":"tiles\/TID_000.png","zones":\[\{"type":"water".*\},\{"type":"oil".*\}\]\}/);
+	assert.match(written, /\{"id":"TID_000","image":"tiles\/TID_000.png","zones":\[\{"type":"water".*\},\{"type":"oil".*\}\]\}/);
 	// The tiles are 50 x 50 pixels
 	for (const wrong of [
 		[{ type: "lava", x: 0, y: 0, width: 5, height: 5 }],
@@ -140,7 +144,7 @@ test("the zones of a tile are saved on its line, and a zone which is wrong refus
 		[{ type: "water", x: 0.5, y: 0, width: 5, height: 5 }],
 		{ type: "water" }
 	]) {
-		const bad = { ...tileset, tiles: [{ image: "tiles/TID_000.png", zones: wrong }, TILESET.tiles[1]] };
+		const bad = { ...tileset, tiles: [{ id: "TID_000", image: "tiles/TID_000.png", zones: wrong }, TILESET.tiles[1]] };
 		assert.equal((await put("/save/tilesets/default/tileset.json", bad)).status, 400, JSON.stringify(wrong));
 	}
 	assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), tileset, "the refused ones changed nothing");

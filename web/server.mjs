@@ -50,17 +50,17 @@ function read_tileset(root, name) {
 
 export function check_level(root, data) {
 	only_keys(data, ["version", "tileset", "cols", "rows", "cells"], "level");
-	if (data.version !== 1) throw new Refused("Unknown version");
+	if (data.version !== 2) throw new Refused("Unknown version");
 	if (typeof data.tileset !== "string" || !NAME.test(data.tileset)) throw new Refused("Invalid tile set name");
 	if (!is_integer(data.cols, 1, 2000) || !is_integer(data.rows, 1, 2000)) throw new Refused("Invalid size of map");
 	const tileset = read_tileset(root, data.tileset);
-	const tile_count = tileset.tiles.length;
+	const ids = new Set(tileset.tiles.map(({ id }) => id));
 	if (!Array.isArray(data.cells) || data.cells.length !== data.rows) throw new Refused("The map doesn't have " + data.rows + " rows");
 	for (const [row, cells] of data.cells.entries()) {
 		if (!Array.isArray(cells) || cells.length !== data.cols) throw new Refused("Row " + row + " doesn't have " + data.cols + " cells");
 		for (const [col, cell] of cells.entries()) {
 			if (cell === null) continue;
-			if (!Array.isArray(cell) || cell.length !== 2 || !is_integer(cell[0], 0, tile_count - 1) || !ROTATIONS.includes(cell[1])) {
+			if (!Array.isArray(cell) || cell.length !== 2 || !ids.has(cell[0]) || !ROTATIONS.includes(cell[1])) {
 				throw new Refused("Invalid cell at " + col + "," + row);
 			}
 		}
@@ -70,12 +70,15 @@ export function check_level(root, data) {
 
 export function check_tileset(root, name, data) {
 	only_keys(data, ["version", "tile_width", "tile_height", "tiles"], "tile set");
-	if (data.version !== 1) throw new Refused("Unknown version");
+	if (data.version !== 2) throw new Refused("Unknown version");
 	if (!is_integer(data.tile_width, 1, 1000) || !is_integer(data.tile_height, 1, 1000)) throw new Refused("Invalid size of tiles");
 	if (!Array.isArray(data.tiles) || data.tiles.length > 10000) throw new Refused("Invalid tiles");
 	for (const [index, tile] of data.tiles.entries()) {
 		const what = "tile " + index;
-		only_keys(tile, ["image", "tags", "collision_boxes", "collision_lines", "collision_polygons", "zones"], what);
+		only_keys(tile, ["id", "image", "tags", "collision_boxes", "collision_lines", "collision_polygons", "zones"], what);
+		if (typeof tile.id !== "string" || !NAME.test(tile.id) || data.tiles.findIndex(({ id }) => id === tile.id) !== index) {
+			throw new Refused(what + ": the id is missing, wrong or used twice");
+		}
 		if (typeof tile.image !== "string" || !/^tiles\/TID_\d{3,}\.png$/.test(tile.image)
 			|| !existsSync(join(root, "resources", "tilesets", name, tile.image))) {
 			throw new Refused(what + ": unknown picture");

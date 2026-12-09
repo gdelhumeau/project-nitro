@@ -30,3 +30,20 @@ export async function load_level(name) {
 	level.load_xml(parse_xml(await open_resource("levels/" + name + ".lvl").read_text("level.xml")));
 	return level;
 }
+
+/**
+* The small levels of the tests name their tiles by their place in the list
+* (cells [1, 90]); the files name them by an id. This gives the tile number n
+* the id "T<n>" and makes the file of version 2.
+*/
+export function with_ids(data, tileset) {
+	return [
+		{ ...data, version: 2, cells: data.cells.map((row) => row.map((cell) => cell === null ? null : ["T" + cell[0], cell[1]])) },
+		{ ...tileset, version: 2, tiles: tileset.tiles.map((tile, i) => ({ id: "T" + i, ...tile })) }
+	];
+}
+
+/** A Level which reads such a small level */
+export class SmallLevel extends Level {
+	load_json(data, tileset) { super.load_json(...with_ids(data, tileset)); }
+}

@@ -5,7 +5,7 @@ import { PhysicsEngine, tile_boxes, tile_polygons } from "../js/PhysicsEngine.js
 import { Car } from "../js/Car.js";
 import { scroll_axis } from "../js/WorldDisplay.js";
 import { box_from_wall } from "../js/Boxes.js";
-import { Level } from "../js/Level.js";
+import { SmallLevel as Level } from "./helpers.js";
 import { SafePlaces } from "../js/SafePlaces.js";
 import { load_level } from "./helpers.js";
 

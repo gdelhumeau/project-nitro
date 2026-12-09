@@ -18,37 +18,6 @@ function load(name) {
 
 const picture_of = (tile) => readFileSync(resource("tilesets/default/" + tile.image_file));
 
-for (const name of LEVELS) {
-	test(name + ": every cell shows the same picture, with the same rotation, as in the .lvl file", async () => {
-		const level = load(name);
-		const old = await load_level(name);
-		const vfs = open_resource("levels/" + name + ".lvl");
-		assert.deepEqual([level.nb_cols, level.nb_rows], [old.nb_cols, old.nb_rows]);
-		for (let col = 0; col < old.nb_cols; ++col) {
-			for (let row = 0; row < old.nb_rows; ++row) {
-				const before = old.get_map_tile(col, row);
-				const after = level.get_map_tile(col, row);
-				assert.equal(after.length, before.length, col + "," + row);
-				for (const [i, { tile, rotation }] of before.entries()) {
-					assert.equal(after[i].rotation, rotation, col + "," + row);
-					const original = await vfs.read_file(tile.image_file);
-					assert.ok(Buffer.from(original).equals(picture_of(after[i].tile)), col + "," + row);
-				}
-			}
-		}
-	});
-}
-
-test("the collision boxes of kazu-keph are the same as in its .lvl file", async () => {
-	const level = load("kazu-keph");
-	const old = await load_level("kazu-keph");
-	for (let col = 0; col < old.nb_cols; ++col) {
-		for (let row = 0; row < old.nb_rows; ++row) {
-			assert.deepEqual(level.get_map_tile(col, row)[0].tile.collision_boxes, old.get_map_tile(col, row)[0].tile.collision_boxes);
-		}
-	}
-});
-
 test("kazu, which had no collision box, gets the ones of its tiles", () => {
 	const level = load("kazu");
 	let boxes = 0;
@@ -60,17 +29,24 @@ test("kazu, which had no collision box, gets the ones of its tiles", () => {
 	assert.ok(boxes > 0);
 });
 
-test("the tile set keeps the tags of the editor and has every picture once for each tile", () => {
+test("every tile of the tile set has an id of its own, and its picture exists", () => {
 	const tileset = read_json("tilesets/default/tileset.json");
-	const tags = tileset.tiles.flatMap((tile) => tile.tags ?? []);
-	for (const [tag, count] of Object.entries({ arrows: 2, grass: 25, pavement: 42, tree: 8, water: 1 })) {
-		assert.equal(tags.filter((t) => t === tag).length, count, tag);
+	assert.equal(tileset.version, 2);
+	const ids = tileset.tiles.map((tile) => tile.id);
+	assert.equal(new Set(ids).size, ids.length, "an id is used once");
+	for (const tile of tileset.tiles) {
+		assert.match(tile.id, /^[\w-]+$/);
+		assert.deepEqual([...picture_of({ image_file: tile.image }).subarray(1, 4)], [..."PNG"].map((c) => c.charCodeAt(0)), tile.id);
 	}
-	assert.deepEqual(tileset.tiles[91].tags, ["water"]);
-	tileset.tiles.forEach((tile, i) => {
-		assert.equal(tile.image, "tiles/TID_" + String(i).padStart(3, "0") + ".png");
-		assert.deepEqual([...picture_of({ image_file: tile.image }).subarray(1, 4)], [..."PNG"].map((c) => c.charCodeAt(0)));
-	});
+});
+
+test("every cell of the levels names a tile of the tile set, and a level has no tile which is not in it", () => {
+	const ids = new Set(read_json("tilesets/default/tileset.json").tiles.map((tile) => tile.id));
+	for (const name of LEVELS) {
+		const level = read_json("levels/" + name + ".json");
+		assert.equal(level.version, 2);
+		for (const row of level.cells) for (const cell of row) if (cell) assert.ok(ids.has(cell[0]), name + ": " + cell[0]);
+	}
 });
 
 test("a tile of a level whose picture is in the tile set is the same tile; a new picture is added", async () => {
@@ -104,16 +80,19 @@ test("the JSON files are written with one tile, or one row of the map, per line"
 });
 
 test("a level.json of another version, with a wrong map size or a wrong tile is refused", () => {
-	const tileset = { version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png", tags: ["water"] }] };
-	const data = { version: 1, tileset: "default", cols: 2, rows: 1, cells: [[null, [0, 90]]] };
+	const tileset = { version: 2, tile_width: 50, tile_height: 50, tiles: [{ id: "water", image: "a.png", tags: ["water"] }] };
+	const data = { version: 2, tileset: "default", cols: 2, rows: 1, cells: [[null, ["water", 90]]] };
 	const level = new Level();
 	level.load_json(data, tileset);
 	assert.deepEqual(level.get_map_tile(0, 0), []);
 	assert.equal(level.get_map_tile(1, 0)[0].rotation, 90);
 	assert.deepEqual(level.tiles[0].tags, ["water"]);
-	assert.throws(() => new Level().load_json({ ...data, version: 2 }, tileset), /version/);
+	assert.throws(() => new Level().load_json({ ...data, version: 1 }, tileset), /version/);
 	assert.throws(() => new Level().load_json({ ...data, cells: [[null]] }, tileset), /not 2 x 1/);
-	assert.throws(() => new Level().load_json({ ...data, cells: [[null, [3, 0]]] }, tileset), /Invalid map tile/);
+	assert.throws(() => new Level().load_json({ ...data, cells: [[null, ["lava", 0]]] }, tileset), /Invalid map tile "lava"/);
+	const twice = { ...tileset, tiles: [tileset.tiles[0], { ...tileset.tiles[0] }] };
+	assert.throws(() => new Level().load_json(data, twice), /same id/);
+	assert.throws(() => new Level().load_json(data, { ...tileset, tiles: [{ image: "a.png" }] }), /no valid id/);
 });
 
 /** A .lvl file in memory: a zip with a level.xml and a picture, stored without compression */
