@@ -122,8 +122,8 @@ export class Editor {
 			button("Boxes", "B: show the collision boxes", () => { this._show_boxes = !this._show_boxes; }),
 			this._gate_button = button("🏁 Checkpoints", "K: draw the gates of the course (drag on the map); the first one is the start line", () => this._set_gate_mode(!this._gate_mode)),
 			this._gate_tools = element("span", { className: "gate-tools" },
-				button("◀", "[: one place earlier in the course", () => this._move_gate(-1)),
-				button("▶", "]: one place later in the course", () => this._move_gate(1)),
+				button("◀", "[ or , or PageUp: one place earlier in the course", () => this._move_gate(-1)),
+				button("▶", "] or . or PageDown: one place later in the course", () => this._move_gate(1)),
 				button("🗑", "Delete: remove the gate", () => this._remove_gate())),
 			this._save_button, this._status);
 
@@ -253,7 +253,7 @@ export class Editor {
 		const zone = this._point && this._show_zones ? model.level.zone_at(...this._point) : null;
 		if (zone) rect = (rect ? rect + " · " : "") + zone.type;
 		this._status.textContent = [
-			this._gate_mode ? "Checkpoints: " + model.level.checkpoints.length + (this._gate !== null ? " · gate " + (this._gate + 1) + " selected ([ ] reorder, Delete)" : " · drag to draw a gate, click one to select it") : null,
+			this._gate_mode ? "Checkpoints: " + model.level.checkpoints.length + (this._gate !== null ? " · gate " + (this._gate + 1) + " selected: , or . moves it earlier or later, a digit 1-9 puts it at that place, Delete removes it" : " · drag to draw a gate, click one to select it") : null,
 			this._gate_mode ? null : rect || (this._hover ? col + "," + row + (cell ? " (" + model.level.tiles[cell[0]].id + ", " + cell[1] + "°)" : " (empty)") : ""),
 			Math.round(model.zoom * 100) + "%",
 			model.modified ? "● not saved" : "",
@@ -519,7 +519,11 @@ export class Editor {
 			else if (command || e.altKey) return;
 			else if (key === "escape" && (this._drag || this._polygon)) this._act(e, () => { this._drag = null; this._polygon = null; this._refresh(); });
 			else if (this._gate_mode && this._gate !== null && (key === "delete" || key === "backspace")) this._act(e, () => this._remove_gate());
-			else if (this._gate_mode && this._gate !== null && (key === "[" || key === "]")) this._act(e, () => this._move_gate(key === "[" ? -1 : 1));
+			else if (this._gate_mode && this._gate !== null && ["[", ",", "pageup"].includes(key)) this._act(e, () => this._move_gate(-1));
+			else if (this._gate_mode && this._gate !== null && ["]", ".", "pagedown"].includes(key)) this._act(e, () => this._move_gate(1));
+			// The number of the place, on any keyboard (the digit row of a French one needs Shift: the code of the key is read)
+			else if (this._gate_mode && this._gate !== null && /^(Digit|Numpad)[1-9]$/.test(e.code)) this._act(e, () => this._move_gate_to(Number(e.code.at(-1)) - 1));
+			else if (this._gate_mode && this._gate !== null && key === "escape") this._act(e, () => { this._gate = null; this._refresh(); });
 			else if (key === "k") this._act(e, () => this._set_gate_mode(!this._gate_mode));
 			else if (key === "enter" && this._polygon) this._act(e, () => this._close_polygon());
 			else if (key === "z") this._act(e, () => { this._show_zones = !this._show_zones; });
@@ -614,7 +618,7 @@ export class Editor {
 			const [a, b] = [this._screen_point(gates[i].a), this._screen_point(gates[i].b)];
 			const length2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
 			const t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / length2));
-			if (Math.hypot(a[0] + t * (b[0] - a[0]) - x, a[1] + t * (b[1] - a[1]) - y) <= 7) return { index: i, end: null };
+			if (Math.hypot(a[0] + t * (b[0] - a[0]) - x, a[1] + t * (b[1] - a[1]) - y) <= 10) return { index: i, end: null };
 		}
 		return null;
 	}
@@ -658,6 +662,12 @@ export class Editor {
 
 	_remove_gate() {
 		if (this._gate !== null && this.model.remove_checkpoint(this._gate)) this._gate = null;
+		this._refresh();
+	}
+
+	/** The selected gate goes to a place of the course (0 is the first); the others move up or down */
+	_move_gate_to(place) {
+		if (this._gate !== null && this.model.reorder_checkpoint(this._gate, place)) this._gate = place;
 		this._refresh();
 	}
 
