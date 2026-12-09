@@ -1,0 +1,57 @@
+// **********************************************************************
+//                            Project Nitro
+//                        ---------------------
+//
+//  File        : Sound.js
+//  Description : The sounds of the game, made on the spot with the Web Audio
+//                API : there is no sound file.
+//  Author      : Guillaume Delhumeau <guillaume.delhumeau@gmail.com>
+//  License     : GNU General Public License 3
+//
+// **********************************************************************
+
+let context = null;
+
+/** The audio context, made at the first sound: browsers only allow it after a key or a click */
+function audio() {
+	try {
+		context ??= new AudioContext();
+		if (context.state === "suspended") context.resume();
+		return context;
+	} catch {
+		return null;
+	}
+}
+
+/** Plouf : a burst of noise which gets duller, and a low drop in pitch */
+export function play_splash() {
+	const ac = audio();
+	if (!ac) return;
+	const now = ac.currentTime;
+
+	const noise = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.6), ac.sampleRate);
+	const data = noise.getChannelData(0);
+	for (let i = 0; i < data.length; ++i) data[i] = Math.random() * 2 - 1;
+	const source = ac.createBufferSource();
+	source.buffer = noise;
+	const filter = ac.createBiquadFilter();
+	filter.type = "lowpass";
+	filter.frequency.setValueAtTime(3000, now);
+	filter.frequency.exponentialRampToValueAtTime(250, now + 0.5);
+	const splash = ac.createGain();
+	splash.gain.setValueAtTime(0.5, now);
+	splash.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+	source.connect(filter).connect(splash).connect(ac.destination);
+	source.start(now);
+
+	const drop = ac.createOscillator();
+	drop.type = "sine";
+	drop.frequency.setValueAtTime(260, now);
+	drop.frequency.exponentialRampToValueAtTime(60, now + 0.3);
+	const body = ac.createGain();
+	body.gain.setValueAtTime(0.4, now);
+	body.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+	drop.connect(body).connect(ac.destination);
+	drop.start(now);
+	drop.stop(now + 0.4);
+}

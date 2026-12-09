@@ -5,6 +5,7 @@ import { PhysicsEngine, tile_boxes } from "../js/PhysicsEngine.js";
 import { Car } from "../js/Car.js";
 import { scroll_axis } from "../js/WorldDisplay.js";
 import { Level } from "../js/Level.js";
+import { SafePlaces } from "../js/SafePlaces.js";
 import { load_level } from "./helpers.js";
 
 const close = (actual, expected, tolerance = 1e-6) =>
@@ -131,7 +132,8 @@ test("the car stops against a wall", () => {
 	const level = {
 		nb_cols: 20, nb_rows: 12, tiles_width: 50, tiles_height: 50,
 		get_map_width: () => 1000, get_map_height: () => 600,
-		get_map_tile: () => []
+		get_map_tile: () => [],
+		zone_at: () => null
 	};
 	const { car, drive } = new_car(level);
 	drive(5, CL_KEY_UP);
@@ -238,4 +240,87 @@ test("the car is put back at its start, still, with its wheels", () => {
 	drive(1, CL_KEY_UP);
 	assert.ok(car.get_position().x > 40, "it drives again from the start: " + car.get_position().x);
 	close(car.get_position().y, -30, 1);
+});
+
+// A map of 40 x 10 tiles (2000 x 500 pixels) with zones; the car starts at 300, 300 and drives to the right
+function level_with_zones(...zones) {
+	const level = new Level();
+	level.load_json(
+		{ version: 1, tileset: "t", cols: 40, rows: 10, cells: Array.from({ length: 10 }, () => Array.from({ length: 40 }, () => null)) },
+		{ version: 1, tile_width: 50, tile_height: 50, tiles: [{ image: "a.png" }] });
+	for (const [type, x] of zones) level.add_zone({ type, x, y: 250, width: 1950 - x, height: 100 });
+	return level;
+}
+
+test("the zone under a point of the physics world: metres, y going up", () => {
+	const { engine } = new_car(level_with_zones(["mud", 400]));
+	const at = (x, y) => engine.surface_at({ x, y });
+	assert.equal(at(45, -30), "mud");
+	assert.equal(at(39.9, -30), null);
+	assert.equal(at(45, -20), null, "20 m up is above the zone, which is between 25 and 35 m down");
+	assert.equal(at(45, -36), null);
+	const level = level_with_zones();
+	const { engine: other } = new_car(level);
+	assert.equal(other.surface_at({ x: 45, y: -30 }), null);
+	level.add_zone({ type: "oil", x: 400, y: 250, width: 100, height: 100 });
+	assert.equal(other.surface_at({ x: 45, y: -30 }), "oil", "a zone drawn later is seen without building the level again");
+	assert.equal(new PhysicsEngine().surface_at({ x: 1, y: 1 }), null, "no level, no zone");
+});
+
+test("mud slows the car down a lot, but it still moves", () => {
+	const speed = (level) => {
+		const { car, drive } = new_car(level);
+		drive(2, CL_KEY_UP);
+		return car.get_speed();
+	};
+	const normal = speed(level_with_zones());
+	const in_mud = speed(level_with_zones(["mud", 310]));
+	assert.ok(in_mud > 2, "it moves: " + in_mud);
+	assert.ok(in_mud < normal * 0.5, "mud " + in_mud + " against " + normal);
+});
+
+test("on oil the car keeps sliding sideways where a tire would have gripped", () => {
+	const slide = (level) => {
+		const { car, drive } = new_car(level);
+		drive(0.4, CL_KEY_UP);
+		drive(0.6, CL_KEY_UP, CL_KEY_LEFT);
+		return Math.abs(car.get_sideways_speed());
+	};
+	const normal = slide(level_with_zones());
+	const on_oil = slide(level_with_zones(["oil", 310]));
+	assert.ok(on_oil > normal * 2 && on_oil > 3, "oil " + on_oil + " against " + normal);
+});
+
+test("the car which falls in the water goes back where it was before, still, and not in the water", () => {
+	const { car, drive } = new_car(level_with_zones(["water", 400]));
+	assert.equal(car.is_in_water(), false);
+	for (let i = 0; i < 10 && !car.is_in_water(); ++i) drive(0.2, CL_KEY_UP);
+	assert.equal(car.is_in_water(), true);
+	assert.ok(car.get_position().x > 40);
+	const fell_at = car.recover();
+	assert.ok(fell_at.x > 40, "the place where it fell is given back, for the splash");
+	assert.equal(car.is_in_water(), false);
+	assert.ok(car.get_position().x < 40);
+	close(car.get_speed(), 0);
+});
+
+test("a car which starts in the water goes back to its start", () => {
+	const level = level_with_zones();
+	level.add_zone({ type: "water", x: 250, y: 250, width: 100, height: 100 });
+	const { car, drive } = new_car(level);
+	drive(0.1);
+	assert.equal(car.is_in_water(), true);
+	car.recover();
+	close(car.get_position().x, 30);
+});
+
+test("the places kept for the car which falls: one every interval, the oldest ones forgotten", () => {
+	const places = new SafePlaces(0.25, 3);
+	assert.equal(places.oldest(), null);
+	places.update(0.2, { x: 1, y: 0, angle: 0 });
+	assert.equal(places.oldest(), null, "not yet a quarter of a second");
+	for (let i = 2; i <= 6; ++i) places.update(0.25, { x: i, y: 0, angle: 0 });
+	assert.equal(places.oldest().x, 4, "the last 3 places: 4, 5, 6");
+	places.clear();
+	assert.equal(places.oldest(), null);
 });

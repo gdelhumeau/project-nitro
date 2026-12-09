@@ -13,16 +13,23 @@ import { CL_System, CL_Sprite, load_image, CL_KEY_F7, CL_KEY_P, CL_KEY_F11, CL_K
 import { KeyboardKey } from "./KeyboardKey.js";
 import { Window } from "./Window.js";
 import { WorldDisplay } from "./WorldDisplay.js";
-import { PhysicsEngine, TIME_STEP } from "./PhysicsEngine.js";
+import { PhysicsEngine, PIXELS_PER_METRE, TIME_STEP } from "./PhysicsEngine.js";
 import { CarResources } from "./CarResources.js";
 import { Car } from "./Car.js";
 import { Level } from "./Level.js";
 import { Editor } from "./editor/Editor.js";
+import { play_splash } from "./Sound.js";
 
 const RESOURCES = "../resources/";
 
 /** Longest time a frame can last, when the tab was hidden for instance */
 const MAX_DELTA_TIME = 100;
+
+/** Seconds without a fall after one: a level which puts the start in the water gives a splash a second, not 80 */
+const FALL_PAUSE = 1;
+
+/** How long the rings of a splash last, in seconds */
+const SPLASH_DURATION = 0.9;
 
 export class GameEngine {
 
@@ -35,6 +42,10 @@ export class GameEngine {
 		this._key_physics = new KeyboardKey([CL_KEY_F7, CL_KEY_P]);
 		this._key_fullscreen = new KeyboardKey([CL_KEY_F11, CL_KEY_F]);
 		this._key_editor = new KeyboardKey(["KeyE"]);
+		/** The splashes of the car which fell in the water: where (pixels of the map) and for how long */
+		this._splashes = [];
+		/** Seconds before the car can fall again */
+		this._fall_pause = 0;
 		this._editor = null;
 		this._pending_time = 0;
 		this._framerate = 0;
@@ -69,7 +80,17 @@ export class GameEngine {
 		this._editor.hide();
 		this._physics_engine.init_level(this._level);
 		this._car.reset();
+		this._splashes = [];
+		this._fall_pause = 0;
 		this._pending_time = 0;
+	}
+
+	/** The car is in the water: plouf, and it goes back where it was a moment ago */
+	_fall() {
+		const at = this._car.recover();
+		this._fall_pause = FALL_PAUSE;
+		this._splashes.push({ x: at.x * PIXELS_PER_METRE, y: -at.y * PIXELS_PER_METRE, age: 0 });
+		play_splash();
 	}
 
 	edit() {
@@ -110,13 +131,39 @@ export class GameEngine {
 		this._window.end_frame();
 
 		// The physics always advances by steps of the same length
+		for (const splash of this._splashes) splash.age += elapsed / 1000;
+		this._splashes = this._splashes.filter(({ age }) => age < SPLASH_DURATION);
 		this._pending_time += elapsed / 1000;
 		while (this._pending_time >= TIME_STEP) {
 			this._physics_engine.step();
+			this._fall_pause = Math.max(0, this._fall_pause - TIME_STEP);
+			// A pause between two falls: a car put in the water by a level which starts in it must not splash 80 times a second
+			if (this._car.is_in_water() && this._fall_pause === 0) this._fall();
 			this._pending_time -= TIME_STEP;
 		}
 
 		this._draw();
+	}
+
+	/** Rings which spread and fade where the car fell */
+	_draw_splashes(gc) {
+		const { scroll_x, scroll_y } = this._world_display;
+		for (const { x, y, age } of this._splashes) {
+			const fade = Math.max(0, 1 - age / SPLASH_DURATION);
+			gc.lineWidth = 3;
+			gc.fillStyle = "rgba(190, 225, 255, " + 0.5 * fade * fade + ")";
+			gc.beginPath();
+			gc.arc(x - scroll_x, y - scroll_y, 14 + age * 90, 0, 2 * Math.PI);
+			gc.fill();
+			for (const [delay, speed] of [[0, 160], [0.12, 130], [0.25, 100]]) {
+				const t = age - delay;
+				if (t < 0) continue;
+				gc.strokeStyle = "rgba(235, 248, 255, " + fade + ")";
+				gc.beginPath();
+				gc.arc(x - scroll_x, y - scroll_y, 8 + t * speed, 0, 2 * Math.PI);
+				gc.stroke();
+			}
+		}
 	}
 
 	_count_frame(now) {
@@ -137,6 +184,7 @@ export class GameEngine {
 			return;
 		}
 		this._world_display.draw(gc, this._window.width, this._window.height);
+		this._draw_splashes(gc);
 		if (this._show_physics) {
 			this._physics_engine.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		}

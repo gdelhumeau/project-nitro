@@ -12,6 +12,7 @@
 import { Vec2, Box, RevoluteJoint, PrismaticJoint } from "../vendor/planck.mjs";
 import { CL_KEY_UP, CL_KEY_DOWN, CL_KEY_LEFT, CL_KEY_RIGHT } from "./clanlib.js";
 import { TireTrack, TireTrackManager } from "./TireTrack.js";
+import { SafePlaces } from "./SafePlaces.js";
 
 /** 20 degrees in the C++ game, which turned too wide in the browser */
 export const WHEEL_MAX_ROTATION = 22 * Math.PI / 180;
@@ -21,6 +22,10 @@ const START_ANGLE = -Math.PI / 2;
 const SEUIL_SENSIBILITE_JOYSTICK = 0.5;
 const ENGINE_FORCE = 700;
 const BRAKE_FORCE = 500;
+/** Oil: a wheel keeps this part of its sideways speed at each step, instead of none (a tire grips) */
+const OIL_SIDEWAYS_KEPT = 0.985;
+/** Mud: each wheel in it is pulled back with this force for each m/s of its speed */
+const MUD_DRAG = 9;
 
 export class Car {
 
@@ -34,6 +39,9 @@ export class Car {
 		this.tire_tracks_fr = new TireTrackManager();
 		this.tire_tracks_rl = new TireTrackManager();
 		this.tire_tracks_rr = new TireTrackManager();
+		this._engine = null;
+		this._in_water = false;
+		this._safe_places = new SafePlaces();
 	}
 
 	_tire_tracks() {
@@ -47,6 +55,7 @@ export class Car {
 	set_resources(resources) { this._p_car_resources = resources; }
 
 	init_physics(physics_engine) {
+		this._engine = physics_engine;
 		const world = physics_engine.get_world();
 
 		// CAR BODY
@@ -90,16 +99,35 @@ export class Car {
 		rear(this._p_wheel_rear_right);
 	}
 
-	/** Back to the start : still, with the wheels at their place */
-	reset() {
-		this._p_body.setTransform(Vec2.clone(START_POSITION), START_ANGLE);
+	/** Put the car somewhere (the start by default) : still, with the wheels at their place */
+	reset(position = START_POSITION, angle = START_ANGLE) {
+		this._p_body.setTransform(Vec2.clone(position), angle);
+		this._safe_places.clear();
+		this._in_water = false;
 		const bodies = [this._p_body, ...this._wheels.map(({ body }) => body)];
 		for (const body of bodies) {
 			body.setLinearVelocity(Vec2(0, 0));
 			body.setAngularVelocity(0);
 		}
-		for (const { body, offset } of this._wheels) body.setTransform(this._p_body.getWorldPoint(offset), START_ANGLE);
+		for (const { body, offset } of this._wheels) body.setTransform(this._p_body.getWorldPoint(offset), angle);
 	}
+
+	/** True when the middle of the car is in the water (as of the last step) */
+	is_in_water() { return this._in_water; }
+
+	/**
+	* The car fell in the water : it goes back where it was a moment ago, still.
+	* Returns the place where it fell, in the physics world.
+	*/
+	recover() {
+		const fell_at = Vec2.clone(this._p_body.getPosition());
+		const place = this._safe_places.oldest();
+		this.reset(place ? Vec2(place.x, place.y) : START_POSITION, place ? place.angle : START_ANGLE);
+		return fell_at;
+	}
+
+	/** The speed of the car to its side, in m/s : what slides */
+	get_sideways_speed() { return this._p_body.getLocalVector(this._p_body.getLinearVelocity()).x; }
 
 	get_position() { return this._p_body.getPosition(); }
 
@@ -155,11 +183,21 @@ export class Car {
 				this._p_body.getWorldCenter(), true);
 		}
 
-		// TIRE GRIP
-		this._kill_orthogonal_velocity(this._p_wheel_front_left, delta_time, this.tire_tracks_fl);
-		this._kill_orthogonal_velocity(this._p_wheel_front_right, delta_time, this.tire_tracks_fr);
-		this._kill_orthogonal_velocity(this._p_wheel_rear_left, delta_time, this.tire_tracks_rl);
-		this._kill_orthogonal_velocity(this._p_wheel_rear_right, delta_time, this.tire_tracks_rr);
+		// WHAT THE CAR RUNS ON : each wheel has its own zone ; the car falls when its middle is in the water
+		const tracks = [this.tire_tracks_fl, this.tire_tracks_fr, this.tire_tracks_rl, this.tire_tracks_rr];
+		this._wheels.forEach(({ body }, i) => {
+			const surface = this._engine.surface_at(body.getPosition());
+			if (surface === "mud") {
+				body.applyForce(Vec2.mul(body.getLinearVelocity(), -MUD_DRAG), body.getWorldCenter(), true);
+			}
+			// TIRE GRIP
+			this._kill_orthogonal_velocity(body, delta_time, tracks[i], surface === "oil");
+		});
+		this._in_water = this._engine.surface_at(this._p_body.getPosition()) === "water";
+		if (!this._in_water) {
+			const { x, y } = this._p_body.getPosition();
+			this._safe_places.update(delta_time, { x, y, angle: this._p_body.getAngle() });
+		}
 
 		// TIRE TRACES
 		for (const manager of this._tire_tracks()) manager.update(this.get_position(), delta_time);
@@ -171,9 +209,12 @@ export class Car {
 	}
 
 	/** A tire doesn't slide sideways, except at high speed */
-	_kill_orthogonal_velocity(body, delta_time, tracks) {
+	_kill_orthogonal_velocity(body, delta_time, tracks, on_oil = false) {
 		const local_velocity = Vec2.clone(body.getLocalVector(body.getLinearVelocity()));
-		if (local_velocity.length() > 30 && delta_time > 0) {
+		if (on_oil) {
+			// A tire doesn't grip: the sideways speed fades slowly, and it leaves no trace
+			local_velocity.x *= OIL_SIDEWAYS_KEPT;
+		} else if (local_velocity.length() > 30 && delta_time > 0) {
 			local_velocity.x *= 35 * delta_time;
 			if (Math.abs(local_velocity.x) > 10) {
 				tracks.add(new TireTrack(body.getPosition(), Math.abs(local_velocity.x) / 30));

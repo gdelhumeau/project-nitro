@@ -48,7 +48,17 @@ export class PhysicsEngine {
 		this._world = new World({ gravity: Vec2(0, 0), allowSleep: false });
 		this._boxes = [];
 		this._level_bodies = [];
+		this._level = null;
 		this._p_car = null;
+	}
+
+	/**
+	* The type of zone ("water", "oil", "mud") at a point of the physics world
+	* (metres, y going up), or null. The zones of the level are read as they are:
+	* one drawn in the editor is seen at once.
+	*/
+	surface_at(position) {
+		return this._level?.zone_at(position.x * PIXELS_PER_METRE, -position.y * PIXELS_PER_METRE)?.type ?? null;
 	}
 
 	get_world() { return this._world; }
@@ -81,6 +91,7 @@ export class PhysicsEngine {
 	*/
 	init_level(level) {
 		this.clear_level();
+		this._level = level;
 		const width = level.get_map_width() / 10;
 		const height = level.get_map_height() / 10;
 		this._add_static_box(width / 2, 0, width, 0.1, 0);

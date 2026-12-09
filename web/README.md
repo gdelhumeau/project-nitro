@@ -96,6 +96,7 @@ the tile set it uses.
 ```json
 {
 	"version": 1, "tileset": "default", "cols": 100, "rows": 100,
+	"zones": [ {"type": "water", "x": 995, "y": 1065, "width": 285, "height": 195} ],
 	"cells": [ [[75, 90], null, [0, 0]], ... ]
 }
 ```
@@ -106,6 +107,10 @@ the tile set it uses.
 * `cells`: one array per row of the map, from top to bottom. A cell is
   `[tile number, rotation in degrees]`, or `null` when empty. The rotation is
   0, 90, 180 or 270.
+* `zones` (optional): rectangles of the map, in pixels, with a type: `water`,
+  `oil` or `mud`. They are what changes how the car behaves, whatever the
+  pictures of the tiles say (a shore tile is half water). Where they overlap
+  the last one wins. See "Zones" below.
 * Not read by the game: the `angle` of a box and `collision_lines` (both
   ignored, as in the C++ game). They are kept so that nothing is lost.
 
@@ -119,7 +124,25 @@ The migration turns the rotation 260, which the Java editor wrote when it meant
 270, into 270. The `.lvl` files are still in `resources/levels/`, and the tests
 compare the new files with them.
 
+## Zones
+
+Zones are drawn in the editor and are not shown in the game: the pictures of
+the tiles show the water, the oil and the mud; the zones say what they do.
+Each wheel looks at the zone under it.
+
+| Zone  | Effect                                                                     | Where it is set |
+|-------|----------------------------------------------------------------------------|-----------------|
+| water | the middle of the car is in it: *plouf*, rings on the water, and the car goes back where it was about 2 seconds earlier, still. A pause of a second between two falls. | `SafePlaces.js`, `Car.recover` |
+| oil   | a wheel on it keeps 98.5 % of its sideways speed at each step instead of none: the car slides, and leaves no trace | `OIL_SIDEWAYS_KEPT` in `js/Car.js` |
+| mud   | a wheel in it is pulled back by 9 N for each m/s of its speed: the car is slow (a third of its top speed) but moves | `MUD_DRAG` in `js/Car.js` |
+
+The values were chosen with the tests, not on the track: they are to be tuned by
+driving. The sound of the splash is made with the Web Audio API (`js/Sound.js`).
+The tags of the tiles play no part here.
+
 ## The level editor
+
+
 
 Press **E** to leave the game and edit the level on the same page; **E** or *Play*
 goes back to the game, which then builds
