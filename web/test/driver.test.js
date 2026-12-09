@@ -217,3 +217,24 @@ test("the view of the navigation: red for what nobody crosses, yellow to orange 
 	assert.equal(calls.filter(([name]) => name === "lineTo").length, 2);
 	assert.deepEqual(calls.find(([name]) => name === "moveTo"), ["moveTo", 10, 10]);
 });
+
+test("a car which blew up comes back 10 to 17 m ahead on the way, looking along it, and not at all where nothing leads", async () => {
+	const { respawn_place } = await import("../js/Respawn.js");
+	const level = ring_level();
+	const engine = new PhysicsEngine();
+	engine.init_level(level);
+	const navigation = new Navigation(engine, level);
+	const race = new Race(level.checkpoints);
+	const from = { x: 30, y: -25 };
+	const place = respawn_place(navigation, race, from.x, from.y);
+	assert.ok(place, "a place");
+	const gone = Math.hypot(place.position.x - from.x, place.position.y - from.y);
+	assert.ok(gone > 8 && gone < 20, "10 to 17 m further: " + gone);
+	assert.ok(navigation.open(place.position.x, place.position.y), "on the road");
+	// The car looks the way it goes: its heading (-sin, cos) points from the old place to the new one
+	const heading = [-Math.sin(place.angle), Math.cos(place.angle)];
+	const way = [place.position.x - from.x, place.position.y - from.y];
+	assert.ok(heading[0] * way[0] + heading[1] * way[1] > 0, "looking ahead");
+	assert.equal(respawn_place(navigation, race, -50, -50), null, "outside of the map");
+	assert.equal(respawn_place(navigation, new Race([]), from.x, from.y), null, "no course");
+});

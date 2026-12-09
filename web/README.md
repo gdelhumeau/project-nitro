@@ -35,7 +35,7 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Turn         | Left, Right | Left stick    |
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
-| Back to the last gate | R |                 |
+| Blow up and come back a little further on the way | R | the car explodes, is out for a second, and comes back 10 to 17 m ahead on the way of the course, transparent for a moment. The cars of the AI do it when they have not gone on for 6 s |
 | Spectator: four cars of the AI (yours too), the screen glides from one to another | S (again to leave); 1-9 and 0 choose a car (yellow, then the colours in the order of the grid), L follows the leader, C the next car | the leader changes only when another car is clearly ahead for a moment |
 | Show what the drivers know | N: the grid of navigation (1 m cells: red for walls, water and springs; yellow to orange for the edges, the mud and the oil, which they avoid) and the way each car sees ahead to its next gate | |
 | Nine cars driven by an AI start with you | A: they leave the grid, or come back (the race begins again). D: easy, normal, hard | needs checkpoints; see ROADMAP.md. The screen says your place |
@@ -122,8 +122,7 @@ the tile set it uses.
   the first one is the start and finish line; the way of the course is to the
   left of the walk from `a` to `b` (y going down). At most 100. They belong to
   the level, not to the tiles. The game follows them (`js/Race.js`): the screen
-  says the lap and the next gate, and R puts the car back on the last gate it
-  crossed, still, facing the way of the course. The first gate is drawn on the
+  says the lap and the next gate, and R makes the car blow up and come back a little further on the way (`js/Respawn.js`, `js/Effects.js`), still, facing the way of the course (at the last gate it crossed when there is no way from where it is). The first gate is drawn on the
   map as a chequered start line with a flag at each end (`js/StartLine.js`).
   See [`ROADMAP.md`](ROADMAP.md).
 * `spawns` (optional): where the cars start, each on a line:

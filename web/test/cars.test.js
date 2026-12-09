@@ -163,3 +163,33 @@ test("a car at rest with no controls stays where it is; the brake alone backs it
 	assert.ok(moved(idle, -100) < 0.05, "idle moved " + moved(idle, -100));
 	assert.ok(moved(braking, -200) > 1, "the brake backs it up: " + moved(braking, -200));
 });
+
+test("an explosion goes on for its time, is the same with the same chance, and every drawing stays in the screen's opacity range", async () => {
+	const { Effects, EXPLOSION_TIME, MATERIALIZE_TIME, fire_colour } = await import("../js/Effects.js");
+	let seed = 7;
+	const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+	const effects = new Effects(random);
+	effects.explode(100, 200);
+	effects.materialize(300, 200);
+	assert.equal(effects.list.length, 2);
+	const [{ flames, smoke, pieces }] = effects.list;
+	assert.ok(flames.length > 8 && smoke.length > 4 && pieces.length > 6);
+	seed = 7;
+	const again = new Effects(random);
+	again.explode(100, 200);
+	assert.deepEqual(again.list[0].flames, flames, "the same chance, the same flames");
+	// Drawn at every moment: the opacity is always from 0 to 1, and the pictures are saved and restored in pairs
+	const calls = [];
+	const gc = new Proxy({}, { get: (_, name) => (...args) => { calls.push([name, ...args]); }, set: (_, name, value) => { calls.push(["set " + name, value]); return true; } });
+	for (let t = 0; t < EXPLOSION_TIME; t += 0.05) {
+		effects.draw(gc, 10, 20);
+		effects.update(0.05);
+	}
+	const alphas = calls.filter(([name]) => name === "set globalAlpha").map(([, value]) => value);
+	assert.ok(alphas.length > 50 && alphas.every((alpha) => alpha >= 0 && alpha <= 1), "alpha: " + Math.min(...alphas) + " to " + Math.max(...alphas));
+	assert.equal(calls.filter(([name]) => name === "save").length, calls.filter(([name]) => name === "restore").length);
+	assert.deepEqual(calls.find(([name]) => name === "translate"), ["translate", 90, 180], "placed on the map, scrolled");
+	assert.equal(effects.list.length, 0, "all over after " + EXPLOSION_TIME + " s (the return lasts " + MATERIALIZE_TIME + " s)");
+	assert.equal(fire_colour(0), "#fff8c0");
+	assert.equal(fire_colour(1), "#5a1c10");
+});

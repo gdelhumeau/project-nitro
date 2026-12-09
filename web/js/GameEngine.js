@@ -22,8 +22,10 @@ import { Race, facing_angle } from "./Race.js";
 import { draw_spawns, spawn_placement } from "./Spawns.js";
 import { Navigation } from "./Navigation.js";
 import { Driver, SKILLS } from "./Driver.js";
-import { play_boing, play_splash } from "./Sound.js";
+import { play_boing, play_explosion, play_splash } from "./Sound.js";
 import { draw_navigation_grid, draw_way } from "./NavigationView.js";
+import { Effects } from "./Effects.js";
+import { respawn_place } from "./Respawn.js";
 
 const RESOURCES = "../resources/";
 
@@ -38,6 +40,10 @@ const STALL_TIME = 6;
 const STALL_PROGRESS = 0.04;
 
 /** The time between the cars on the grid and the start (s), and how long GO! stays on the screen */
+/** A car which is put back blows up, is out for this long (s), then comes back, a little transparent for a while (s) */
+const WRECK_TIME = 1.0;
+const GHOST_TIME = 1.0;
+
 const COUNTDOWN = 3;
 const GO_TIME = 0.8;
 
@@ -102,6 +108,9 @@ export class GameEngine {
 		this._challenger = { index: 0, since: 0 };
 		/** The cars of the AI which are in the race: { name, car, race, driver, px, fall_pause } */
 		this._rivals = [];
+		/** The explosions and the returns of the cars, and the cars which are out: { car, time, to, ghost, on_back } */
+		this._effects = new Effects();
+		this._wrecks = [];
 		/** Seconds before the start (the cars hold still), and then since the start while GO! shows */
 		this._countdown = 0;
 		this._go = 0;
@@ -168,6 +177,7 @@ export class GameEngine {
 		this._navigation = null;
 		this._set_rivals(RIVALS.length);
 		this._splashes = [];
+		this._clear_wrecks();
 		this._fall_pause = 0;
 		this._pending_time = 0;
 	}
@@ -315,6 +325,7 @@ export class GameEngine {
 	* again. They know the level (this takes a moment: a field for each gate). Without gates there is no course.
 	*/
 	_set_rivals(count) {
+		this._clear_wrecks();
 		for (const { car } of this._rivals) {
 			this._physics_engine.remove_car(car);
 			car.set_active(false);
@@ -351,13 +362,14 @@ export class GameEngine {
 
 	/** Each car of the AI chooses its controls for the next step */
 	_rivals_controls() {
-		for (const { car, driver } of this._rivals) car.drive(driver.controls(car, TIME_STEP));
+		for (const { car, driver } of this._rivals) if (!this._is_out(car)) car.drive(driver.controls(car, TIME_STEP));
 	}
 
 	/** After a step: the gates they crossed are counted, and they fall in the water too */
 	_rivals_after_step() {
 		for (const rival of this._rivals) {
 			const { car, race } = rival;
+			if (this._is_out(car)) continue;
 			rival.fall_pause = Math.max(0, rival.fall_pause - TIME_STEP);
 			car.take_bounce();
 			const here = this._point_of(car);
@@ -369,9 +381,7 @@ export class GameEngine {
 			if (rival.stall.time >= STALL_TIME) {
 				const progress = race.progress(here);
 				if (progress - rival.stall.progress < STALL_PROGRESS && race.active) {
-					const { x, y, direction } = race.recovery();
-					car.reset({ x: x / PIXELS_PER_METRE, y: -y / PIXELS_PER_METRE }, facing_angle(direction));
-					rival.px = this._point_of(car);
+					this._wreck(car, race, () => { rival.px = this._point_of(car); rival.stall = { time: 0, progress: race.progress(rival.px) }; });
 				}
 				rival.stall = { time: 0, progress: race.progress(rival.px) };
 			}
@@ -386,10 +396,61 @@ export class GameEngine {
 
 	/** The car goes back to the last gate it crossed, still, facing the way of the course */
 	put_back() {
-		if (!this._race.active) return;
-		const { x, y, direction } = this._race.recovery();
-		this._car.reset({ x: x / PIXELS_PER_METRE, y: -y / PIXELS_PER_METRE }, facing_angle(direction));
-		this._car_px = this._car_point();
+		if (!this._race.active || this._countdown > 0) return;
+		this._wreck(this._car, this._race, () => { this._car_px = this._car_point(); });
+	}
+
+	/** Is this car out (it has blown up and has not come back yet)? */
+	_is_out(car) {
+		return this._wrecks.some((wreck) => wreck.car === car && !wreck.ghost);
+	}
+
+	/**
+	* The car blows up where it is, and comes back after a moment, a little further on the way of the course (or at the last
+	* gate it crossed when there is no way from here). on_back() is called when it is back. Nothing happens if it is out already.
+	*/
+	_wreck(car, race, on_back) {
+		if (this._is_out(car)) return;
+		const { x, y } = car.get_position();
+		const place = respawn_place(this._get_navigation(), race, x, y);
+		let to = place;
+		if (!to) {
+			const { x: gx, y: gy, direction } = race.recovery();
+			to = { position: { x: gx / PIXELS_PER_METRE, y: -gy / PIXELS_PER_METRE }, angle: facing_angle(direction) };
+		}
+		this._effects.explode(x * PIXELS_PER_METRE, -y * PIXELS_PER_METRE);
+		play_explosion();
+		car.set_active(false);
+		car.set_hidden(true);
+		this._wrecks = this._wrecks.filter((wreck) => wreck.car !== car);
+		this._wrecks.push({ car, time: 0, to, ghost: false, on_back });
+	}
+
+	/** The cars which are out come back, and the ones which came back stop being transparent */
+	_wrecks_step(dt) {
+		for (const wreck of this._wrecks) {
+			wreck.time += dt;
+			const { car } = wreck;
+			if (!wreck.ghost && wreck.time >= WRECK_TIME) {
+				car.reset(wreck.to.position, wreck.to.angle);
+				car.clear_tracks();
+				car.set_hidden(false);
+				car.set_active(true);
+				wreck.ghost = true;
+				wreck.time = 0;
+				this._effects.materialize(wreck.to.position.x * PIXELS_PER_METRE, -wreck.to.position.y * PIXELS_PER_METRE);
+				wreck.on_back();
+			}
+			if (wreck.ghost) car.set_alpha(wreck.time >= GHOST_TIME ? 1 : 0.35 + 0.3 * (1 + Math.sin(wreck.time * 28)) / 2 + 0.35 * wreck.time / GHOST_TIME);
+		}
+		for (const wreck of this._wrecks) if (wreck.ghost && wreck.time >= GHOST_TIME) wreck.car.set_alpha(1);
+		this._wrecks = this._wrecks.filter((wreck) => !wreck.ghost || wreck.time < GHOST_TIME);
+	}
+
+	_clear_wrecks() {
+		for (const { car } of this._wrecks) { car.set_hidden(false); car.set_alpha(1); car.set_active(true); }
+		this._wrecks = [];
+		this._effects.list = [];
 	}
 
 	/** The car is in the water: plouf, and it goes back where it was a moment ago */
@@ -472,13 +533,16 @@ export class GameEngine {
 				if (this._countdown <= 0) this._go = GO_TIME;
 			} else {
 				this._go = Math.max(0, this._go - TIME_STEP);
-				if (this._pilot) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
+				if (this._pilot && !this._is_out(this._car)) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
 				this._rivals_controls();
 			}
 			this._physics_engine.step();
+			this._wrecks_step(TIME_STEP);
+			this._effects.update(TIME_STEP);
 			this._rivals_after_step();
 			this._fall_pause = Math.max(0, this._fall_pause - TIME_STEP);
 			// A pause between two falls: a car put in the water by a level which starts in it must not splash 80 times a second
+			if (this._is_out(this._car)) { this._pending_time -= TIME_STEP; continue; }
 			if (this._car.is_in_water() && this._fall_pause === 0) this._fall();
 			if (this._car.take_bounce()) play_boing();
 			const here = this._car_point();
@@ -530,6 +594,7 @@ export class GameEngine {
 		}
 		this._world_display.draw(gc, this._window.width, this._window.height);
 		this._draw_splashes(gc);
+		this._effects.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		if (this._show_physics) {
 			this._physics_engine.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		}

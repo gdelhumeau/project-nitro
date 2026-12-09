@@ -45,6 +45,37 @@ export function play_boing() {
 	for (const node of [oscillator, vibrato]) { node.start(now); node.stop(now + 0.6); }
 }
 
+/** Boom: a burst of noise which gets duller, over a low thump which falls */
+export function play_explosion() {
+	const ac = audio();
+	if (!ac) return;
+	const now = ac.currentTime;
+	const noise = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.0), ac.sampleRate);
+	const data = noise.getChannelData(0);
+	for (let i = 0; i < data.length; ++i) data[i] = Math.random() * 2 - 1;
+	const source = ac.createBufferSource();
+	source.buffer = noise;
+	const filter = ac.createBiquadFilter();
+	filter.type = "lowpass";
+	filter.frequency.setValueAtTime(2500, now);
+	filter.frequency.exponentialRampToValueAtTime(120, now + 0.9);
+	const burst = ac.createGain();
+	burst.gain.setValueAtTime(0.6, now);
+	burst.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+	source.connect(filter).connect(burst).connect(ac.destination);
+	source.start(now);
+	const thump = ac.createOscillator();
+	thump.type = "sine";
+	thump.frequency.setValueAtTime(110, now);
+	thump.frequency.exponentialRampToValueAtTime(30, now + 0.5);
+	const low = ac.createGain();
+	low.gain.setValueAtTime(0.7, now);
+	low.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+	thump.connect(low).connect(ac.destination);
+	thump.start(now);
+	thump.stop(now + 0.6);
+}
+
 /** Plouf : a burst of noise which gets duller, and a low drop in pitch */
 export function play_splash() {
 	const ac = audio();

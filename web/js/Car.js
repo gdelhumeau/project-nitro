@@ -53,6 +53,8 @@ export class Car {
 	constructor() {
 		this._p_car_resources = null;
 		this._viewpoint = () => this.get_position();
+		this._hidden = false;
+		this._alpha = 1;
 		this._traction = 0;
 		this._brake = 0;
 		this._wheel_rotation = 0;
@@ -160,6 +162,13 @@ export class Car {
 	}
 
 	/** A car which is not active is not in the world: nothing hits it, it does not move (a car which is only there when it is asked for) */
+	/** A hidden car is not drawn (it blew up); alpha, from 0 to 1, makes it transparent (it comes back) */
+	set_hidden(hidden) { this._hidden = hidden; }
+
+	get hidden() { return this._hidden; }
+
+	set_alpha(alpha) { this._alpha = alpha; }
+
 	set_active(active) {
 		for (const body of [this._p_body, ...this._wheels.map(({ body }) => body)]) body.setActive(active);
 	}
@@ -362,7 +371,10 @@ export class Car {
 
 	/** x, y : position of the car on the screen */
 	draw(gc, x, y) {
+		if (this._hidden) return;
 		const { body, wheel } = this._p_car_resources;
+		body.set_alpha(this._alpha);
+		wheel.set_alpha(this._alpha);
 		body.set_angle(-this._p_body.getAngle());
 		body.draw(gc, x, y);
 
