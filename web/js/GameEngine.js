@@ -22,10 +22,11 @@ import { Race, facing_angle } from "./Race.js";
 import { draw_spawns, spawn_placement } from "./Spawns.js";
 import { Navigation } from "./Navigation.js";
 import { Driver, SKILLS } from "./Driver.js";
-import { play_boing, play_explosion, play_splash } from "./Sound.js";
+import { play_boing, play_explosion, play_rocket, play_splash } from "./Sound.js";
 import { draw_navigation_grid, draw_way } from "./NavigationView.js";
 import { Effects } from "./Effects.js";
 import { LeaderTracker, pick_car } from "./Leader.js";
+import { ROCKET_RELOAD, Rockets } from "./Rockets.js";
 import { respawn_place } from "./Respawn.js";
 
 const RESOURCES = "../resources/";
@@ -108,6 +109,11 @@ export class GameEngine {
 		this._leaders = new LeaderTracker();
 		/** The cars of the AI which are in the race: { name, car, race, driver, px, fall_pause } */
 		this._rivals = [];
+		/** Space: the player fires a rocket; the rockets in the air, and the time each car has to wait before firing again (s) */
+		this._key_fire = new KeyboardKey(["Space"]);
+		this._fire_wanted = false;
+		this._rockets = new Rockets();
+		this._reload = new Map();
 		/** The explosions and the returns of the cars, and the cars which are out: { car, time, to, ghost, on_back } */
 		this._effects = new Effects();
 		this._wrecks = [];
@@ -384,7 +390,7 @@ export class GameEngine {
 			if (rival.stall.time >= STALL_TIME) {
 				const progress = race.progress(here);
 				if (progress - rival.stall.progress < STALL_PROGRESS && race.active) {
-					this._wreck(car, race, () => { rival.px = this._point_of(car); rival.stall = { time: 0, progress: race.progress(rival.px) }; });
+					this._wreck_car(car);
 				}
 				rival.stall = { time: 0, progress: race.progress(rival.px) };
 			}
@@ -399,8 +405,8 @@ export class GameEngine {
 
 	/** The car goes back to the last gate it crossed, still, facing the way of the course */
 	put_back() {
-		if (!this._race.active || this._countdown > 0) return;
-		this._wreck(this._car, this._race, () => { this._car_px = this._car_point(); });
+		if (this._countdown > 0) return;
+		this._wreck_car(this._car);
 	}
 
 	/** Is this car out (it has blown up and has not come back yet)? */
@@ -429,6 +435,48 @@ export class GameEngine {
 		this._wrecks.push({ car, time: 0, to, ghost: false, on_back });
 	}
 
+	/** A car fires a rocket straight ahead, if it is ready (and in the race) */
+	_fire(car) {
+		if (this._is_out(car) || car.hidden || this._countdown > 0 || (this._reload.get(car) ?? 0) > 0) return;
+		this._rockets.fire(car);
+		this._reload.set(car, ROCKET_RELOAD);
+		play_rocket();
+	}
+
+	/** Who fires now: the player when Space was pressed, the drivers of the AI when they have a car in front of them */
+	_fire_rockets() {
+		if (this._fire_wanted) this._fire(this._car);
+		this._fire_wanted = false;
+		if (this._pilot && this._pilot.should_fire(this._car, TIME_STEP)) this._fire(this._car);
+		for (const { car, driver } of this._rivals) if (!this._is_out(car) && driver.should_fire(car, TIME_STEP)) this._fire(car);
+	}
+
+	/** The rockets fly: one which hits a car makes it blow up (as R does), one which hits a wall makes a small explosion */
+	_rockets_step(dt) {
+		for (const [car, time] of this._reload) this._reload.set(car, Math.max(0, time - dt));
+		const cars = this._entries().map((entry) => entry.car).filter((car) => !this._is_out(car) && !car.hidden);
+		const events = this._rockets.update(dt, cars, (from, to) => this._physics_engine.wall_between(from, to));
+		for (const event of events) {
+			if (event.type === "car") this._wreck_car(event.car);
+			else this._effects.explode(event.x * PIXELS_PER_METRE, -event.y * PIXELS_PER_METRE, 0.45);
+		}
+	}
+
+	/** A car blows up and comes back a little further on, whoever it is (the player's or one of the AI) */
+	_wreck_car(car) {
+		if (car === this._car) {
+			if (this._race.active) this._wreck(car, this._race, () => { this._car_px = this._car_point(); });
+			return;
+		}
+		const rival = this._rivals.find((other) => other.car === car);
+		if (rival && rival.race.active) {
+			this._wreck(car, rival.race, () => {
+				rival.px = this._point_of(car);
+				rival.stall = { time: 0, progress: rival.race.progress(rival.px) };
+			});
+		}
+	}
+
 	/** The cars which are out come back, and the ones which came back stop being transparent */
 	_wrecks_step(dt) {
 		for (const wreck of this._wrecks) {
@@ -454,6 +502,8 @@ export class GameEngine {
 		for (const { car } of this._wrecks) { car.set_hidden(false); car.set_alpha(1); car.set_active(true); }
 		this._wrecks = [];
 		this._effects.list = [];
+		this._rockets = new Rockets();
+		this._reload.clear();
 	}
 
 	/** The car is in the water: plouf, and it goes back where it was a moment ago */
@@ -519,6 +569,7 @@ export class GameEngine {
 		}
 		if (!this._pilot) this._car.events(ic);
 		if (this._key_back.get(ic)) this.put_back();
+		if (this._key_fire.get(ic) && !this._pilot) this._fire_wanted = true;
 		if (this._key_physics.get(ic)) this._show_physics = !this._show_physics;
 		if (this._key_navigation.get(ic)) this._show_navigation = !this._show_navigation;
 		if (this._key_fullscreen.get(ic)) this._window.toggle_fullscreen();
@@ -538,8 +589,10 @@ export class GameEngine {
 				this._go = Math.max(0, this._go - TIME_STEP);
 				if (this._pilot && !this._is_out(this._car)) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
 				this._rivals_controls();
+				this._fire_rockets();
 			}
 			this._physics_engine.step();
+			this._rockets_step(TIME_STEP);
 			this._wrecks_step(TIME_STEP);
 			this._effects.update(TIME_STEP);
 			this._rivals_after_step();
@@ -617,6 +670,38 @@ export class GameEngine {
 		}
 	}
 
+	/** What stays on the screen: the place, the speed and the framerate, small, and whether the rocket is ready */
+	_draw_hud(gc) {
+		const parts = [];
+		if (this._race.active && this._rivals.length) {
+			// Where the player is among all the cars, by how far each has gone
+			const mine = this._race.progress(this._car_point());
+			parts.push((1 + this._rivals.filter(({ car, race }) => race.progress(this._point_of(car)) > mine).length) + "/" + (this._rivals.length + 1));
+		}
+		parts.push((this._followed ?? this._car).get_speed().toFixed(1) + " m/s", this._framerate + " fps");
+		gc.save();
+		gc.font = "16px Verdana, sans-serif";
+		gc.textBaseline = "top";
+		gc.textAlign = "left";
+		gc.lineWidth = 3;
+		gc.lineJoin = "round";
+		gc.globalAlpha = 0.8;
+		const text = parts.filter(Boolean).join("   ");
+		gc.strokeStyle = "rgba(0, 0, 0, 0.7)";
+		gc.strokeText(text, 10, 10);
+		gc.fillStyle = "#fff";
+		gc.fillText(text, 10, 10);
+		// The rocket: green when it is ready, grey while it loads
+		if (!this._pilot && !this._spectator) {
+			const ready = (this._reload.get(this._car) ?? 0) <= 0;
+			gc.font = "12px Verdana, sans-serif";
+			gc.fillStyle = ready ? "#7f7" : "#999";
+			gc.strokeText(ready ? "rocket ready" : "rocket loading", 10, 32);
+			gc.fillText(ready ? "rocket ready" : "rocket loading", 10, 32);
+		}
+		gc.restore();
+	}
+
 	_draw() {
 		this._window.prepare();
 		const gc = this._window.get_gc();
@@ -627,44 +712,14 @@ export class GameEngine {
 		}
 		this._world_display.draw(gc, this._window.width, this._window.height);
 		this._draw_splashes(gc);
+		this._rockets.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		this._effects.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		this._draw_names(gc);
 		if (this._show_physics) {
 			this._physics_engine.draw(gc, this._world_display.scroll_x, this._world_display.scroll_y);
 		}
 		if (this._show_navigation) this._draw_navigation(gc);
-		// Debug information : framerate and speed
-		gc.font = "20px Verdana, sans-serif";
-		gc.fillStyle = "red";
-		gc.textBaseline = "top";
-		gc.fillText(String(this._framerate), 10, 30);
-		gc.fillText(this._car.get_speed().toFixed(2), 10, 60);
-		if (this._race.active) {
-			const { lap, next, gates } = this._race;
-			gc.fillText("Lap " + (lap + 1) + " · next gate " + (next + 1) + "/" + gates.length, 10, 90);
-		}
-		let y = 120;
-		if (this._rivals.length) {
-			// Where the player is among all the cars, by how far each has gone
-			const mine = this._race.progress(this._car_point());
-			const place = 1 + this._rivals.filter(({ car, race }) => race.progress(this._point_of(car)) > mine).length;
-			gc.fillText("Place " + place + "/" + (this._rivals.length + 1) + " (" + this._skill + ")", 10, y);
-			y += 30;
-		}
-		if (this._spectator) {
-			const names = this._entries().map((entry) => entry.name);
-			const index = this._follow === "leader" ? this._leader : this._follow;
-			gc.fillText("SPECTATOR: " + names[index] + (this._follow === "leader" ? " (leader)" : "") + " · 1-9, 0 · L · C · S", 10, y);
-			y += 30;
-		} else if (this._pilot) {
-			gc.fillText("AUTO (" + this._skill + "): Shift+A to drive yourself", 10, y);
-			y += 30;
-		}
-		gc.font = "14px Verdana, sans-serif";
-		for (const { name, race, driver } of this._rivals) {
-			gc.fillText(name + " (" + driver.personality.label + "): lap " + (race.lap + 1) + " · gate " + (race.next + 1), 10, y);
-			y += 20;
-		}
+		this._draw_hud(gc);
 		if (this._countdown > 0 || this._go > 0) {
 			gc.font = "bold 120px Verdana, sans-serif";
 			gc.textAlign = "center";

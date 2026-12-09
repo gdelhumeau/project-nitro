@@ -94,6 +94,18 @@ export class PhysicsEngine {
 	/** The static bodies of the level: its walls (a driver looks at them to find its way) */
 	level_bodies() { return this._level_bodies; }
 
+	/** Where a wall is on the way from a point to another (metres, y going up): { x, y } of the nearest one, or null */
+	wall_between(from, to) {
+		let hit = null;
+		this._world.rayCast(Vec2(from.x, from.y), Vec2(to.x, to.y), (fixture, point, normal, fraction) => {
+			// Only the walls of the level (static): not the cars, nor what is not solid
+			if (fixture.isSensor() || !fixture.getBody().isStatic()) return -1;
+			hit = { x: point.x, y: point.y };
+			return fraction;
+		});
+		return hit;
+	}
+
 	/** Remember a box, to show it in the debug view */
 	add_box(body, half_width, half_height, color) {
 		this._boxes.push({ body, half_width, half_height, color });

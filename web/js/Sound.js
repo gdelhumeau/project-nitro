@@ -76,6 +76,27 @@ export function play_explosion() {
 	thump.stop(now + 0.6);
 }
 
+/** Fssh: a rocket leaves, a burst of noise which rises then fades */
+export function play_rocket() {
+	const ac = audio();
+	if (!ac) return;
+	const now = ac.currentTime;
+	const noise = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.5), ac.sampleRate);
+	const data = noise.getChannelData(0);
+	for (let i = 0; i < data.length; ++i) data[i] = Math.random() * 2 - 1;
+	const source = ac.createBufferSource();
+	source.buffer = noise;
+	const filter = ac.createBiquadFilter();
+	filter.type = "bandpass";
+	filter.frequency.setValueAtTime(600, now);
+	filter.frequency.exponentialRampToValueAtTime(3000, now + 0.4);
+	const volume = ac.createGain();
+	volume.gain.setValueAtTime(0.35, now);
+	volume.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+	source.connect(filter).connect(volume).connect(ac.destination);
+	source.start(now);
+}
+
 /** Plouf : a burst of noise which gets duller, and a low drop in pitch */
 export function play_splash() {
 	const ac = audio();

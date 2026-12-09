@@ -33,12 +33,14 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Accelerate   | Up       | Button 1         |
 | Reverse      | Down     | Button 0         |
 | Turn         | Left, Right | Left stick    |
+| Fire a rocket | Space   |                  |
 | Physics view | P, F7    |                  |
 | Full screen  | F, F11   |                  |
+| Rocket | Space | goes straight ahead from the nose, faster than the car (`js/Rockets.js`), 110 m at most; a wall stops it (small explosion), a car which it hits blows up and comes back as with R. One every 2.5 s for each car. The AI fires at a car in front of it, in line, as often as its character says (`fire`: the Bully and the Hothead the most, the Careful hardly ever) |
 | Blow up and come back a little further on the way | R | the car explodes, is out for a second, and comes back 10 to 17 m ahead on the way of the course, transparent for a moment. The cars of the AI do it when they have not gone on for 6 s |
 | Spectator: ten cars of the AI (yours too), the screen glides from one to another | S (again to leave); 1-9 and 0 choose a car (yellow, then the colours in the order of the grid), L follows the leader, C the next car; a click on a car (or on its label) follows it | the leader changes at once when another car goes ahead; the camera glides to it (`js/Leader.js` has optional waits) |
 | Show what the drivers know | N: the grid of navigation (1 m cells: red for walls, water and springs; yellow to orange for the edges, the mud and the oil, which they avoid) and the way each car sees ahead to its next gate | |
-| Nine cars driven by an AI start with you | A: they leave the grid, or come back (the race begins again). D: easy, normal, hard | needs checkpoints; see ROADMAP.md. The screen says your place |
+| Nine cars driven by an AI start with you | A: they leave the grid, or come back (the race begins again). D: easy, normal, hard | needs checkpoints; see ROADMAP.md. The screen keeps your place, your speed and the framerate (top left, small), and the shortcuts along the bottom |
 | The AI drives your car | Shift+A (again to take it back) | from where the car is; the red car is not needed |
 
 On a touch screen, there are two sticks, as on the transmitter of a radio

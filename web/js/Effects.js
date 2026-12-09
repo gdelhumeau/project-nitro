@@ -33,10 +33,10 @@ export class Effects {
 	_between(low, high) { return mix(low, high, this._random()); }
 
 	/** A car blows up here: a flash and a ring, flames, smoke and pieces of the car flying off */
-	explode(x, y) {
+	explode(x, y, scale = 1) {
 		const particles = (count, make) => Array.from({ length: count }, () => make(this._between(0, 2 * Math.PI)));
 		this.list.push({
-			kind: "explosion", x, y, age: 0, duration: EXPLOSION_TIME,
+			kind: "explosion", x, y, scale, age: 0, duration: EXPLOSION_TIME * Math.min(1, 0.5 + scale / 2),
 			flames: particles(16, (angle) => ({ angle, speed: this._between(50, 170), size: this._between(6, 15), life: this._between(0.45, 0.9) })),
 			smoke: particles(9, (angle) => ({ angle, speed: this._between(10, 45), size: this._between(9, 18), life: this._between(0.8, 1.4) })),
 			pieces: particles(11, (angle) => ({ angle, speed: this._between(100, 270), size: this._between(2, 5), life: this._between(0.6, 1.1), spin: this._between(-12, 12) }))
@@ -63,7 +63,8 @@ export class Effects {
 		}
 	}
 
-	_draw_explosion(gc, { age, smoke, flames, pieces }) {
+	_draw_explosion(gc, { age, smoke, flames, pieces, scale }) {
+		gc.scale(scale, scale);
 		// Smoke, under the fire: grey puffs which rise and grow
 		for (const { angle, speed, size, life } of smoke) {
 			const t = age / life;

@@ -28,19 +28,20 @@ export const SKILLS = {
 * of the driver, the character is its way). top: its top speed; corners: how much it slows down for a bend (less is
 * braver); braking: how hard it brakes (more is later); noise: how much its aim wanders; lane: how far from the line it
 * keeps; avoid: how much it moves away from the cars in its way (0: it does not); gap: the distance it keeps behind
-* a car in front (0: on its bumper); ram: 0 to 1, how much it goes towards a car which is next to it, to hit it.
+* a car in front (0: on its bumper); ram: 0 to 1, how much it goes towards a car which is next to it, to hit it;
+* fire: how often it fires a rocket at a car in front of it (0: never).
 */
 export const PERSONALITIES = {
-	balanced: { label: "Balanced", top: 1, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0 },
-	hothead: { label: "Hothead", top: 1.05, corners: 0.9, braking: 1, noise: 1.6, lane: 1, avoid: 0.25, gap: 0.5, ram: 0.6 },
-	racer: { label: "Racer", top: 1.1, corners: 0.8, braking: 1.2, noise: 0.5, lane: 0.6, avoid: 0.9, gap: 0.8, ram: 0 },
-	careful: { label: "Careful", top: 0.85, corners: 1.35, braking: 0.9, noise: 0.3, lane: 1.2, avoid: 1.3, gap: 1.6, ram: 0 },
-	cornerking: { label: "Corner king", top: 0.92, corners: 0.5, braking: 1.1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0 },
-	bully: { label: "Bully", top: 0.97, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 0, gap: 0.2, ram: 1 },
-	steady: { label: "Steady", top: 1, corners: 1, braking: 1, noise: 0, lane: 0, avoid: 1, gap: 1, ram: 0 },
-	drafter: { label: "Drafter", top: 1.04, corners: 1, braking: 1, noise: 0.8, lane: 0.4, avoid: 0.4, gap: 0.25, ram: 0 },
-	latebraker: { label: "Late braker", top: 1.08, corners: 0.9, braking: 1.7, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0 },
-	wanderer: { label: "Wanderer", top: 1, corners: 1, braking: 1, noise: 3.2, lane: 2, avoid: 1, gap: 1, ram: 0 }
+	balanced: { label: "Balanced", top: 1, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0, fire: 0.5 },
+	hothead: { label: "Hothead", top: 1.05, corners: 0.9, braking: 1, noise: 1.6, lane: 1, avoid: 0.25, gap: 0.5, ram: 0.6, fire: 0.9 },
+	racer: { label: "Racer", top: 1.1, corners: 0.8, braking: 1.2, noise: 0.5, lane: 0.6, avoid: 0.9, gap: 0.8, ram: 0, fire: 0.5 },
+	careful: { label: "Careful", top: 0.85, corners: 1.35, braking: 0.9, noise: 0.3, lane: 1.2, avoid: 1.3, gap: 1.6, ram: 0, fire: 0.1 },
+	cornerking: { label: "Corner king", top: 0.92, corners: 0.5, braking: 1.1, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0, fire: 0.3 },
+	bully: { label: "Bully", top: 0.97, corners: 1, braking: 1, noise: 1, lane: 1, avoid: 0, gap: 0.2, ram: 1, fire: 1 },
+	steady: { label: "Steady", top: 1, corners: 1, braking: 1, noise: 0, lane: 0, avoid: 1, gap: 1, ram: 0, fire: 0.4 },
+	drafter: { label: "Drafter", top: 1.04, corners: 1, braking: 1, noise: 0.8, lane: 0.4, avoid: 0.4, gap: 0.25, ram: 0, fire: 0.6 },
+	latebraker: { label: "Late braker", top: 1.08, corners: 0.9, braking: 1.7, noise: 1, lane: 1, avoid: 1, gap: 1, ram: 0, fire: 0.5 },
+	wanderer: { label: "Wanderer", top: 1, corners: 1, braking: 1, noise: 3.2, lane: 2, avoid: 1, gap: 1, ram: 0, fire: 0.2 }
 };
 
 /** Distance between the points of the way which are looked at, in metres, and how many of them */
@@ -70,6 +71,11 @@ const AVOID_STEER = 1.3;
 const GAP = 7;
 /** Each driver follows the way a little to one side (at most this far, in m), so that they do not all aim at the same line */
 const LANE_WIDTH = 2.4;
+/** A rocket is fired at a car which is between these distances ahead (m) and within this width (m); at most so many times a second */
+const FIRE_NEAR = 6;
+const FIRE_FAR = 60;
+const FIRE_WIDTH = 2.2;
+const FIRE_RATE = 3;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const turn_between = (a, b) => Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
@@ -116,6 +122,23 @@ export class Driver {
 			if (this._navigation.open(moved.x, moved.y)) return moved;
 		}
 		return point;
+	}
+
+	/**
+	* Does the driver fire a rocket now? A car is in front of it, in a narrow line and not too near or too far, and the
+	* driver wants to (its fire trait: a few times a second for the keenest, by chance). dt: the time of this step.
+	*/
+	should_fire(car, dt) {
+		const { x, y } = car.get_position();
+		const heading = { x: -Math.sin(car.get_angle()), y: Math.cos(car.get_angle()) };
+		const target = this._others().some((other) => {
+			const there = other.get_position();
+			const [dx, dy] = [there.x - x, there.y - y];
+			const ahead = dx * heading.x + dy * heading.y;
+			const across = dx * -heading.y + dy * heading.x;
+			return ahead > FIRE_NEAR && ahead < FIRE_FAR && Math.abs(across) < FIRE_WIDTH;
+		});
+		return target && this._random() < this.personality.fire * FIRE_RATE * dt;
 	}
 
 	/** The cars the driver has to keep away from: a function which gives them (not its own) */
