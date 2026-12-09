@@ -50,6 +50,9 @@ export class GameEngine {
 		/** A: a red car driven by an AI joins the race, beside the player (and again to send it away); D changes how good it is */
 		this._key_auto = new KeyboardKey(["KeyA"]);
 		this._key_skill = new KeyboardKey(["KeyD"]);
+		/** Shift+A: the AI drives the player's car (a Driver), until Shift+A again */
+		this._pilot = null;
+		this._navigation = null;
 		/** The opponent: { car, race, driver, px } while it is in the race, or null */
 		this._ai = null;
 		this._ai_car = null;
@@ -97,8 +100,10 @@ export class GameEngine {
 		this._physics_engine.init_level(this._level);
 		this._car.reset();
 		this._start_race();
-		// The walls and the gates may have changed: the opponent learns the level again when it is asked for
+		// The walls and the gates may have changed: the drivers learn the level again when it is asked for
 		this._stop_ai();
+		this._pilot = null;
+		this._navigation = null;
 		this._splashes = [];
 		this._fall_pause = 0;
 		this._pending_time = 0;
@@ -108,6 +113,23 @@ export class GameEngine {
 	_start_race() {
 		this._race = new Race(this._level.checkpoints);
 		this._car_px = this._car_point();
+		// The pilot follows the race of the car: the new one
+		if (this._pilot) this._pilot = new Driver(this._get_navigation(), this._race, SKILLS[this._skill]);
+	}
+
+	/** What the drivers know of the level (a field for each gate: this takes a moment, once) */
+	_get_navigation() {
+		if (!this._navigation) {
+			this._navigation = new Navigation(this._physics_engine, this._level);
+			for (let i = 0; i < this._level.checkpoints.length; ++i) this._navigation.field(i);
+		}
+		return this._navigation;
+	}
+
+	/** The AI drives the car of the player, from where it is (Shift+A again to take it back) */
+	_toggle_pilot() {
+		if (this._pilot) this._pilot = null;
+		else if (this._race.active) this._pilot = new Driver(this._get_navigation(), this._race, SKILLS[this._skill]);
 	}
 
 	/** Where the car is on the map, in pixels (y going down) */
@@ -143,9 +165,7 @@ export class GameEngine {
 		this._fall_pause = 0;
 		this._physics_engine.add_car(car);
 		const race = new Race(this._level.checkpoints);
-		const navigation = new Navigation(this._physics_engine, this._level);
-		for (let i = 0; i < this._level.checkpoints.length; ++i) navigation.field(i);
-		this._ai = { car, race, driver: new Driver(navigation, race, SKILLS[this._skill]), px: this._point_of(car), fall_pause: 0 };
+		this._ai = { car, race, driver: new Driver(this._get_navigation(), race, SKILLS[this._skill]), px: this._point_of(car), fall_pause: 0 };
 		this._world_display.set_other_cars([car]);
 	}
 
@@ -229,15 +249,17 @@ export class GameEngine {
 			return;
 		}
 		if (this._key_auto.get(ic)) {
-			if (this._ai) this._stop_ai();
+			if (this._window.shift) this._toggle_pilot();
+			else if (this._ai) this._stop_ai();
 			else this._start_ai();
 		}
 		if (this._key_skill.get(ic)) {
 			const names = Object.keys(SKILLS);
 			this._skill = names[(names.indexOf(this._skill) + 1) % names.length];
 			if (this._ai) this._ai.driver.skill = SKILLS[this._skill];
+			if (this._pilot) this._pilot.skill = SKILLS[this._skill];
 		}
-		this._car.events(ic);
+		if (!this._pilot) this._car.events(ic);
 		if (this._key_back.get(ic)) this.put_back();
 		if (this._key_physics.get(ic)) this._show_physics = !this._show_physics;
 		if (this._key_fullscreen.get(ic)) this._window.toggle_fullscreen();
@@ -248,6 +270,7 @@ export class GameEngine {
 		this._splashes = this._splashes.filter(({ age }) => age < SPLASH_DURATION);
 		this._pending_time += elapsed / 1000;
 		while (this._pending_time >= TIME_STEP) {
+			if (this._pilot) this._car.drive(this._pilot.controls(this._car, TIME_STEP));
 			if (this._ai) this._ai_controls();
 			this._physics_engine.step();
 			if (this._ai) this._ai_after_step();
@@ -317,6 +340,7 @@ export class GameEngine {
 			const { lap, next, gates } = this._race;
 			gc.fillText("Lap " + (lap + 1) + " · next gate " + (next + 1) + "/" + gates.length, 10, 90);
 		}
+		if (this._pilot) gc.fillText("AUTO (" + this._skill + "): Shift+A to drive yourself", 10, 150);
 		if (this._ai) {
 			const { race, car } = this._ai;
 			const ahead = this._race.progress(this._car_point()) - race.progress(this._point_of(car));

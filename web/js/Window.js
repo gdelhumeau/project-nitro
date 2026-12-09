@@ -49,6 +49,7 @@ export class Window {
 		this._gc = canvas.getContext("2d");
 		const keyboard = this._ic.get_keyboard();
 		window.addEventListener("keydown", (e) => {
+			this.shift = e.shiftKey;
 			// Leave the shortcuts of the browser alone, and the fields of the page
 			if (e.metaKey || e.ctrlKey) return;
 			if (e.target instanceof Element && e.target.closest("input, select, textarea")) return;
@@ -56,6 +57,7 @@ export class Window {
 			if (!e.repeat) keyboard.press(key_of(e));
 		});
 		window.addEventListener("keyup", (e) => {
+			this.shift = e.shiftKey;
 			// macOS doesn't send the release of the keys held with Command
 			if (e.key === "Meta") keyboard.release_all();
 			else keyboard.release(key_of(e));

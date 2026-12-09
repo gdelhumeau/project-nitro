@@ -37,6 +37,7 @@ browser keeps an old file. The level is `kazu` (named after Raphaël's nickname)
 | Full screen  | F, F11   |                  |
 | Back to the last gate | R |                 |
 | A red car driven by an AI joins you on the grid | A (again to send it away), D: easy, normal, hard | needs checkpoints; see ROADMAP.md |
+| The AI drives your car | Shift+A (again to take it back) | from where the car is; the red car is not needed |
 
 On a touch screen, there are two sticks, as on the transmitter of a radio
 controlled car. The left thumb steers: the further from the centre, the more the
